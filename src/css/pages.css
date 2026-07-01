@@ -1,0 +1,57 @@
+/* src\components\pages\LoadingPage.tsx */
+.loader-container {
+    @apply fixed inset-0 z-50 flex flex-col items-center justify-center bg-cover bg-center font-sans transition-all duration-700 select-none;
+    background-image: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0)), url('/vaporwave-morning.png');
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-attachment: fixed;
+    transition:
+        all 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        width 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+        height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.loader-container-fadeout {
+    @apply scale-105 opacity-0;
+}
+
+.loader-container-fadein {
+    @apply opacity-100;
+}
+
+.dark .loader-container {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0)), url('/vaporwave-evening.png');
+}
+
+.loader-card {
+    @apply relative mx-4 flex w-full max-w-lg flex-col items-center overflow-hidden rounded-[32px] border-2 border-gray-400 bg-gray-200 px-10 py-14 text-center shadow-[0_32px_64px_-10px_rgba(0,0,0,0.14)] dark:border-gray-600 dark:bg-gray-800 dark:shadow-[0_40px_80px_-12px_rgba(0,0,0,0.85)];
+    transition:
+        width 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+        height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.loader-blur {
+    @apply pointer-events-none absolute -top-12 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-500/15;
+}
+
+.content-wrapper {
+    @apply z-10 w-full space-y-8;
+}
+
+.status-container {
+    @apply space-y-5;
+}
+
+.status-header {
+    @apply flex h-6 items-center justify-center gap-2;
+}
+
+.status-spinner {
+    @apply animate-spin text-lg text-gray-500 dark:text-white;
+}
+
+/* src\components\pages\MainPage.tsx */
+.main-page-container {
+    @apply flex min-h-screen min-w-screen flex-col bg-[#323545] font-sans antialiased select-none;
+}

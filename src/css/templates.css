@@ -1,0 +1,53 @@
+@import 'atoms.css';
+@import 'molecules.css';
+@import 'organisms.css';
+@import 'pages.css';
+
+.audio-input-label,
+.audio-control-label {
+    @apply mb-[2px] text-sm font-[500] text-black;
+}
+
+.status-text-pretext,
+.loading-label,
+.percentage-display,
+.meta-container {
+    @apply text-base font-bold text-gray-500 dark:text-white;
+}
+
+.status-text-pretext,
+.loading-label {
+    @apply tracking-widest uppercase;
+}
+
+.header-tool-btn,
+.sharing-effects-btn,
+.master-mixer-btn,
+.transport-btn {
+    @apply cursor-pointer border-2 border-gray-300 bg-white shadow-sm transition-all hover:bg-gray-200;
+}
+
+.header-tool-btn,
+.sharing-effects-btn,
+.master-mixer-btn {
+    @apply rounded-sm text-gray-800;
+}
+
+.dropdown-btn,
+.numeric-input-container {
+    @apply rounded-sm;
+}
+
+.numeric-input-wrapper {
+    @apply rounded-l-sm;
+}
+
+.track-header-icon-btn,
+.track-slider-icon-btn {
+    @apply cursor-pointer text-center font-bold text-gray-600 hover:text-black;
+}
+
+.track-state-btn,
+.track-view-btn {
+    @apply cursor-pointer rounded-sm border border-gray-400 bg-white py-[2px] text-center text-[10px] font-medium text-black shadow-sm transition-colors hover:bg-gray-200;
+}

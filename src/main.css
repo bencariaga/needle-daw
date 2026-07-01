@@ -1,0 +1,26 @@
+@import 'tailwindcss';
+@import '@/css/templates.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+    body {
+        @apply font-sans antialiased;
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.app-container {
+    @apply relative flex min-h-screen flex-col overflow-hidden bg-gray-200 text-gray-800 select-none dark:bg-gray-800 dark:text-gray-100;
+}

@@ -1,0 +1,117 @@
+// Audio context / nodes
+export let audioCtx: AudioContext | null = null;
+export let audioBuffer: AudioBuffer | null = null;
+export let audioSource: AudioBufferSourceNode | null = null;
+export let gainNode: GainNode | null = null;
+
+// Playback timing
+export let startTime = 0;
+export let pauseTime = 0;
+export let isPlaying = false;
+export let animationFrameId = 0;
+
+// Fade-in state
+export let isFadingIn = false;
+export let fadeInStartTime = 0; // audioCtx.currentTime when fade-in began
+export let fadeInStartPauseTime = 0; // pauseTime value at the start of fade-in
+export const fadeInDuration = 0.15; // seconds
+
+// Fade-out state
+export let isFadingOut = false;
+export let fadeOutStartTime = 0; // audioCtx.currentTime when fade-out began
+export let fadeOutStartPauseTime = 0; // audioCtx currentTime offset (currentTime - startTime) at fade-out start
+export const fadeOutDuration = 0.15; // seconds
+
+// View / zoom
+export let zoomLevel = 1.0;
+export let scrollOffset = 0;
+export const MAX_ZOOM = 500000.0;
+
+// Track placement & mode state
+export let waveformMode: 'both' | 'peak' | 'rms' = 'both';
+export let trackStartOffset = 0; // seconds
+export let hoverEdge: 'left' | 'right' | null = null;
+
+// Canvas / DOM
+export let canvasInstance: HTMLCanvasElement | null = null;
+export let ctx: CanvasRenderingContext2D | null = null;
+export let containerElement: HTMLDivElement | null = null;
+
+// ---------------------------------------------------------------------------
+// Waveform tile cache (WaveDataCache pattern from Audacity's WaveDataCache.h)
+// Pre-computed per-pixel min/max/rms for each channel at a fixed resolution.
+// Keyed by channel index.  Invalidated when audioBuffer or zoomLevel changes.
+// ---------------------------------------------------------------------------
+
+/** One tile = statistics for one pixel column at the cache's stored spp. */
+export interface WaveformTile {
+    min: number;
+    max: number;
+    rms: number;
+}
+
+/** Per-channel cache of tiles. */
+export interface ChannelCache {
+    mins: Float32Array;
+    maxs: Float32Array;
+    rmss: Float32Array;
+}
+
+export let waveformCache: ChannelCache[] | null = null;
+export let cacheDirty = true; // true → cache must be rebuilt before next draw
+
+// rAF throttle flag: true while a draw is already scheduled
+export let rafPending = false;
+
+// Setters
+export const setAudioCtx = (val: AudioContext | null) => (audioCtx = val);
+export const setAudioBuffer = (val: AudioBuffer | null) => {
+    audioBuffer = val;
+    cacheDirty = true; // new buffer → invalidate cache
+    waveformCache = null;
+};
+export const setAudioSource = (val: AudioBufferSourceNode | null) => (audioSource = val);
+export const setGainNode = (val: GainNode | null) => (gainNode = val);
+export const setStartTime = (val: number) => (startTime = val);
+export const setPauseTime = (val: number) => (pauseTime = val);
+export const setIsPlaying = (val: boolean) => (isPlaying = val);
+export const setAnimationFrameId = (val: number) => (animationFrameId = val);
+export const setFadingIn = (val: boolean) => (isFadingIn = val);
+export const setFadeInStartTime = (val: number) => (fadeInStartTime = val);
+export const setFadeInStartPauseTime = (val: number) => (fadeInStartPauseTime = val);
+export const setFadingOut = (val: boolean) => (isFadingOut = val);
+export const setFadeOutStartTime = (val: number) => (fadeOutStartTime = val);
+export const setFadeOutStartPauseTime = (val: number) => (fadeOutStartPauseTime = val);
+export const setZoomLevel = (val: number) => {
+    zoomLevel = val;
+};
+export const setScrollOffset = (val: number) => (scrollOffset = val);
+export const setWaveformMode = (val: 'both' | 'peak' | 'rms') => (waveformMode = val);
+export const setTrackStartOffset = (val: number) => (trackStartOffset = val);
+export const setHoverEdge = (val: 'left' | 'right' | null) => (hoverEdge = val);
+export const setCanvasInstance = (val: HTMLCanvasElement | null) => (canvasInstance = val);
+export const setCtx = (val: CanvasRenderingContext2D | null) => (ctx = val);
+export const setContainerElement = (val: HTMLDivElement | null) => (containerElement = val);
+export const setWaveformCache = (val: ChannelCache[] | null) => (waveformCache = val);
+export const setCacheDirty = (val: boolean) => (cacheDirty = val);
+export const setRafPending = (val: boolean) => (rafPending = val);
+
+// Volume / Gain state
+export let inputVolumeDb = -6;
+export let outputVolumeDb = -6;
+
+export const setInputVolumeDb = (val: number) => (inputVolumeDb = val);
+export const setOutputVolumeDb = (val: number) => {
+    outputVolumeDb = val;
+    if (gainNode && audioCtx) {
+        const gain = Math.pow(10, val / 20);
+        gainNode.gain.setValueAtTime(gain, audioCtx.currentTime);
+    }
+};
+
+// Selection range state
+export let selectionStart = 0;
+export let selectionEnd = 0;
+
+export const setSelectionStart = (val: number) => (selectionStart = val);
+export const setSelectionEnd = (val: number) => (selectionEnd = val);

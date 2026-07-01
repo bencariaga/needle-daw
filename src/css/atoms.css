@@ -1,0 +1,195 @@
+/* src\components\atoms\Logo.tsx */
+.logo-container {
+    @apply relative mb-10 flex h-44 w-44 items-center justify-center;
+}
+
+.logo-ring {
+    @apply absolute inset-0 animate-[spin_50s_linear_infinite] rounded-full border-2 border-dashed border-black dark:border-gray-600;
+}
+
+.logo-inner {
+    @apply relative z-10 flex h-36 w-36 items-center justify-center rounded-full border border-gray-400 bg-gray-950 dark:border-gray-600;
+}
+
+.logo-img {
+    @apply h-auto w-28 object-contain dark:brightness-110;
+}
+
+/* src\components\atoms\ProgressBar.tsx */
+.progress-track {
+    @apply relative h-3 w-full overflow-hidden rounded-sm border border-gray-700 bg-[linear-gradient(to_right,#4338ca,#3b82f6,#22d3ee,#10b981,#facc15,#f97316,#dc2626)];
+}
+
+.progress-bar {
+    @apply absolute top-0 right-0 bottom-0 border-[0.5] border-gray-700 bg-gray-200 transition-none duration-150 ease-out;
+}
+
+/* src\components\atoms\ThemeToggler.tsx and src\components\atoms\ViewModeToggler.tsx */
+.theme-toggler-btn,
+.view-mode-toggler-btn {
+    @apply flex h-17 w-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-gray-400 bg-white px-3 pt-1 text-gray-800 shadow-sm transition-all hover:border-black hover:bg-gray-200;
+}
+
+.theme-toggler-icon-container {
+    @apply relative flex h-6 w-6 items-center justify-center overflow-hidden;
+}
+
+.view-mode-toggler-icon-container {
+    @apply relative flex h-8 w-8 items-center justify-center overflow-hidden;
+}
+
+.view-mode-toggler-label-tracks {
+    @apply text-[11px];
+}
+
+.view-mode-toggler-label-files {
+    @apply text-[12px];
+}
+
+.view-mode-toggler-icon .icon-xl {
+    @apply text-2xl;
+}
+
+.theme-toggler-icon,
+.view-mode-toggler-icon {
+    @apply absolute inset-0 flex transform items-center justify-center transition-all duration-300;
+}
+
+.theme-toggler-icon-visible,
+.view-mode-toggler-icon-visible {
+    @apply scale-100 rotate-0 opacity-100;
+}
+
+.theme-toggler-icon-hidden-left,
+.view-mode-toggler-icon-hidden-left {
+    @apply scale-50 -rotate-90 opacity-0;
+}
+
+.theme-toggler-icon-hidden-right,
+.view-mode-toggler-icon-hidden-right {
+    @apply scale-50 rotate-90 opacity-0;
+}
+
+.theme-toggler-label,
+.view-mode-toggler-label {
+    @apply flex h-[20px] items-center justify-center leading-normal font-semibold tracking-normal whitespace-nowrap;
+}
+
+.icon-lg {
+    @apply text-lg;
+}
+
+/* src\components\atoms\TimeDisplay.tsx */
+.time-display-container {
+    @apply flex h-8 w-48 cursor-pointer items-center justify-between rounded-md border border-gray-900 bg-gray-800 pr-2 pl-3 text-white transition-colors hover:bg-black;
+}
+
+.time-display-cells {
+    @apply flex items-baseline gap-1.5 font-mono text-base tracking-wide;
+}
+
+.time-display-cell {
+    @apply flex items-baseline gap-[2px];
+}
+
+.time-display-label {
+    @apply font-sans text-xs font-medium text-white/60;
+}
+
+.time-display-caret {
+    @apply mr-1 text-xl text-white;
+}
+
+/* src\components\atoms\input\AudioControlsToolbarInput.tsx */
+.audio-input-wrapper {
+    @apply flex h-8 items-center overflow-hidden rounded-l-sm border border-gray-400 bg-gray-100;
+}
+
+.audio-input-field {
+    @apply bg-transparent text-center text-sm font-[500] text-black focus:outline-none;
+}
+
+/* src\components\atoms\Stepper.tsx */
+.stepper-container {
+    @apply flex h-full w-5 flex-col border-l border-gray-400;
+}
+
+.stepper-btn {
+    @apply flex flex-1 cursor-pointer items-center justify-center text-black transition-colors hover:bg-gray-200 active:bg-gray-400;
+}
+
+.stepper-btn-top {
+    @apply border-b border-gray-400;
+}
+
+.stepper-icon {
+    @apply text-xs;
+}
+
+/* src\components\atoms\dropdown\DropdownButton.tsx */
+.dropdown-btn {
+    @apply flex h-8 cursor-pointer items-center justify-between border border-gray-400 bg-gray-100 pr-2 pl-4 transition-colors hover:bg-gray-200 active:bg-gray-400;
+}
+
+.dropdown-btn-text {
+    @apply text-[clamp(11px,0.5vw+10px,14px)] font-[500] whitespace-nowrap text-black;
+}
+
+.dropdown-btn-icon {
+    @apply mr-1 text-xl text-black;
+}
+
+/* src\components\atoms\dropdown\DropdownMenu.tsx */
+.dropdown-menu {
+    @apply absolute right-0 bottom-full left-0 z-40 min-w-[calc(100%+3rem)] rounded-md border-[1.5px] border-gray-600 bg-white py-1 shadow-md;
+}
+
+.dropdown-menu-item {
+    @apply flex w-full cursor-pointer items-center py-2 pr-3 pl-[10px] text-left text-xs text-gray-800 transition-colors duration-75 hover:bg-blue-600 hover:text-white;
+}
+
+.dropdown-menu-item-selected {
+    @apply bg-slate-50 font-semibold hover:bg-blue-600;
+}
+
+.dropdown-menu-check {
+    @apply mr-[6px] h-4 w-4 shrink-0 text-blue-600 group-hover/sub:text-white;
+}
+
+.dropdown-menu-item:hover .dropdown-menu-check {
+    @apply text-white;
+}
+
+.dropdown-menu-divider {
+    @apply my-1 border-t border-gray-600;
+}
+
+/* src\components\atoms\dropdown\SubDropdownMenu.tsx */
+.sub-dropdown-trigger {
+    @apply flex cursor-pointer items-center justify-between px-3 py-[6px] text-sm text-gray-800 transition-colors duration-75 hover:bg-blue-600 hover:text-white;
+}
+
+.sub-dropdown-caret {
+    @apply h-4 w-4 text-gray-600;
+}
+
+.sub-dropdown-trigger:hover .sub-dropdown-caret {
+    @apply text-white;
+}
+
+.sub-dropdown-panel {
+    @apply absolute top-[-1px] left-full z-50 hidden min-w-[calc(100%+3rem)] rounded-sm border border-gray-600 bg-white py-1 shadow-md group-hover/sub:block;
+}
+
+.sub-dropdown-item {
+    @apply flex w-full cursor-pointer items-center px-3 py-[6px] text-left text-sm text-gray-800 transition-colors duration-75 hover:bg-blue-600 hover:text-white;
+}
+
+/* src\components\atoms\ThemeToggler.tsx */
+.icon-color-sun {
+    @apply text-amber-500;
+}
+
+.icon-color-moon {
+    @apply text-gray-700;
+}

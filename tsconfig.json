@@ -1,0 +1,21 @@
+{
+    "compilerOptions": {
+        "target": "es2023",
+        "lib": ["dom", "dom.iterable", "esnext"],
+        "module": "nodenext",
+        "skipLibCheck": true,
+        "baseUrl": "./src",
+        "allowJs": true,
+        "esModuleInterop": true,
+        "allowSyntheticDefaultImports": true,
+        "moduleResolution": "nodenext",
+        "jsx": "preserve",
+        "strict": true,
+        "forceConsistentCasingInFileNames": true,
+        "noFallthroughCasesInSwitch": true,
+        "types": ["node"]
+    },
+    "files": [],
+    "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }],
+    "exclude": ["node_modules", "build", "dist", "public"]
+}

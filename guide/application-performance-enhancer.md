@@ -1,0 +1,1329 @@
+# Application Performance Enhancer
+
+## The Ultimate Guide for Web Performance
+
+If I don't capture your attention in the next five seconds, you're not going to watch this video. Humans today have extremely short attention spans thanks to the nearly unlimited number of ways to get instant gratification and pleasure. And because of that, web developers need to be obsessed with initial page load performance. If your website is slow, it will lose money because people won't get their instant gratification and then bounce.
+
+But achieving optimal performance is complex. Like, do you really understand things like Largest Contentful Paint, First Input Delay, and Cumulative Layout Shift? By the end of today's video, you'll understand what these are, but more importantly, how to measure and optimize them in your own project. And I'm not just talking about Lighthouse here, but I'll show you how to use some tools you've never heard of, like Unlighthouse and the new Web Vitals Chrome extension. And we'll use them to analyze popular websites in the real world, like Amazon, Google, and of course...
+
+In order to use these tools effectively, though, we first need to understand Core Web Vitals. Let's start with the Largest Contentful Paint. Simply put, this metric is most important for measuring loading performance. When a website loads, it needs to fetch a bunch of assets from the internet somewhere, like your CSS, HTML, JavaScript, images, and videos. Initially, you'll get the First Contentful Paint, then gradually the web page will load all the images and videos, which will be your Largest Contentful Paint. To achieve good performance, Google says you need to get to LCP within 2.5 seconds. Anything beyond 4 seconds is bad and will likely have an impact on things like search engine optimization.
+
+The most basic way to analyze it is to open up the network tab in your browser and examine the network waterfall. This will show you how each asset is loaded, and you can identify bottlenecks because they'll have a really wide bar in the chart.
+
+So once you've identified an issue, how do you actually optimize for Largest Contentful Paint? Well, there's quite a few things we can do. The first and most obvious thing is to reduce the resource load time. If you have massive images and assets, they're going to take longer to load. Make sure your images are compressed, and you likely want to use modern formats like WebP. Same thing goes for fonts, and you should only use the bare minimum number of fonts that you need to render the page. That's step one.
+
+But in production, you'll also want to make sure you're serving your assets from a Content Delivery Network. If you deploy to a place like Firebase or Vercel, it'll handle all the CDN magic for you automatically.
+
+The other big potential issue is render-blocking JavaScript. For example, maybe you need to run some JavaScript before you display the actual image in the page, which will delay LCP. You should try to avoid this at all cost, and it's one of the reasons that server-side frameworks like Next.js have taken favor over single-page applications like plain React. Because on initial page load, single-page applications need to run a bunch of JavaScript before they can render the main content.
+
+That's good to know, but there's at least one more cool optimization we can make. In modern browsers, you can optimize resource priority by using preload links to make sure that important assets are discovered first. In addition, you can change the fetch priority on images to either high or low, so that low-priority images at the bottom of the page won't get loaded before the more important ones.
+
+Unfortunately, though, Largest Contentful Paint isn't the only thing we need to worry about. We also have First Input Delay, which measures interactivity. A website needs to have a First Input Delay of 100 milliseconds or less, and at 300 milliseconds, it becomes bad. What it's measuring is the amount of time it takes from the moment a user interacts with the page, like when they click on a button, to the time it takes the browser to process event handlers for that interaction. Basically, you don't want a website to render if the actual things on it don't work.
+
+Measuring it is a little more tricky, but I'll show you how to do it in just a minute with the new Web Vitals plugin. And basically, the only way to optimize it is to reduce your JavaScript execution time. But one does not simply just get rid of their JavaScript. You can use tools like Web Workers and PartyTown to move some of your JavaScript into a worker, or most JavaScript frameworks have the option for lazy loading, like React.lazy for example. Or there are frameworks like Qwik that are optimized for instant interactivity by using highly aggressive lazy loading.
+
+But that brings us to our final metric: Cumulative Layout Shift. It measures visual stability, or in other words, elements on the page shouldn't be jumping around in unexpected ways. You can measure it by generating a Lighthouse report in Chrome DevTools or with the Web Vitals extension, as we'll see in a minute.
+
+One of the easiest ways to get bad CLS is to use images without dimensions. When using images, they should always have a width and height, or alternatively use the CSS aspect-ratio property. That's usually an easy fix, unless you have responsive images that need to change their aspect ratio based on the viewport. In that case, you'll likely want to use srcset to use different images under different conditions. In addition, you might get bad CLS as a result of advertisements being injected into the website or from poorly designed animations that try to do too much.
+
+We could talk all day about performance, but I think these three metrics are the most important to understand. Now that you know how they work, let's do some real-world analysis.
+
+The Chrome team at Google just released a new Web Vitals extension, and go ahead and install it and then also go to the settings and enable console logging. After that, go to your favorite web page like fireship.io and open up the console. You'll notice that we now get console logs for CLS and LCP.
+
+When it comes to Largest Contentful Paint, it will tell us exactly which element is affecting that metric, which is extremely important because that's the thing you want to optimize. In addition, it will break down the time for its subparts like Time to First Byte and element render delay. Then, when it comes to layout shift, it will give us the elements in the DOM that are affecting that metric, so we might want to investigate those and see if we can do anything to optimize them. If we then click on something, we'll also get a log for First Input Delay, and we'll also get measurement checks for any interactions thereafter. This will allow you to pinpoint any bottlenecks with interactivity.
+
+I've only been using this extension for a couple of days now, but it's been a game changer for analyzing performance on my own website, primarily because it's so good at pinpointing the exact things that need to be fixed. But when you have a website that has hundreds or thousands of different pages, it's impossible to go through and analyze performance on every single page.
+
+And that's why you should know about this other tool called Unlighthouse. It's an open-source tool that runs a Google Lighthouse report on every single page in your website, and it does everything in parallel, so it only takes a couple of minutes to analyze hundreds of pages. To run it, simply create a new directory and then run `npx unlighthouse --site` with your website address. It'll bring up a UI to show you how bad your website performance is in real time. And while I was happy to find that most pages had great performance, there were some unexpected pages that had very poor performance, and I never would have known that otherwise.
+
+I thought that was pretty interesting, so I went ahead and ran Unlighthouse on a variety of popular websites. First, I tried amazon.com. I expected it to have relatively poor performance just because it's relatively complex with tons of images, but it actually did quite well, although when using the Web Vitals plugin I noticed a lot of Cumulative Layout Shift issues on Amazon. Google, as expected, performed very well because they're the ones that create all these performance rules in the first place. And almost every major website I analyzed, including Reddit and GitHub, all performed extremely well with an average performance of around 90.
+
+The one website that really crushed it in performance, though, is astro.build, the homepage for the Astro framework. It almost got perfect 100s across the board, so it really does live up to its claims for awesome performance. What's cool about Unlighthouse, though, is that it also has an SDK, so you can integrate it into your continuous integration pipeline as well.
+
+If you want to learn more about stuff like this, become a Pro member at fireship.io for even more content. Thanks for watching, and I will see you in the next one.
+
+---
+
+## How Does Memory Management in JavaScript (Garbage Collection) Work?
+
+If you want to be a top-tier JavaScript developer, then you need to have a mastery over how JavaScript handles memory. So, in this video, I'm going to be covering everything from the simple concepts of how garbage collection works, all the way up to the incredibly complex concepts of how to use your advanced debugging tools to find things like memory leaks inside of your application. Welcome back to Web Dev Simplified. My name is Kyle, and my job is to simplify the web for you so you can start building your dream project sooner.
+
+Now, the very first thing I want to mention anytime you're dealing with memory management is I highly recommend you do this inside of an incognito tab in your browser. For example, here I have this entire web app open in an incognito tab. It's a blank web app because there's not much going on, but I want you to open it in an incognito tab because otherwise, you're going to get memory for all your extensions and all the other things you have downloaded on your browser. So doing it in Incognito just makes it easier to figure out what's actually part of your application versus what's external to your application.
+
+### How Does It Work?
+
+Now, the first thing I want to talk about is how JavaScript handles garbage collection, because understanding that allows us to solve a lot of memory problems automatically. And the nice thing about JavaScript compared to languages like C and C++ is garbage collection handles all the memory management for you. For example, it'll clean up memory when it's no longer needed.
+
+Now, in this very simple bit of code, we have just a class called `Test` and we have two objects that we're creating: we're creating a test object and we're creating this string right here. And both of these variables are essentially global variables. They're available everywhere in our code, which means that they're never going to get cleaned up by this garbage collection because they could be used other places in our code since these are essentially global variables.
+
+But if we create a scope—we could do something like inside of an `if` block like this, or we can just create a scope by using these curly braces just like this—this is going to create a scope where the variables are only accessible inside that scope. So, for example, if I instead create some variables in here, and instead of calling them global, I'm just going to call them inner, there we go. So now we have this inner test and this inner string. You can already see they're grayed out because they're never being used. So let's just go ahead and console log `innerTest.name` and we're going to console log the inner string as well, just so they're actually being used.
+
+So JavaScript will create space for them, but these variables are inside of a scope right here, and they're never accessible outside that scope, which means as soon as this scope is done executing, these variables are automatically going to be cleaned up out of memory by JavaScript for us.
+
+And you'll notice on the right-hand side of my screen I have all this information. This is the memory tab inside of the Chrome debugger tools, and this allows us to look at every single thing that's stored in memory for our entire application. It's a ton of information, but it can be incredibly useful for understanding how garbage collection works as well as finding problems inside of your actual code.
+
+Now, the easiest thing to get started with is to use this Heap snapshot. Essentially, that just takes a snapshot of everything that's stored inside of your heap memory all at once. It just takes a snapshot of it and shows it to you. So if we click this record button right here, that'll actually take the snapshot for us. You'll notice we have 2.2 megabytes of information being stored. And as you can see, it's a lot of stuff that's showing up inside of this list of information that we have stored. We have strings, we have arrays, we have functions—I mean, you can see there's almost 10,000 strings being stored. A lot of these strings are essentially strings for different error messages and so on that they may need to show us.
+
+But if we want to search for a specific string we have, for example, if I want to search for `globalString`, I can hit Ctrl+F. That gives me this finder down here. I can just type in `globalString`, and this is going to show me every single place that I have `globalString` defined. So the first thing that pops up right here is essentially all of my code; this entire file is stored as a string inside of my memory, so obviously that code for `globalString` is going to be inside this file. And the next place is the actual string itself. As you can see, if I scroll up, this is inside of the strings category. There we go, you can see this is inside the string category, and it is storing that global string directly inside of here. So we can see that that variable is being stored, and you can see exactly how much space that's taking up inside of the memory of my program. So we can really see exactly what's going on down to the individual bits and bytes of your code.
+
+Now, I know this is a lot of overwhelming information, but I promise you by the end of this video, this is going to make a lot more sense to you.
+
+Now, the next thing I want to search for is this inner string. So we can come in here, let's search for `innerString`, do a little paste, and we'll notice it obviously shows up right here where we've created all of our code—that's this entire file. But if we hit enter again, you'll notice `innerString` is actually still stored inside of our memory right here in the strings category.
+
+Now, that may be a little bit counterintuitive because I told you garbage collection will clean things up that are no longer needed, but in this case, you can see the string is still there, even though it should be removed since we're outside of this scope. We can actually see this even more in action if we search specifically for the class of `Test`. So if we search for that class of `Test` and we open this up, you notice only one thing is being stored in here: that is my global test. My inner test for that inner test variable we have inside the scope, that is not being stored anywhere in our memory. It has been cleaned up and removed.
+
+And the reason that there's a difference between the way that it handles classes and the way that it handles strings is because JavaScript has two different types of values. There are primitive values—these are essentially strings, booleans, numbers, all those things that are built into JavaScript—and then there are objects, arrays, and other things that are built on top of primitives. So anytime you have something like an object, an array, a class, anything like that, those are going to be garbage collected automatically. But anytime you use a string, a number, a boolean, those will stay in memory essentially forever because they are not being garbage collected. That's why the string for `innerString` still shows up when I actually search for that down here. You can see that this is showing up here, while that inner test variable is removed because this is essentially an object, and objects are automatically garbage collected.
+
+To show you a little bit more exactly how this is working, I'm going to throw in a debugger statement right here. So I'm going to put a debugger statement inside of this particular scope, and I can actually show you the difference between what it looks like before and after we get to this point. So I'll give this a quick save. You can see we're in that debugger statement. I'm going to clear out my current snapshot and create a brand new snapshot.
+
+And now what I'm going to do is I'm going to search for `Test`. You notice inside of here we have three different test things inside here: we have a test for global, we have another test for global, and then we have a test for inner test. Now, the reason we have two global tests showing up right now is just because I'm using Live Server, so every time I refresh my site, it keeps the data from before. So there may be some things where this one hasn't been garbage collected quite yet, but hopefully will eventually be garbage collected. You'll also notice if I search for `innerString` that the inner string is still showing up inside of there, as well as my outer string, or I called it global string—you can see that that is still showing up inside of here as well.
+
+Now, if I were to let this code continue by just clicking the play button right here, that'll let my code continue on, and I go into my memory and I create a brand new snapshot, we should hopefully see inside of here that if I search for `Test`, we are now back to just one single global test. So this is actually really a good example of how garbage collection works. You noticed back in this example, when we searched for only our `Test` class, we had three different test objects, and two of them were our global test. That's because originally I had one global test, and then I refreshed my application, so it refreshed my page and I created a brand new global test, but the old one was still stored in memory because it hadn't gone around and cleaned up my memory yet. Cuz garbage collection just happens randomly over some period of time. So I had two of these global test variables both being stored. Then eventually, a little while later, when I took this second snapshot, garbage collection had happened, and it cleaned up both my inner test, which is no longer needed, as well as that original global test, that again is now no longer needed since that file essentially no longer exists since I refreshed my application.
+
+Now, the reason I'm getting this refresh behavior is because I'm using something called Live Server, which automatically refreshes my site every time I save my files, and it's doing some magic behind the scenes to make all of that work. But this is essentially what would work anytime like you call a function. If you call a function multiple times back to back, it may have multiple instances of that variable still in memory just because it hasn't gone through and actually done garbage cleanup yet with the garbage collector.
+
+So that's pretty much the basics of garbage collection. Anytime you have an object or any other non-primitive type, it's going to be removed from memory anytime it is no longer needed. And there's different algorithms that are used behind the scenes to try to figure out when this thing is no longer needed, but essentially you can assume whenever the code is outside of its current scope, it's probably going to get garbage collected eventually.
+
+### Memory Management Advanced Tip
+
+Now, this big memory thing, if you don't have something to search for, is incredibly difficult. And the annoying thing is, is you can't search for objects very easily inside of here. You can search for classes very easily, but objects are really hard to search for. So one thing that I like to do to make this a little bit more manageable on what's actually going on is I like to add a debugger statement at the very top of my file if I need to do some really complex memory management. So I'm going to add that debugger to the very top of my file. You can see I've hit it right here. Go into my memory, clear everything out, and create a brand new snapshot.
+
+This essentially will avoid a lot of the generic JavaScript stuff that gets automatically created when your program actually gets started. This will hopefully minimize the amount of new stuff that's being created. Then we can go ahead and just click continue so it runs our entire application, and now we can take another brand new snapshot. You notice both these snapshots have a ton of information inside of them, but the really nice thing is there's a dropdown up here that I can say I only want to look at the things that were allocated between snapshots 1 and 2. And now you can see the list of things is much smaller, and these are only the things that were given memory between the time that this debugger statement ran at the very top of my application and then after all my code ran and I actually clicked the snapshot button.
+
+This is a much more manageable way to look at your code because obviously there's a lot of stuff in here automatically generated by JavaScript, but I can look at this and be like, "Okay, here's my test right here. That's my test variable." If I look inside of string, you can see I have some string information showing up inside of there. Now, the reason that you don't actually see `globalString` or `innerString` inside of here is because those are created essentially immediately—that's just kind of how JavaScript works. But generally, if you're dealing with memory problems, it's not because of strings; it's probably because of objects and other things. So this gives you a really clean way to essentially look at your code and figure out what's actually happening.
+
+And I love being able to go between different snapshots, and using debuggers is a great way to do this. For example, I threw a debugger originally into this section of my code because I wanted to see what essentially was being created in this very section of my code. What did the memory look like at that exact moment? So debuggers are a great way to actually make sure you take a snapshot exactly where you want to, and then you can use this only looking at things between multiple snapshots to see exactly what happened between each snapshot.
+
+### How To Find Memory Leaks?
+
+Now, in order to talk about other potential problems, I want to clear this out and talk about the different types of profiling types we have. These other two options are essentially the same thing. This first one is allocating essentially all of your different memory across the timeline. So when I click this record button, it'll actually record memory usage until I click stop. This one right here called allocation sampling is just a version that samples at a much lower frequency, so instead of being completely up to date with exactly what memory it is at all times, it just takes snapshots periodically and then compares those snapshots to each other. It's more so if you want to do something long-running, as compared to this option which is much more accurate but it's much more performance-intensive, so it's not as good for maybe longer running tasks.
+
+So I want to talk about how these can be really great, specifically when you want to deal with a memory leak in your code. So if your application is just ballooning and ballooning in size, this will help you figure out what that problem is. So what I'm going to do is I'm going to remove all of this code so we can talk about and show how this works. I'm going to come in here with a `document.addEventListener`. I'm going to add a `click` event listener that takes in an object. I'm going to create a variable `a` which is just going to be equal to a string—we just come in here, this is going to take our `clientX` and it's going to say "position" or something. It really doesn't matter what this thing does; I just want to show you how this allocation instrument timeline works.
+
+So what happens when my application starts up, I can click this play button and you can see I have a gray bar going along. Every time you see blue on that bar, that means there's new memory being allocated. So every time I click on my document—I'll just bring this over real quick—every time I click inside of here, you can see a blue bar showing up. Even when I was moving things around, there was a blue bar showing up because there's different like size events and so on that are happening in JavaScript to allocate all this additional memory. But the main memory is from me clicking on this. You can see pretty much every time that I click, I get this blue bar showing up on the right-hand side.
+
+Now, I'm going to bring this back over so it's out of the way. We can stop this test, and we can see all the information about all the memory that was allocated during the entire time that this snapshot was running, which is a really great way, again, to only look at memory that was created during a specific time period.
+
+Now, I want to talk about how we can use this to actually find memory leaks inside of our code. So I'm going to replace this code real quick with some code that looks like this: essentially, we're creating a map starting at index zero, and every single one millisecond we're adding a brand new entry to that map and adding one to `i` every single time. Now, if I give this a quick save, essentially what's happening behind the scenes now is every single millisecond I'm adding a new value to a map. So we can come in here, we can click play, and you can see right here immediately there's tons of information being stored into memory. Every single blue bar means there's more information being stored into memory, and it's obviously going to constantly grow and grow and grow and grow.
+
+I'll click stop on this for now, and we can actually search for our map. You can see there's eight maps being stored. We just need to find the one that is ours. So if we open up the table, we should be able to find one as soon as we get the table open that has all of our information inside of it. Looks like it was none of these—must be this top one right here. There we go, you can see I open up my table, and this map right here has tons of information in it. If we can even look at the size of this table, you can see it is massive. It's 114,000 bytes of space that's being taken up. Compared to almost everything else, that is a much smaller amount of size being stored inside of here. If we look at the retained size right here, 245,000—this is 10% of all the memory in our entire application is going to this one particular map.
+
+So this is a great way for us to be able to detect that there's a memory leak inside of our application because you can see we're constantly allocating memory, and this thing right here is constantly growing. We can even do this with normal snapshots. I can come in here for a heap snapshot, take a quick snapshot, and you can see that if I look at my retained size, I search for map, and we look inside here, you can see 28% of my application is taken up by just this map at 924,000 bytes. Now, if we do another snapshot and again search for map, you can see that this is growing. It's gone from 924 to 997. We take another snapshot, we should see that this eventually will surpass a million, so it's just constantly growing and growing.
+
+So this is how we can narrow down and figure out what's actually causing memory leaks inside of our application. We can see it is this map, and we can find the really large map, and if we look at the table for it, we can see, "Hey, it's this map that has all these different index values inside of it." And hopefully, from there, you can narrow it down inside of your code.
+
+## WeakMap and WeakSet
+
+Now, this was actually a purposeful example of me using the map because I want to talk about how you can use a weak map instead to solve certain memory issues that you're having in your application related to possibly using maps or sets. That's because both maps and sets have a weak map and a weak set version. Now, the only difference between the normal map and the weak map, and the normal set and the weak set, is that a weak map will garbage collect your keys automatically for you.
+
+So in our case, as you can see here, this key `i` is no longer used ever again in our application after this point—we're incrementing it by one, it no longer exists—so we realistically could remove this value from our map because we know we can never access it again. Now, in some cases, you want to have a map where you can later access it by some other means, by like automatically typing in a value from a user input or something like that. But sometimes you have a map where you only want to store the value and keep the value in that map if the key is essentially still around. That's the case of a weak map and a weak set.
+
+Now, a weak map and a weak set require you to use objects as the keys because those are the only things that are garbage collected. So let's convert this to an object that uses this `i` variable inside of here instead, and automatically just by doing that, we should actually clean up our entire memory leak. Because what's happening is this object right here is being created, and then it's automatically being garbage collected because it's no longer accessible outside of this particular scope. We can even make this a little bit more clear by saying that this is going to be our object, and we'll use this as the key right here. As you can see, this object is never accessible outside this scope, so essentially it's setting this variable in the map, and then garbage collection is automatically cleaning it up for us.
+
+So we'll give that a save, clear out of all of our snapshots, we'll go back to this allocation instrument, and if we give this a quick run, you can see with the snapshot recording we get no giant blue bars showing up anywhere in our application. When we stop this and we look for our map and we come into here, you can see right now we have that big map from before. That's I think because of our way that our live reloading is working. So I'm actually going to hard refresh my application to hopefully clear out everything that's inside of there. And now I'm going to do another brand new snapshot, and then we're going to stop that snapshot. And I had to go through and do a little bit more clearing, but I got all the extra data removed, so now we're just left with essentially our normal application.
+
+So I'm going to give this a quick save, I'm going to do a snapshot start. You can see there's a couple places where memory is being allocated but not too bad. And if we stop and we search for map, you can see that maps are taking up almost no space at all—0%—and we specifically have all of our weak maps. This weak map right here is the one that we created, and if we look inside the table, you can see there's absolutely nothing being stored inside of our table.
+
+I can even prove this by adding a specific value inside of here. We're going to set this to object, which will say `outerObject` is going to have a value, and then let's create that outer object. This is just something that won't be garbage collected. So we'll say `outerObject` is equal to this, we'll say `i` is negative one, there we go. Now we give that a quick save, do my snapshot again, give it a second to run, open this up, search for weak map specifically. We can pull up our weak map, and you can see the only thing being stored in here is our outer object, and then we just have a bunch of other stuff that's in the process of being deleted because, as you can see, it's essentially labeled as a hole, which means there's no data being stored there because it's been garbage collected.
+
+So the idea behind a weak map and a weak set is essentially anytime that the object that you use as the key leaves the scope of that particular map or set, it's going to delete all the information related to that from the map. So it's going to delete the key, and it's going to delete the value, while a normal map and a normal set keep all the information in them as long as possible.
+
+Another difference between the two is you cannot loop through a weak map or a weak set because there's really nothing to loop over, because it only keeps in place the keys that actually exist, so there's constantly data being removed from it, which is why you can't loop over it.
+
+Now, this is a pretty niche use case. You're probably not going to use weak maps or weak sets all that often because most of the time when you have a map or set, it's because you want to keep data in there long-term and reference it later by creating brand new objects or brand new values that reference those things. While in the case of a weak map and a weak set, it's where you have to deal with data that's constantly going to be changing—maybe you have a really large map and you want to make sure you automatically remove values from it that are no longer needed. Those are the particular scenarios where a weak map would be really useful.
+
+Now, I know this is a ton of information that I covered, but if you want to go even deeper into debugging best practices and advanced debugging techniques, I highly recommend you check the video right here—that's an entire crash course on debugging. Also, if you enjoyed this video where I really deep-dove into how JavaScript works, I highly recommend checking out my JavaScript Simplified course. It teaches you everything you need to know about JavaScript to go from a beginner to an absolute master of web development, no matter what your skill level is. So if you're interested in that, I'll leave a link in the description for you. With that said, thank you very much for watching, and have a good day.
+
+---
+
+## How Does This Website ([McMaster-Carr](https://www.mcmaster.com/)) Perform So Fast?
+
+How is this website, which is 100 years old—it's not 100 years old, but a 100-year-old company—how do they have the fastest website on the internet? That's a tweet from Kenneth Cassel last night. I did a quick look into why this website feels so fast, and I thought, let's make a quick video detailing why it is.
+
+From a high level, it looks like an old website and you think, "Oh, good old HTML is nice and fast." But that's not the case. I believe that the engineers behind McMaster-Carr's website are doing everything possible to make this website as fast as they possibly can, and they are using all of the tricks in the book. So, let's dig into how I figured that out, as well as explaining how a lot of these things work.
+
+---
+
+### Server Rendered HTML
+
+First of all, they are server rendering all of their HTML. It's not using any JavaScript framework or anything like that; the server simply returns HTML, and the browser is very good at rendering out HTML.
+
+---
+
+### Prefetching HTML
+
+They are also prefetching HTML. Watch when I clear this out and I hover over some of these links here: you'll notice that my network is going crazy, and if you click on one of those, you'll see that it is returning some HTML.
+
+What's happening is when you hover over top of a link, they send the request to get the HTML for that page. Then, if you do end up clicking on it, they're able to render it instantly. Watch when I click on these anchors right here; watch the URL bar and watch the actual page. The page renders before the URL changes. What's happening there is they are simply just taking this HTML and swapping out what they call a "shell." I understood from viewing the source that they're just replacing the part of the website that does change. Things like the nav and your shopping cart don't change from page to page. Obviously, they change that—that's not new, we've been doing that for a long time with `pushState`—however, they are doing that so it feels nice and snappy. So, between pre-rendering it, pre-downloading it, and then using `pushState` to put it on the page, it flies.
+
+---
+
+### CDN Caching
+
+Now, they are also using caching pretty aggressively. If we take a look at the headers of one of these requests, you can often see headers that will tell you if it's been cached or not. This one looks like it was not a cache hit, but you're often going to see something like "Hit" or "Miss" in here.
+
+This Akamai Technologies header also tells you that they're using a CDN to store the pre-rendered HTML. The `TCP_HIT` or whatever that means—that's using something called Squid cache, which is just a little proxy that will cache a lot of your HTML.
+
+---
+
+### Client Caching With Service Worker
+
+They are also using a service worker for the HTML. If you take a look at your network here, if I clear it out and click on the homepage again, you're going to see that in that case, it took 65 milliseconds to load that page. That's very, very fast for coming from the server. But I think if I refresh this page here, you'll see now it's 7 milliseconds. That is because they're caching it both on a CDN around the world, but they also are caching it in your browser using something called a service worker.
+
+What that allows us to do is intercept requests with a service worker and then serve up the cached version. That's especially helpful for offline Progressive Web Apps. I believe they're using this to power their iOS app, and the mobile app is also really, really good.
+
+---
+
+### Preloading Assets
+
+Viewing the source on here, you take a look around at what they're using. These capital letters tell me immediately they're using ASP—that's just a thing that ASP.NET does quite a bit. But there are some good clues into what's going on right here, specifically these `link rel="preload"` and `dns-prefetch` tags.
+
+These preloads tell the browser, "Hey, I'm going to need this." Right here, that's their logo, and these are all web fonts. It's telling the browser, "Hey, I know you don't know this yet, but I need you to go ahead and pre-download these fonts for me so that when I do need them, they're going to load instantly." If you don't do this, what tends to happen is the HTML will load, and once it has downloaded all the HTML, it will start to parse it out. The parsing of it will often come across things that it needs, like links to external CSS, links to JavaScript, and links to images. What often happens is a waterfall effect: "Oh, I found a CSS file." Then inside the CSS file, "Oh, I found that I need a web font." It takes two or three waterfall requests before you actually get to it. By preloading it in the head before it even knows it needs the CSS, it will already have those files hot and ready for you, like Little Caesars.
+
+This `dns-prefetch` is also crucial. Part of the request cycle, of course, is downloading the actual image, but part of that is simply just finding out where the image is. If an image is on `images1.mcmaster.com`, where is the server for that? It has to do a DNS lookup, and that takes some time. You can tell the browser, "Hey, figure out these domain names and figure out where those actually live so that when I make a request for an image, you already know that part." There's not going to be a DNS lookup, and it's going to be much faster. They're doing a whole bunch of other preloading here as well. We'll get into how they do images in just a second.
+
+---
+
+### Critical CSS
+
+What is also kind of interesting is their CSS. If you scroll and scroll and scroll, and if you look for a CSS file on the page, you're not actually finding any `link` tags that load in external CSS. What they're doing here is they are loading their CSS in a `style` tag before you even get to the body.
+
+What that does is provide what is called "critical CSS." The browser has already downloaded the CSS, doesn't need to stop and go get it, and just has to parse all of that CSS before it even loads any HTML on the page. The benefit of doing this is that as soon as this HTML is rendered to the page, the browser already knows what CSS to apply to it, and you're not going to get any weird page jank. It just renders immediately.
+
+There also is some JavaScript here that looks like it loads in additional CSS that is needed, but the stuff to load the actual homepage and the basic layout is loaded right inline as part of the HTML. They must have some process for figuring out what is actually needed.
+
+Also with CSS, if you take a look at the performance tab here, you'll see 174 milliseconds for their LCP (Largest Contentful Paint). That's how long it takes the browser to render the largest element on the page. If you have a bunch of CSS, and then it loads in an image, and then that moves, and then it downloads some more CSS, and then a web font, the browser has to re-render several times. This is extremely fast—174 milliseconds—because they have that preloaded CSS and there's no jank. Look at this: the only thing you see change is a split second while these images are downloading, but nothing else moves on the page when we're doing that.
+
+---
+
+### Fixed Size Images
+
+Now let's talk about the actual images on the page. One thing they're doing, if you inspect element on these things here, is they have fixed widths and heights for their actual images. What that allows you to do is prevent layout shifts. If the browser doesn't know how large an image is going to be, it's going to give it 0 pixels by 0 pixels, and then it downloads, and then it has to push down the content. That's another re-render. But if you explicitly give an image tag—or in this case, they're using background images, I'll get to that in a second—if you explicitly give it a spot, and then the image loads and fits exactly that spot, you don't get any jank on that actual page.
+
+By the way, I know I'm going to make performance people mad about this because I'm not a pure performance guy, but I do know how to make websites fast. I might not be using all the correct words, but I'm not too worried about that.
+
+The actual images on there use an age-old technique called a CSS sprite. Look at this: if you open this up in a new tab, this is all of the images for that page in a single image file. What that does is it cuts down on the amount of requests that are actually needed to download them. It just downloads one image that is 193k. Yeah, 193k worth of actual images—pretty nifty. That's probably smaller than a single image on Amazon.
+
+---
+
+### JavaScript
+
+Let's talk about the actual JavaScript needed on the page. If we go to our network tab, do a hard refresh of the page here, and filter for JS, you'll see they are loading quite a bit of JavaScript. This one is a browser extension, but everything else is code where they are figuring out exactly what JavaScript is needed on what page, and they're only loading that specific JavaScript on that page.
+
+I called that dependency injection in a tweet, and people got mad. They're essentially saying, "I need these dependencies for this page, so only load them on this page." If you take a look, if you start clicking around here and look at one of the product pages, in the response there will often be some data in this little metadata that tells it what pieces of JavaScript it actually needs. Here we go: `JS include file paths`. They must have some tooling on the backend that will split up the JavaScript by page. That's very easy to do if you're using like a server-rendered React framework, and you don't have to worry about it, but there are lots of websites out there that simply just load all the JavaScript on all the pages because it's too hard to figure out what JavaScript is actually needed. I don't know much about ASP.NET—this might be just part of their web framework—but the server knows about their CSS, their images, and their JavaScript, and they're able to bundle it in such a way where they only load the actual necessary JavaScript on the page.
+
+---
+
+### jQuery and YUI
+
+What JavaScript are they actually using? I took a dip into that as well. If we go to our JavaScript tab here and take a look at some of these, first of all, if you see `window.performance` and `performance.mark`, you know that they care a lot about this type of stuff. They are measuring absolutely everything on this page to make sure that it works really well.
+
+But I was clicking around trying to see what they're using, and they're using YUI, which has a copyright of 2008. This is a very, very old library—a free, open-source JavaScript and CSS library for building richly interactive web applications. This is from a long, long time ago; it was from Yahoo. They also are loading in jQuery on this page as well. I'm not sure if you can see it from the console or not, but yeah, there's jQuery right there. So, a wicked fast website does not care what framework or whatever you're using. You can be using 15-year-old tech, and it's still loading a fair amount—I think it was 800k of JavaScript—but it feels fast because they're doing it in such a way that it's not getting in the way of the actual important stuff, which is loading the HTML on the page and not blocking, and not rendering, or doing a whole bunch of funky stuff. This stuff can be done with server-rendered React, or this stuff can be done with 20-year-old ASP tech, which is really interesting to me.
+
+---
+
+### Slow Pages
+
+There are parts on the website where they will be slow because I'm sure they have 700,000 products on here. They have to do database lookups, which can be slow. I'm sure they spend a lot of time improving the performance on that, but they have to render it all out and they've got to cache it all.
+
+Look at this: so in that case, there was a pretty good spinner showing on that page. It wasn't brutal, but I'm on pretty fast internet here and I'm sure I'm close to it.
+
+---
+
+### Wrap Up
+
+But because they're using all the techniques that we just talked about, the website feels really fast, it works really fast, and the people that are using this website here love it. They need to be able to find lid support hinges that have gas springs and work up to 392 degrees, and they need a 19.49-inch version of that. Being able to quickly dive into this catalog and absolutely get all of the information is key.
+
+The people that are visiting this website are fat-fingered machinists and fabricators. They have an OtterBox on their six-year-old iPhone that is very, very dirty. They don't want to fuss with a slow UI; otherwise, they're going to pick up the phone and try to call them to actually order, or they're going to go back to the paper catalog because that's what they want.
+
+So, this is a very, very impressive website. I thought it was fun to dip into it. Let me know if you see anything else about it!
+
+---
+
+## The Original Microsoft Windows Task Manager
+
+Did you know that the original Windows Task Manager was so lightweight it could run on a computer with only 80 kilobytes of free memory? This legendary utility was built by a veteran Microsoft engineer, David Plummer, in his spare time, and he recently shared the secret sauce that made it a masterpiece of systems engineering.
+
+Basically, in the mid-'90s, when a system was crashing, you couldn't afford a heavy monitoring tool like Better Stack. So, David wrote the core in optimized C, keeping the footprint tiny to ensure it would always load even if your RAM was completely fragmented.
+
+But his most clever trick solved a classic distributed systems problem: *How do you know if another instance is already running?* Instead of using a file on disk, which might be locked, or a complex global mutex, Task Manager looked for itself in the process list. However, there was a race condition—if two instances started at the exact same millisecond, they would both see nothing and launch. His solution was brilliant: when Task Manager starts, it creates a unique named pipe or a global atom in the system's memory. If the creation fails because the name already exists, the new instance knows that a "brother" is already alive. It then sends a message to the existing window to bring it to the foreground and immediately kills itself. This ensured the Task Manager remained a singleton without adding overhead.
+
+It also used a smart refresh technique. It only updated the specific lines of text that changed on the screen rather than redrawing the whole window. This saved precious CPU cycles when the processor was already at 100% load. This is truly a masterclass of defensive programming. David's philosophy was that the tool used to fix the system shouldn't become part of the problem.
+
+---
+
+### Inside Dave's Garage: The Design Philosophy of Task Manager
+
+Hey, I'm Dave. Welcome to my shop. I want to tell you a slightly embarrassing truth about the original Task Manager.
+
+It was written by a younger version of me who was just smart enough to be dangerous, just insecure enough to way over-optimize things, and still only a couple of years removed from writing games for a 1 MHz Commodore 64. That last part matters because once you spend your formative years on a machine where every instruction has to justify its existence like it's applying for a loan, you never fully recover from that. You stop seeing software as this soft, fluffy thing made out of abstractions and start seeing it as having weight, mass, drag, and friction. Every line has a cost. Every allocation leaves footprints. Every dependency is a roommate that eats your food and never pays rent.
+
+And so, when I ended up writing Task Manager, I didn't approach it like a modern utility where you start with a framework, add nine layers of comfort, six layers of future-proofing, and then act surprised when the thing needs 800 megabytes and a motivational speech to display just a few numbers. I approached it like a guy who had been recently living on a 6502 diet of scarcity and consequences. Task Manager on Windows today is about 4 megabytes, but my original version came in at under 80k. Not because I was trying to win some ascetic monk contest, and certainly not because I foresaw somebody needing a good YouTube story, but because in that time and place, small was fast, and fast mattered.
+
+Task Manager is the sort of program that you invoke when things are already going wrong. If the system feels sick, if an app is hung, if the machine is gasping, Task Manager does not get to arrive fashionably late, staggering in under the weight of its own dependencies. It has to be there now, and it has to feel crisp. It has to look calm even when the rest of the system is not. Task Manager has to show up like The Wolf, always wearing its best tuxedo: *"Task Manager, I solve problems."*
+
+#### Paranoid Singleton Logic
+
+One of my favorite little bits of paranoia is right up there at startup. Most people imagine that when you hit the hotkey, the system just checks whether there's already a Task Manager running and, if so, activates it. But that's not quite enough because the existing instance itself could be hung, wedged, or in some other way "out to lunch." That would be a pretty awkward quality in a program whose job is diagnosing hung things.
+
+So, the new copy doesn't just assume the old one is alive simply because a window exists. It actually interrogates it with some private messages and waits for a sane reply before deciding to hand over focus and then exit. In other words, the first thing the Task Manager does is refuse to be fooled by appearances. And that, in a funny way, is the whole philosophy of the program in miniature: **Don't do the obvious thing. Do the thing that still works when the obvious thing is broken.**
+
+#### Going CRT-Free for Instant Launch
+
+Now, that obsession with startup speed also explains one of the more unhinged things I did in the code, which is that Task Manager is basically CRT-free. For the normal people out there, the C Runtime (CRT) is the baggage handler that gets your C program dressed, fed, and out the door in the morning. But young Dave looked at that startup baggage and decided, in effect, *"I'm going to carry my own baggage."* So, there's a custom module entry, a manual walk of the CRT initializer tables, and a general attitude of deep suspicion towards any byte that wasn't absolutely earning its keep. It's the sort of thing you do when you're young enough to think that manually replacing the runtime startup code is a reasonable afternoon activity. But it did buy a smaller binary and a faster launch. And at that point in my career, a faster launch was the whole deal.
+
+That same suspicion of baggage shows up everywhere in the support code. I didn't drag in any heavy framework machinery where a tiny, purpose-built structure would do just fine. There's a homegrown pointer array that grows with simple heap heuristics instead of hauling in larger collection libraries. Strings that are used constantly are loaded once into globals instead of fetched over and over.
+
+Rare functionality, though, only gets loaded if and when it's actually needed. If there's some obscure feature like ejecting a docked PC, I don't want the startup path paying for `configmanager32` just because that code might, under a blue moon, get called sometime. There's a wonderful old engineering principle buried in all of this: **Rare code should be rare not just in usage, but in cost.** If there's a function that's only needed rarely, I dynamically link to it so it's not part of the base code for everybody.
+
+---
+
+### Architectural Choices & Kernel Efficiency
+
+I'm not here to say that modern engineers are just dumb, because they're not. Their world is vastly more complicated now. Security is harder, accessibility is more mature, internationalization matters, and threat models are uglier. But what we often do now is pay every cost upfront, all the time, for every user, whether or not they benefit. Old code like Task Manager had the opposite bias: nothing got to live in the hot path without a fight.
+
+#### Single-Trip Kernel Queries
+
+Take the processes page. One of the reasons it could refresh so cheaply and fast is that it doesn't reconstruct process state by wandering around the system making local API calls and asking questions one process at a time. That's the software equivalent of trying to do the census by knocking on every door separately and then asking each house three different follow-up questions.
+
+Instead, Task Manager asks the kernel for the entire process table in one shot. If the buffer is too small, it grows the buffer and retries until it works. That means only one trip across the user-kernel boundary, a more coherent snapshot, and dramatically less churn when refreshing the list. It's one of those optimizations that sounds pedestrian until you remember that doing things the slow, expensive way was exactly how you got a UI that felt sticky and hesitant on a modest machine.
+
+#### Consistent Mathematics
+
+Once I had that process table, I still didn't want to waste any work. CPU percentages are computed in two passes:
+
+1. Task Manager walks the process data to sum the total time delta across all processes.
+2. In a second pass, each process computes its percentage against that same shared denominator.
+
+That may sound like a tiny detail, but it matters for two reasons. First, it avoids recalculating the denominator over and over for every row, which saves work. Second, it keeps the percentages internally consistent. Row 1 isn't being measured against a slightly different universe than row 87. Everybody gets judged against the exact same clock. Numbers that feel jumpy, inconsistent, or suspicious are exactly how trust in a utility quietly dies.
+
+---
+
+### UI Optimization: The War on Flicker
+
+Every process row has a packed dirty bit union of 32 bits for exactly which columns changed. Not *did anything change in this row*, but *exactly what changed*. Did the CPU change? Then mark the CPU bit. Did the working set change? Mark the memory bit. Is the handle count unchanged? Then leave it alone.
+
+That sounds pretty fussy until you remember that repainting a list view was not free. On '90s hardware, flicker wasn't just cosmetic; flicker was evidence that you were doing dumb work on the UI thread somewhere. So, Task Manager diffed fields one by one and refused to wake up the display unless it actually had something specific to say for that individual cell.
+
+The modern, lazy way to synchronize report views would be to just bulldoze it—clear everything, rebuild it, repaint the world, and hope the machine is fast enough that nobody notices. Task Manager does the opposite:
+
+* It turns all redraws off.
+* It matches rows by a stable object pointer.
+* It updates only changed rows and only the cells within them.
+* It only inserts or deletes at the tail when needed.
+
+It synchronizes incrementally instead of rebuilding theatrically. It is not so much "recompute the list" as "update it and make it current." I almost want to tattoo this on some product teams: **Synchronize, don't trash. Update, don't recreate. Respect continuity.** The machine likes it, and the user's eyeballs will like it, too.
+
+Even the text you see in those columns is lazier than it looks, and I mean that as a compliment. The sub-item strings aren't all pre-formatted and sitting around waiting to be admired. They're generated lazily only when the list explicitly asks for them through `LVN_GETDISPINFO`. That means if a row is offscreen, or if a given sub-item never needs to be painted, no one burns cycles formatting it just on principle. For stable, permanent fields, Task Manager even lets the control cache them with `LVIF_DI_SETITEM`. Don't manufacture strings that nobody requested. It's like catering a dinner party where you don't plate every meal at 8 a.m. just in case somebody orders it later.
+
+#### Advanced Region Clipping
+
+As a young game programmer, I had some very strong opinions about flicker. In the '90s, flicker was one of those sins that instantly made a program feel cheap. You could have all the right numbers, all the right features, and all the right menus, but if the window repainted like a carnival mirror every couple of seconds, the user would conclude that the thing was janky—and they would be right.
+
+So, there's a bunch of custom anti-flicker work in Task Manager that was, frankly, a bit ridiculous, but it seemed like a good investment at the time. The list views are subclassed so the background erase only happens in areas not occupied by the items themselves. Think about it like painting a room where you only paint what people can see: if the couch is sitting there, don't repaint the hidden wall behind the couch.
+
+The normal erase-and-repaint behavior was wasteful and caused visible flashing. To fix this, Task Manager computes the visible regions occupied by the list items, subtracts them from the whole client area, and erases *only* what needs erasing.
+
+The little graph containers got similar treatment. There's a custom group box called `DavesFrameWnd` that is just there to keep the parent from repainting and stomping over the child graphs. Clip the siblings, clip the children, don't blast the background out from under active controls, and in general, stop behaving like a drunk house painter with a roller and no supervision. This is the sort of code that makes younger developers look at you funny because it seems like an absurd amount of work just to stop some flashing. But on old hardware, it was absolutely worth it—and honestly, it still is. Smoothness is never frivolous; it's latency made visible.
+
+---
+
+### Defensive Engineering and Low-Memory Operations
+
+The performance graphs themselves are double-buffered, meaning they are drawn offscreen into memory and then copied onto the display in one clean move. The history is stored in compact byte arrays, not some grandiose object graph. On each timer tick, Task Manager just updates the history and validates only the graph controls, not the whole page. And if the window is minimized, it skips the repaint work entirely, because there's no prize for beautifully drawing pixels that no human can see.
+
+That may be the most timeless optimization in the whole program: **Don't do work when the user doesn't benefit from it.** It sounds obvious, but entire classes of modern software appear to have misplaced that idea somewhere around the seventh telemetry pipeline.
+
+Beyond painting, Task Manager also features a dedicated low-memory mode. You won't see it much these days, but if the machine were starved enough, it would instantiate only the first two tabs. None of the bells, none of the charts, none of the nice-to-haves—just the core stuff you likely needed to help you get the machine sorted out and working again. This is such an unfashionable idea today that it almost sounds radical: *maybe software should scale its ambitions to match the machine that it's running on.* Not every system deserves a full Broadway production. Sometimes what it needs is two tabs, a working process list, and a prayer.
+
+I have a real soft spot for that design choice because it captures the overall mood of the code. The best feature of Task Manager might not be any single visible thing; it might be that, over and over, the code declines to be self-important. It declines to do work just because it could. It declines to load things just because they exist. It declines to repaint, reformat, re-query, re-layout, or recompute unless there's a clear, immediate benefit to the person sitting in front of the machine.
+
+That's the real contrast with a lot of modern utilities. It isn't just that they're big; plenty of modern software has legitimate reasons to be bigger than old desktop utilities. It's often that they lack this instinct for refusal. They don't ask, *"Does the user benefit from this work right now?"* They ask, *"Can the hardware do it?"* And those are not the same question. One is respectful; the other is opportunistic.
+
+---
+
+### The Value of Craftsmanship
+
+I don't want to over-romanticize this code. There are definitely parts of the old Task Manager where I can see a younger Dave strutting around the office thinking he's a lot more clever than he really is. Some of it is gloriously practical, some of it is just gloriously weird, and some of it is the kind of thing you only do when you haven't yet been humbled by enough production incidents. But even in the parts that make me chuckle a bit now, there's still a discipline that I admire. The code is trying very hard not to waste your machine, and that's a value I wish more software still treated as sacred.
+
+Hardware abundance was supposed to buy us luxury. It was supposed to buy us instant response, richer interfaces, safer systems, more graceful fallbacks, and more polish. Instead, way too often, it just brought us complacency. We took the extra headroom and spent it on layers we never costed, services we never justified, and constant background activity that would have gotten us laughed out of the room in the '90s. And that's not progress; that's just bloat in better shoes.
+
+Task Manager came from a very different mindset. It came from a world where a page fault was something you felt, where low memory conditions had a weird smell, and where if you made the wrong thing redraw too often, you could practically hear the guys in the other offices moaning. And while I would absolutely not want to go back to that old hardware, I do wish we had carried forward more of that taste. Not the suffering—the taste. The instinct to batch work, to cache the right things, to skip invisible work, to diff before repainting, to ask the kernel once instead of a hundred times, to load rare data rarely, and to be suspicious of convenience when convenience sends a bill to the user.
+
+Part of what keeps me honest is that I still do a lot of coding on the PDP-11, which is about the speed of the original IBM PC. You only get 64K to work with at any one time, and the disks operate on a geological time scale. Recompiles are best done over lunch. That skill set has remained relevant even if the hardware has not.
+
+If there's a lesson somewhere in all of this that still matters to modern teams, it's not *"write everything in raw Win32 and manually walk the CRT tables like a madman."* Please don't take that as the lesson. The lesson is simpler and much more useful:
+
+* Measure where the time and the bytes actually go.
+* Respect startup.
+* Respect idle.
+* Respect the UI thread.
+* Treat repainting as real work, formatting as work, allocation as work, and abstraction as work—because it is.
+
+The hardware may be faster now, but that doesn't make waste noble. It just makes it harder to notice until it's piled up into one of those utilities that needs an update service, a GPU compositor, and an emotional support framework just to tell you that a process is using 12% of the CPU.
+
+Maybe that's why Task Manager still feels pretty good even all these years later. Not because it was ever perfect—heaven knows it wasn't—but because it had the manners to get in, say what it needed to say, and then get out of the way. It did the job with a kind of stern little efficiency that came less from genius than necessity. I wasn't trying to build a monument; I was trying not to get caught wasting cycles by a machine too slow to hide my mistakes. And honestly, that's not a bad way to learn to write software.
+
+---
+
+## Stop Fighting the Central Processing Unit
+
+Two loops, same math, but one is significantly slower. Why? It comes down to how your CPU sees a 2D grid. In your RAM, a matrix isn't a square, but a long continuous line of data. In C, Python, and most general-purpose languages, it is stored in row-major order, meaning all the items in row zero are placed first, then row one, and so on. When you loop through the rows first, you are walking in a straight line through memory. Your CPU loves this. It fetches a cache line—a block of neighboring data—and puts it in the high-speed cache. When your loop moves to the next item, it's already in the cache. This is a cache hit. But when you swap the loops to go column first, to get the next item in a column, the CPU has to jump forward by thousands of addresses to reach the next row. This jumping misses the cache entirely. The CPU has to stop and wait for the much slower RAM to find that distant address. This is called a cache miss, and it's one of the biggest performance killers in modern software. To write fast code, you have to think about the layout of your data in memory. Follow for more coding tips.
+
+---
+
+## Increasing Page Loading Speed with One Line of HTML Code
+
+One of the most important factors in the process of web design and programming is page loading speed. A website with a higher page loading speed will be highly appreciated. To check the page loading speed of a website, you can right-click and select Network, then refresh the page to see its full information, including how many kilobytes it takes for the browser to load the page and how many seconds it takes.
+
+Let's say your website contains an image. Well, the browser has to spend more than 900 kilobytes to load your website. But no website has only one image. For example, here I will create up to 20 images, and so right now, it will take the browser 10 megabytes to load your page completely. In the video, you can see that it doesn't take much time. That's because the image library is already on our computer, but when it is uploaded to the real website, it will take a lot of time to load the page.
+
+One of the professional solutions in this case is to use the lazy load technique. The purpose of this technique is to delay loading images that are outside the frame that the user can see. For example, in this case, when loading the page, the user only sees the first two images, so the browser only needs to load these two images, and the other images will be loaded later when the user scrolls the page. This will reduce the initial page loading time. No need to use any framework or library—just one lazy loading HTML statement, everything will be solved.
+
+And the current page is still 10 megabytes to load. It's not a browser error because this HTML feature works with almost all browsers today. The reason is that we haven't met its requirements yet. This HTML feature will delay page loading, but not to break the website interface. The system will need to know how big the image is to keep the space, ensuring the design doesn't break when this image is missing. Therefore, to be able to use this magical feature, the images used must fully declare information about width and height so that the system can use it as a placeholder, helping to delay loading the image but not break your design.
+
+And it worked. On the first load of the page, the browser only loaded the three images closest to the screen, and it took less than 3 megabytes to load our website. When the user scrolls the page, the remaining images are loaded one by one. Compared to the original megabytes, we have optimized it to only megabytes with just one line of lazy loading HTML code. It's impressive, right?
+
+Here is the code before, unstyled and not properly loaded:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Document</title>
+    </head>
+
+    <body>
+        <img src="img/1.jpg">
+        <img src="img/2.jpg">
+        <img src="img/3.jpg">
+        <img src="img/4.jpg">
+        <img src="img/5.jpg">
+        <img src="img/6.jpg">
+        <img src="img/7.jpg">
+        <img src="img/8.jpg">
+        <img src="img/9.jpg">
+        <img src="img/10.jpg">
+    </body>
+</html>
+```
+
+Here is the code after, styled and lazily loaded:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Document</title>
+
+        <style>
+            img {
+                width: 100%;
+                height: 100vh;
+                object-fit: cover;
+            }
+        </style>
+    </head>
+
+    <body>
+        <img src="img/1.jpg" loading="lazy">
+        <img src="img/2.jpg" loading="lazy">
+        <img src="img/3.jpg" loading="lazy">
+        <img src="img/4.jpg" loading="lazy">
+        <img src="img/5.jpg" loading="lazy">
+        <img src="img/6.jpg" loading="lazy">
+        <img src="img/7.jpg" loading="lazy">
+        <img src="img/8.jpg" loading="lazy">
+        <img src="img/9.jpg" loading="lazy">
+        <img src="img/10.jpg" loading="lazy">
+    </body>
+</html>
+```
+
+---
+
+## Avoid This TypeScript Performance Killer
+
+If your TypeScript suddenly is building really slow, then watch this video.
+
+Let's take a look at this example. Here is a common helper type called `DeepPartial` in `recursion.ts`.
+
+```typescript
+// This recursive type is slow
+type DeepPartial<T> = {
+    [K in keyof T]: T[K] extends object ? DeepPartial<T[K]> : T[K];
+};
+```
+
+It makes every property in an object optional. And then if the property is an object itself, it goes deeper and deeper and deeper recursively. For deeply nested types, TypeScript can spend seconds trying to resolve all levels, and that's where performance suffers. And here's a smarter way.
+
+```typescript
+// This recursive type is now faster
+type DeepPartial<T, D extends number = 5> =
+    D extends 0 ? T : {
+        [K in keyof T]: T[K] extends object ? DeepPartial<T[K], [-1, 0, 1, 2, 3, 4][D]> : T[K];
+    };
+```
+
+You can limit how deep the recursion can go. This version adds a second generic `D`, which starts at five and then decreases every time when we recurse. And when it hits zero, it will stop going deeper.
+
+Now, the issue with that fixed array trick `[-1, 0, 1, 2, 3, 4][D]` is that it's hardcoded. If you want a depth of 10 or 20 to handle crazy nested API responses, it completely breaks down. It's like hardcoding a loop limit in a PHP script—we just don't do that.
+
+To make this truly dynamic without hardcoding an array of numbers, we can use TypeScript's tuple length trick to handle the subtraction. We build a tuple dynamically and count its length to decrement the depth counter.
+
+Here is the clean, complete, and completely dynamic version of your `DeepPartial` type.
+
+```typescript
+type Decrement<N extends number, T extends any[] = []> = 
+    T['length'] extends N ? T extends [infer Head, ...infer Tail] ? Tail['length'] : never : Decrement<N, [...T, any]>;
+
+type DeepPartial<T, D extends number = 5> = 
+    D extends 0 ? T : {
+        [K in keyof T]?: T[K] extends object ? DeepPartial<T[K], Decrement<D>> : T[K];
+    };
+```
+
+### What Changed Here?
+
+* **The `Decrement` Helper:** This utility type acts as a dynamic math engine. If you pass in `5`, it constructs a tuple of length 5, peels one element off using variadic tuple types (`...infer Tail`), and returns the new length, which is `4`. No hardcoded arrays needed.
+* **The Optional Operator (`?`):** In the original snippet from the video, the `?` was actually missing in the mapping `[K in keyof T]`. Since the whole point of a partial type is to make properties optional, I added that right in so it actually behaves like `Partial`.
+* **Infinite Depth Support:** Now, if you have a massive object and need to pass `DeepPartial<MyType, 15>`, TypeScript will handle it dynamically up to its maximum instantiation depth.
+
+And if you find it helpful, then follow me for more TypeScript tips.
+
+---
+
+## How To Make TypeScript Blazingly Fast?
+
+"Blazing Fast JavaScript": the promise of every JavaScript library or framework. But you're probably asking yourself, how do you make fast that which is slow? Astute question and observation. So you can't really—I mean, technically JavaScript's slower than a lot of other languages, but you can definitely make it fast in comparison to itself. Blazingly fast!
+
+But how do you make it faster? Well, it's actually a little bit surprising, some of the techniques you can use to make your JavaScript applications faster. So I'm going to walk you through how to actually do it—how to actually make JavaScript basically fast.
+
+So, what did we build? And by "we," I mean me building the actual application, and of course, degenerates on Twitch explaining to me what I've done wrong and what I should be doing.
+
+"Wow, so Zig has zero macros and zero metaprogramming, yet it's still powerful enough to express any complex program in a simple and concise manner."
+
+What are you, a walking pamphlet? Get the hell out of here!
+
+So, what I did build was actually a pretty simple game server that runs at 60 ticks per second, and we measured how successful we were at maintaining 60 ticks per second. The game starts off with two players. Each are given a fire rate. It's obvious that one of the fire rates is slower; therefore, one of the players is going to lose every single time. After receiving a ready up command and a play game command, the players will start firing at each other every 200 milliseconds, which means that the slower firing rate will be disadvantaged and eventually will lose the game.
+
+The game looks like this: we start with the ready state. Once both players are ready and started firing, we enter into a loop. We check for any fire commands and create any new bullets if needed. We check for collisions and move the bullets according to how much time has passed since the last loop. Then we check for an end state to the actual game. So, this should give us a pretty robust place to be able to test out some performance improvements.
+
+So let's get started. Let's try to make this application a bit more blazingly fast. No, Karen, "blazingly fast" is not a euphemism. I mean, I guess it kind of—I mean, I guess it kind of is. Yeah, okay, reasonable. I will stop saying that. You win, Karen. I'll update my vocabulary.
+
+Blazingly fast. The must-do first step to improving any performance is to get a baseline measurement. What are you trying to improve? If you recall from earlier, this was our game loop. Now, every single time it runs, we may get some good loops, but sometimes we get some bad loops, meaning something happened that caused it to run a little longer than expected. And of course, we can take all these times and we can actually bucket them together. Therefore, there are seven good loops, there are two, you know, kind of exceeding ones, and then one that gets even further exceeded.
+
+Now, with the actual data that I was capturing, I had many more buckets to fill in. And of course, we would have somewhere between 200 concurrent games to 800 concurrent games being played at once on a linode.com/prime single CPU instance so that way it was, you know, a fairly repeatable experiment. A little side note: you shouldn't run your experiments on your own computer, just because your computer has a lot of things happening. So I always have an instance that is at least more quiet and more predictable than my computer.
+
+With the base implementation, no performance improvements at all, I had about 96.6% of the ticks actually considered good ticks within 16 to 17 milliseconds. The rest after that were comprised of mostly 19 to 20 milliseconds, after that a very small percent for anything above that. Once we increased to 400 concurrent games, or about 800 active players, the percentage dropped quite a bit. Even more so once we got up to 1200, and at 1600, less than half of the ticks even were considered good. So the TypeScript server fell apart pretty hard as it got under load.
+
+So now we have a goal: just simply make this blue bar bigger. Again, Karen, not a euphemism. We're just trying to make a big, girthy blue bar, okay? Totally normal, totally normal.
+
+One of the easiest ways to understand what's happening in your server is to do a flame graph. Now, with Node, it's pretty simple. You pass a simple flag, --perf-basic-profs, run perf, throw it through the little Perl script, and of course, generate the flame graph. And boom! You got yourself a flame graph.
+
+Now, how do you read this thing? Well, effectively how perf works is it's like taking a stack trace hundreds or thousands of times a second. It takes all those stack traces, sorts them so that the x-axis isn't meaningful in a time sense—meaning you couldn't say, "Okay, this one call over here is 45 milliseconds." No. What it is instead is it's proportions. So when I look at this, I can see that right here, this is 45% of my program; I am within this function. So it's actually a really easy way to see what is taking a long time to run.
+
+Now, when I look through a lot of these peaks, what I'm going to see is a lot of like e-poll. So probably not going to improve that part of my program. I see TCP, probably again not something I'm going to improve. Node internals when it comes to firing timers, Node internals when it comes to reading streams—all of these, I'm probably unlikely going to improve this running time. My application really consists within this stack right here.
+
+So let's look at this top one specifically. It is called collisions. It's taking 20 percent of the time. When I can do a little control-find, I can do collisions, and in case it appears else in the stack, I've raised myself up just so you can see this down below. This says 21.5 percent of the time I am in this function. I know what function this is, and I know probably how to make this faster.
+So this looks like a great place for me to try to improve. The reason being is that I just did a simple N^2 algorithm: take every single object and just compare it to the rest of them. So what I could do is break up Player 1's bullets to Player 2's bullets and only test against each other, because Player 1 bullets will never collide with each other, Player 2 bullets will never collide with each other. It's only this direction. So, easy win.
+
+All right, so I re-ran the program, and what I see is that my collision went from 21 and a half percent of the time to only eight percent of the time. This means we should see an effect on this; we should actually see our program run faster. At least, I would assume so. At this point, I made a pretty decent-sized improvement here. You'll notice that this side of the graph actually got larger, meaning that we have more time to be able to do operations that I can't quite control their running time by reducing the amount of time that I can control.
+
+So I re-ran the exact same experiment, and what I see is a dramatic improvement in the amount of blue ticks in both the 800 connection and the 1200 connection. Comparing it, I see about 62.4 percent of the time I'm in the blue bar section, or the well-behaved ticks (16 to 17 milliseconds) in the original server, versus 72 percent of the time. So this is definitely better.
+
+All right, so if you don't know how to run perf, I will include the commands in the [README.md](https://github.com/ThePrimeagen/tyrone-biggums/blob/master/README.md) of my [repository](https://github.com/ThePrimeagen/tyrone-biggums). Do that free five o'clock crack giveaway again. Yes, yes, Twitch did choose the name, okay? Stop judging me. All the links will be down below.
+Were you surprised at how much of an improvement we got? That was a decent 10% improvement by fixing something that was pretty trivial to fix. Often what you'll find is that you've made some pretty simple mistakes when you look at a flame graph. But let's try to improve our server, but on a completely different dimension. Something that might surprise you.
+
+You can run Node with the --inspect flag, and you'll be able to see a memory tab in the Chrome debugger. By going to allocation sampling, you can measure, just like perf, traces of memory being created instead of CPU being used. They're identical in how to read the graphs. So this one, you read it, of course, as: this takes up a lot of memory, this takes up some memory, this takes up a lot of memory. The total amounts of memory probably don't really matter because it's not quite correct—it's a sampled amount—but it's again, you just look at portions and can you improve it proportionally.
+
+You'll notice right here, that looks kind of crazy. About 33 percent of the time, we're generating all of our memory from a place called processMessage. Now, what processMessage does is it takes in a fire command from the WebSocket, creates a bullet, and adds it to the world. I was a little bit surprised seeing that, and when we look at our flame graph, only 2.7% of the time are we in this function. So it's not like it's a heavy CPU function, but it is a heavy memory generation function. Along with that, we generate a lot of memory just listening to sockets. So if we could improve that, along with how we keep stats for the game, the players we create, we could see a much better performance in our server.
+
+So we're going to improve this by creating memory pools. Effectively, a memory pool allows you to cache an object and reuse it over and over again. Since I'm going to create literally thousands of bullets a second, I should probably just have a pool. These short-lived objects can be created once and just used over and over again, if I can just simply reset their position and their direction.
+So to create a memory pool, I created a very simple ring buffer. If you're unfamiliar with the ring buffer, a ring buffer allows you to have a fixed-size array where you have two pointers: one where you need to insert at, and one where you need to remove at. And as you insert and remove, they go around. Eventually, you could have your insertion catch up to your removal. At that point, you need to create a bigger area to store your items. Or the other direction, your removal catches up to your insertion; then you just need to create a new object to be held by the memory pool.
+
+Now, the dangerous part about doing this is you have to manage your own memory. Meaning, you can't just let the bullet be garbage collected; you need to manage its lifetime (RUST BABY!). When I create a bullet, I actually have to remove it from the pool, update all of its positions, and set its direction. And every single time I need to remove a bullet, I actually have to call the cleanUp method and make sure that the bullet re-adds itself back to its own pool. Which also means when we tear down our world, I need to remove all the bullets and go one by one through the list, along with removing the lists themselves, releasing the players, doing all of that. So this can actually become quite cumbersome, and easily you can mess this up.
+
+But the effects are incredible. So here's the previous one. Now notice, if you look at this graph, this section pretty much over here represents ws, the blazingly fast WebSocket library, and you can see some more of it right in here as well. So about 40 percent of it is comprised of just ws memory and stuff. When we look at the new version, you'll notice that processMessage becomes nothing. I do have to JSON parse, so of course that's gonna have some effect, but on top of it, the ws memory that's being used is now like 66 percent of the program. We've really slimmed down our program to be as optimal as possible.
+
+Now, before I show you the results, what do you think is going to happen? Will we actually be faster, or is all this memory management not gonna improve anything? Because you could defeat the compiler, right? JIT may not be able to run, I have no idea. The JavaScript engine is a very complicated piece of machinery. What you think may make it faster may make it slower.
+
+So just to remind you, about 64.2 percent of the time we had good frames at 1200 connections in our base implementation. Now, when we look at our memory pool, we actually see that 74.7 percent of the time we have good ticks. This is actually a bigger improvement than our hot spot implementation! For me, this was kind of surprising. I did not think it would be a better improvement. It didn't really show up in flame graphs the way I thought it would. I thought the fix was kind of obvious. So for me, this was a bit surprising how good it was.
+
+And something else that was actually kind of surprising is that you'll notice that the memory used in our base implementation was getting up over 200 megabytes at 1200 players, versus right around 110 megabytes for our memory optimization. Look at the memory—much smoother, barely grows. The average is literally twice as much for our base implementation versus our memory optimized.
+
+All right, so for the final experiment, I played a hundred thousand games with the base implementation versus the final implementation—both the memory and the hotspot improvement—to compare the differences. Of course, when we get into the final one right here, we're looking at 46.1 percent of the frames are within our acceptable range. That means over half of the frames were 18 milliseconds or higher, which is actually pretty surprising. Like, our server was really slowing down.
+
+All right, so let's look at the exact same graph at 100,000 games played. 54.1 percent of the time the ticks were good, which is actually an over 20 percent improvement compared to the base implementation. At 1200 connected players, it's 75 percent versus 64 percent—another huge improvement.
+
+Okay, yeah, come on in, Twitch. Okay, yeah. Oh, okay, yeah, YouTube, yeah, you can come in too. I get it, you guys want Rustlang and GoLang. Yeah, well, here's the deal: like I said last time, give this video a like, do a little comment, let me know that you like this content. Because once again, if you guys don't interact with me, how am I supposed to measure the improvement here? Okay, come on. As you can see, I like graphs, so if you're not providing me the information, I can't graph it.
+
+And of course, YouTube, you want to see this created live, you gotta head on over to Twitch. I mean, look at Twitch—what a nice character, huh? You like him? Well, guess what? You can hang out with Twitch all day long!
+
+---
+
+## How To Maximize Performance In Your React Apps?
+
+Debugging a slow React application to fix performance problems is incredibly time-consuming and difficult. But if you use the right tools and you know how to use them correctly, it can become incredibly easy. That's why in this video, I'm going to show you how to use these tools and actually understand what all this mess on the screen is saying. Welcome back to Web Dev Simplified. My name is Kyle, and my job is to simplify the web for you so you can start building your dream project sooner.
+
+---
+
+### Demo Application
+
+And to get started, I have a fairly complex project here that has a lot of stuff going on. For example, we have all this different sorting that we can do. You'll notice when I click on certain things, my page is really, really slow. That's what we're going to be fixing in this video—these different performance problems. You'll notice I can do a bunch of different things, but again, when I click on a lot of these buttons, you'll notice there's a huge slowdown on this task board page, which is obviously not ideal. I have a job listings page which is blank for now. I can view my own job listings if I'm logged in, I can create listings, and you'll notice some of these pages are quite snappy to go to, while other pages, such as this task board page, are incredibly slow.
+
+Now, this project is part of my React Simplified course. It's actually the final project in the entire course, so if you're interested in checking that course out, I'll have it linked down in the description for you. I'm currently still finishing up this project, so the course isn't quite ready yet, but it should be ready rather soon. So, I'd recommend just going down, clicking that link in the description, and checking to see if it's available. And if not, you can just enter your email, and I'll let you know as soon as the course is ready.
+
+Anyway, though, I noticed that this task board page is rather slow, and I really want to fix this task board page. You'll notice that since all the slowdown is on this page and all the other pages seem to be rather quick compared to this one, you'd think, "Okay, my problem is clearly with this task board page." And if you were to look through the code, you could spend forever looking through all the task board-related code. You'd never actually find the bug that's slowing it down because the bug that's slowing down my application really doesn't have anything to do at all with this task board page.
+
+---
+
+### Basic Profiler Features
+
+So, the best way to find performance-related bugs inside of React is to use the Profiler, which is part of the React DevTools. So, if you have the React DevTools installed and you inspect the page, you should be able to see over here, you can open up the Profiler section, and this gives you all of your different profiling-related data. Now, if you don't have the React DevTools installed, all you need to do is just go to whatever browser you want, just search for "React DevTools extension," and you can install it. It's available for pretty much every single browser out there.
+
+Now, if we want to start profiling our site to see what is slow, all we need to do is just click onto this blue button that's going to start profiling, or you can click this "Reload and start profiling," and that'll give you essentially your first page load, and it will include that as part of your profiler. So, depending on if you want to profile an entire page load or just profile like a single individual action is going to depend on which one of these you choose. For now, I'm just going to click "Start profiling." You'll notice this turns red, and now I can do anything I want on my application, and that is going to be saved inside of the profiler.
+
+So, I noticed when I did sorting, it was really slow. So, let's sort ascending. You'll notice it's really laggy, really slow. Okay, that just finished up. I'm going to go back to my profiler, and I'm going to stop it. So, I can just click this red button, and that's going to stop the profiler. Now, if we go over to either of these charts, you notice this number in the top right here—this 1 out of 16. This essentially is telling me how many times my React application rendered. So, pretty much whenever your hooks change, your state changes, or whatever, your context changes, anything that causes a re-render is going to be saved in this section—1 out of 16.
+
+If I have 16 different times my React application rendered, and you'll notice if I go through here, they are all these different bars on the right-hand side. And these bars tell me how long different things took. So, if I hover over one of these small bars, you can see that it rendered in 0.9 milliseconds, my layout effects were 0.1 millisecond, and my passive effects were 0.1 milliseconds. So, I mean this entire bar took 1 millisecond essentially to render everything. While these larger bars, these taller ones, you notice they took 806 milliseconds to render, so they were much, much slower than everything else. So, if you want to debug where the slowest part of your application is, do the action that is slow while you're profiling, and then look for whatever the tallest bar in this section is. You notice there's two specific sections where it was an 800-millisecond render time. So, I know these are the two places I want to look. I want to click on both of these to figure out, "Okay, what are the things that are slowing down my application?"
+
+Now, on top of that, there's different things that you can do to look at the information you're getting. For example, there's three different views you can use. You can use the Flamegraph view. This is really good for seeing like a hierarchical view of how everything's going. So, as you can see, it kind of breaks down the very top level of my application, and it breaks down all my different hierarchy into all my different components, even some of my really small ones. And the ones that are actually changing are going to be highlighted in these colors here, as you can see. So, that's great if you want to see like an overall hierarchy. But if you want to just determine what are the things slowing down my application, this Ranked chart is going to be the way to go because when you click on essentially whatever your slowest thing is, it is going to show up at the very top, and it's going to go down from there.
+
+For example, if I click over here, you'll notice this drop-down menu content is taking about 40 milliseconds to reload every single time. So, I know that my bug is related to this drop-down menu content and has nothing to do with my task board. It's entirely to do with my drop-down menu. So, now that we know that, we've clicked this button to clear out of our profiler, and then we can actually go to the code to see what is causing that problem and fix that bug.
+
+So, this is just the code for the project. If I open up my client, and I know that this is in that drop-down menu component, so I can come over into my components section in the UI, and I have this drop-down menu inside of here. Now, I know it's in the drop-down menu content because that's what it told me the name of the component is, and I can look at the code inside of this section to see, "Okay, where is my problem?" And well, here we go. Obviously, this is a problem. I have this `sleep` function being called which is waiting for 20 milliseconds and doing nothing. Now, obviously, this is a very contrived example because it's not actually something that you would run into—you would never have a `sleep` function in your code—but just imagine there was something slow in my code and I didn't realize it. That's essentially what this `sleep` function is representing: something that is slow and taking time. So, now I can remove this, and hopefully, just by doing that, I've essentially fixed all of my code problems.
+
+Now I can come back into here, and I can just test around here. I click on my task board, you'll notice now all my sorting stuff is super snappy, so it seems like that has fixed the problem. But in order to truly tell if the problem has been fixed, what we need to do is we need to do our profiler. So, let's inspect our page, go back over to our profiler, and let's just click the "Start profiling" button. I'm going to do the exact same thing. I'm going to navigate around, let's maybe try sorting a couple different columns here, maybe we'll change the status of one of these to a medium status, and now I'm going to stop my profiler. So, let's go back to that profiler, and we should see that there's really no bars that are taking a super long amount of time. So, we can see that this bar is rather long here, but again, if I look at the actual total time that it is taking, it's 25 milliseconds to render. That's really not that big of a deal, especially with all the data I'm rendering on my screen. If I go through and I look at all these, you notice that really none of them are taking that terribly long. I mean, there's a ton of different re-renders happening, so I have tons of state changing. You'll notice as I scan through all of these, there's really nothing taking more than 25 or so milliseconds, which is great. That means my application is rather quick, and the huge slowdown I had is essentially fixed.
+
+---
+
+### Advanced Profiler Features
+
+So, that's pretty much the easiest and most basic way that you can use this tool, but there's a lot of other more advanced information you can glean from this if you really want to deep dive into debugging your application. Like I mentioned, the Flame chart is really nice because it gives you a good idea of how everything in your application is re-rendering. So, you can see if there are certain things that are taking a really long time. Like in my case, most of the render time that is happening is this data table being rendered. As you can see, there's a ton of information that's being rendered inside of it, which is why it's taking, you know, 22 milliseconds to render.
+
+You'll also notice that there's two different numbers being printed out here—there's 1.9 milliseconds and then there's this 22.6 milliseconds. What that is essentially saying is that the data table and all of the children inside of it took 22.6 milliseconds to render, but the data table itself, with none of the children, only took 1.9 milliseconds to render. This is a really great way for you to figure out, "Okay, is my actual data table slow, or is it the children inside of the data table that are slow?" My data table took a total of 22.6 milliseconds to render itself and all of the children, but the data table itself only took 1.9 milliseconds. So, most of the slowdown is just in the sheer number of different children that it needs to render. Even if all of them only take up, you know, 0.1 millisecond, there's so many of them that it slows it down quite a bit.
+
+Another really nice thing about this view is you can see highlighted in green here is essentially everything that's changed. Everything that's not gray has changed. As you can see in the gray section, it did not render at all. As we go through here, you'll notice that different things are gray because they didn't have to re-render or they didn't render at all. So, that's really helpful that you can kind of see that information, while the things that are colored are actually changed and they are being rendered.
+
+Also, if I were to click on something—like let's say I want to click on my data table to see how many times that's re-rendered—on the right-hand side here, you can see all of the different instances that this component was re-rendered. If I click on it, it's just going to jump to that exact time where that state was changed. So, if you want to look at a particular component and you wondered, "How many times is this being rendered? When is it being rendered based on different things in my application?" I can click around just like this to see exactly why it's rendering and when it's rendering.
+
+And speaking of why something's rendering, you'll notice I have this section called "Why did this render?" right here, and it tells me, "Okay, Hook 1 changed, Hook 3 changed here." If it's the first time the component rendered, it'll tell me exactly why it's re-rendered: "The props have changed." And this is really useful. And if you see something like "Hook 3 changed," all that means is the third hook inside of your component is the one that has the change occurring in it, which is causing the re-render. This is really great to see: "Is my component re-rendering too many times?" And you can check why is it actually re-rendering that many times.
+
+Now, by default, this information is not actually going to be shown to you. If you want to see this information, you need to click on this cog right here, go to the Profile section, and then just click "Record why each component rendered while profiling." That'll give you this "Why did this render?" section right here, which is really useful. If you don't have anything clicked on at all, it'll essentially just give you information about the basic things on why this actual re-render happened, like the duration and then what actually caused that thing to update. In our case, the data table changed, which is what caused this re-render.
+
+Now, we already talked about this Ranked view, which is really great for finding your slow components, and there's also this Timeline component here. This one's a little bit more difficult to parse and figure out exactly what's going on. If I just zoom into a particular section here, you'll notice that this kind of gives me a breakdown of exactly what's happening on a timeline. So, I can really see, okay, at a specific time, my drop-down menu state update was scheduled, and it ran the React render, it committed those changes, and passive effects happened. Then, as you can see here, another change changed here—my presence state updated, so now I was doing some more rendering. So, all these top sections are essentially like why your React state changed, whatever actually caused your re-render. This bottom section is just all the different time it took to render every single step of the React render process. This is really great if you need to get like super nitty-gritty and figure out exactly what's going on and why different steps are taking the time that they are. This can be useful, but I find that this Timeline view is really not that useful compared to the actual Flame chart and the Ranked view here.
+
+Now, another thing that's really important for your settings is you can actually hide commits that take less than a certain amount of time. So, for example, I can say, "You know what? Any commit that takes less than 5 milliseconds, I don't even want to have show up at all." And now you'll notice there's only 7 total re-renders that are being shown because there's only 7 renders on my page that are taking more than 5 milliseconds. This is great if you want to hide some of those really small things, which makes it easier to find the things that are actually slowing down your application. For example, you could set this threshold to like 50 milliseconds, and now you'll only see re-renders that cause your application to take more than 50 milliseconds, which is kind of a good cutoff for figuring out what is actually slow inside of your application. Otherwise, you can just leave it as 0, like I have here, if you want to see absolutely everything that's going on.
+
+Now, another really important thing about debugging and profiling is that oftentimes, the computer you're working on is rather powerful and fast compared to the computer or mobile device that your users are actually using. So, in order to emulate a slower device, if you go to this Performance tab here, you can actually massively throttle your computer. For example, you can 6x slow down your CPU, and you can even, if you have a like multi-threaded processor, you can say, "You know what? I only want to use one of those threads at a time," to really limit the power of my computer as much as possible. That way, when I go about and I do my profiling, you'll notice that it's going to be much slower.
+
+If I come in here, I'm going to do my profiling. I'm just going to, you know, come in here. You'll notice automatically just by doing this, I feel a little bit of slowdown on my application. It's not like massive and destroying things, but it is just a little bit slower. If we come over back to the profiler and stop this, you'll notice that the timing for different things is going to be much larger. For example, here, some of these longer renders, these are taking 23 milliseconds, but like the passive effects here, you can see they're taking 50 milliseconds for that and so on. And if I wanted to come in here and I said, "You know what? Show me everything that's greater than 50"—actually, let's do 100 milliseconds. There we go. Now you can see I had two renders. So, generally, if you're trying to debug your application and preemptively find areas that are slow—like maybe you don't notice things are slow when you're first testing, but you want to test to see if there are any spots that are potentially slow—making sure you throttle your performance as much as possible is a really great way to see what the slowest part of your application is, even if it doesn't feel slow on your computer.
+
+Now, if you want to learn how to build this project in React, you're going to want to take my React Simplified course because it is the final project inside of that course. Now, I'm not 100% done with this project or the course. I'm working on the last section right now, so it's currently not available, but it should be available very soon. So, just go to the sales page, and you can check to see if it's available. And if it's not, you can enter your email at the bottom, and I'll let you know as soon as the course is ready for you to take. Honestly, if you want to master React, this is the best course out there to do so because it not only teaches you all the fundamentals you need, but it teaches you all the more advanced concepts you need to understand in order to build full-fledged projects like you just saw. So, if you're at all interested in mastering React, I highly recommend checking out the link in the description down below. With that said, thank you very much for watching, and have a good day.
+
+---
+
+## TypeScript + React.js vs. Rust + Yew
+
+On the Rust side, we have Actix, a Rust web framework that is extremely fast—actually blazingly fast. Yew, a Rust framework for creating front-end web applications using WebAssembly, and it uses Rust, which is blazingly fast and was everybody's favorite in 2016, '17, '18, '19, '20, and '21. On the Node.js side, we have Express.js. Yeah, it's fast and react-efficient, at least they say. Yes, we're doing it: TypeScript versus Rust, server-side rendering front-end frameworks. Wait, wait a second. I'm not in my front-end attire. Much better.
+
+Yes, we're doing another performance video. It's actually based on a video I did right here, in which I talked about how I would love to see full-stack frameworks only in Rust and not using JavaScript all the time. I personally do not like JavaScript. I think I have JavaScript fatigue. I think I've seen enough JavaScript for everybody, and so I would love to do something different. I would love to be able to write my front ends and my back ends in a single language, and the one that seems to have the most opportunity to do this is Rust.
+
+Now, the results of this may actually surprise you, and there are two parts to these results, so it's gonna get a little bit even more surprising towards the end.
+
+We built a pretty simple front end in both React and Yew that can scale based on the URL. So as you can see, I have a five here; if I turn it to a one, you can see there's only two elements per block. If I put this into, say, 30, you'll see that it does a ton of elements per block. And the reason why I did this is I wanted to really be able to test how much workload based on a URL can the server do, and so this gave me a really easy way to control that. So that way I could do, say, a hundred concurrent requests with a depth of three, with a depth of five, with a depth of ten.
+
+And like I said, I'm gonna be testing the server. I do find that to be the more interesting of the two things to test. We all know that the client is gonna be slower in WASM versus JavaScript right now; there just hasn't been the invested amount of energy in it, and there's some limitations that make WASM a bit slow when, say, communicating with external APIs. But I do believe a lot of that will simply go away as more of the community adopts WASM and more of the focus becomes on the performance and integration. The same thing was said about JavaScript not too long ago, so things can change even if they don't seem possible in this moment.
+
+So the experiment is actually pretty simple. First, we just create a server—it's going to be either a Node.js or Rust runtime—and of course, I call into it with a render depth and girth. Girth... girth is my favorite unit. Now obviously, what I can do is I can make parallel amounts of requests: 25 out at any one time, up to 100. It's actually pretty incredible to do this with Rust. I was pretty shocked.
+
+I had Benny—yes, this Benny, who's terrible at chess but writes fantastic Rust—help make this test client so that way we're really optimizing and making as many requests as possible, and truly load-testing this server. Now, every single request to Node.js or Rust will actually measure the amount of time it was SSR rendering, plus we'll keep track of how long did it take us to, say, request 25,000 renders of this page, and then with that information, measure how many requests per second we were able to achieve with 25 parallel, 50 parallel, 100 parallel, 500 parallel record connections... connections, yeah.
+
+Now you're probably saying, "Just give me the data. I want to see how much better is Rust. How much better is TypeScript?" What if TypeScript is better? You don't even know yet. I'll give you a little hint: the data's gonna be like, "Oh, that's interesting," and then I'm gonna follow it up with a little bit of something extra.
+
+But before we keep on going, I do want to say something really, really quickly. Our boy Shy Ryan wrote an Elixir version, and if you want to see that Elixir version, I need this video to reach 5,000 likes. That's the only way I'm doing it. If you guys are engaged and you want to see an Elixir against Node or Rust version of the exact same application, you better be slapping and tickling that like button. All right, let me expose to you my data. Basically fast.
+
+So I broke the data into two major categories: one, the SSR time, and two, the RPS time. Of course, we have Yew versus Node. I probably should have said React instead of Node, but you know, just deal with it. All the timings right here are in microseconds. Of course, obviously, this is requests per second over here on this side, and the one, the three, the five, and ten represent the depth.
+
+Now remember, if you forgot already because you have a bird brain—now, if you forgot already, the depth means how many elements per each one of those squares will be rendered. So at a depth of 10, approximately 320 elements will be rendered, whereas at a depth of one, about 32 elements will be rendered.
+
+As you can see, Yew is faster, but it's not a lot faster. It's somewhere between 240 to about 174, and it seems to kind of start approaching a number right here, right in this category. So not even 2x as fast.
+
+But that number is a bit deceiving. The reason why is that 6.6 milliseconds right here for Node is 6.6 contiguous milliseconds running the Node runtime, right? That means no other JavaScript can be executing at the same time. Whereas with Rust, the 3.8 milliseconds is actually interleaving many requests at the same time, so it disproportionately affects RPS. So the 174% faster does not mean the RPS is 174% faster.
+
+Looking at the RPS, you can see that it's not the same. So for a depth of one, it wasn't a huge win. So if you're just doing 32 elements—which, I don't know of any site that's just doing a very few amount of div tags, right?—it's... it's... it's not incredibly faster. But it... it did keep rising and being faster as we created more and more elements. The wins were actually rather large. All right, hey, that's pretty fast!
+
+And for those of you who like graphs, here you go. It's not a great graph. Like I said, it's kind of disinteresting, right? But like I said, there's actually a second part that I find to be way more interesting about this whole Yew versus React thing going on here.
+
+So right now, I'm running my local host with the React server. I'm gonna do a render depth of three, and I'm going to count how many bytes come back from that payload. It's about 12,000. Doing the exact same thing, except for I'm running the Rust server, you'll see that the payload is 15,600. So I think this final chart's actually what is really interesting. Now, what this is is in kilobits per second transferred. You'll notice that Yew does a significantly higher amount of bits transferred per second based on depth, whereas Node doesn't really increase that much beginning with a depth of 1 up to a depth of 10.
+
+To me, what this says is that Yew has a huge amount of capability to make this a lot faster. First off, talking with some of the team, there's still some optimizations that they can make that's gonna make this a bit speedier, and then on top of that, they could improve the packet size or the... the payload size. I think with those two things combined, we could see Yew performing 5x better than Node, and for me, that would be pretty dang exciting. That's actually starting to get into the realm of, "Wow, that's pretty awesome."
+
+Node, could you come on in? Yeah, yeah. I would just like to let you know that I'm sorry that you're slower, not as athletic, and honestly, not that good-looking. I'm sorry. Could you gently get the hell out of the startup? Sure.
+
+The win is not as big as I wanted it to be, but I'm still pretty excited about that. I think from here on out, I'll probably be building most of my front ends using, you know, WASM and probably exploring it around with Yew or some of the other front-end frameworks that are available now.
+
+I hope that you guys like this. If you do like this and you want to see some more kind of front-end focused items, I would love to think more about the client garbage collection times and things like that. If you would like to see a breakdown of, say, React versus Svelte versus SolidJS, you need to leave a comment. You gotta like the video, you gotta let me know, okay?
+
+And don't forget, Shy Ryan is really hoping that you like this video enough because he wants to see that Elixir comparison, baby!
+
+Of course, all this was developed again on Twitch, so get in... get in. And Discord is where we tend to discuss the finer details, and the degen army has kind of been a bit degen lately. I don't know what you guys been bringing in, okay? But it's a... it's a little bit filthy.
+
+And of course, I'd like to thank Linode for always sponsoring these types of videos, always giving me the servers to be able to just do this stuff for free. If you want to check out Linode, links down below. I would appreciate it, and you get a hundred dollars of hosting. Think about that. Thank you for watching. My name is ThePrimeagen.
+
+---
+
+## Making JavaScript Multi-Threaded
+
+JavaScript is often referred to as a high-level, single-threaded, garbage-collected, interpreted or just-in-time compiled, prototype-based, multi-paradigm, dynamic language with a non-blocking event loop. But what if we could change one of those words, like "single-threaded" to "multi-threaded"? Believe it or not, we can actually do that thanks to workers in node.js and the web workers API in the browser. In today's video, I'll show you how to unlock massive performance gains by running multi-threaded JavaScript.
+
+But before we do that, let's talk about concurrency versus parallelism. These terms sound similar and they're related, but they're two very distinct concepts. Normally, JavaScript is a single-threaded language, which means it can only take advantage of one CPU core called the main thread. However, this one thread can execute code concurrently thanks to JavaScript's non-blocking event loop.
+
+For example, when you have a time-consuming operation like a fetch call to an API, that code gets executed off the main thread. Then, when it completes, it goes back to the main thread and executes a callback function. A callback function is named that way for a reason—it's literally like saying, "Execute this code, then call me back when you're done." With concurrency, you're doing multiple jobs that overlap over different time periods in no specific order. It's kind of like a restaurant that only has one cook in the kitchen: you might have something on the stove, in the oven, and in the microwave all at the same time, but when it comes to preparing a plate of food, the chef can only handle one at a time.
+
+But now let's talk about parallelism. It's also all about doing things at the same time, but instead, it utilizes multiple CPU cores to run code that would otherwise block the main thread. For the chef in the restaurant, it's like having extra cooks alongside him to prepare multiple plates of food at the same time. In practice, multi-threading is ideal when you have multiple CPU-intensive jobs going at the same time, like looping over a large array or processing a bunch of images at the same time. What it's not very useful for, though, is I/O-intensive work like reading and writing to a database, the file system, or network communication. Because in those cases, you're waiting for the disk or the network to supply the actual data, and the CPU can't do a whole lot to speed that up. So, it's important to keep in mind that multi-threading doesn't just magically speed everything up; it's just a way to distribute work across multiple CPU cores when the CPU is doing the heavy lifting.
+
+Historically, people have criticized JavaScript as a toy language, in part because it was single-threaded, but it's actually been capable of multi-threading for many years. There are libraries like PartyTown that use web workers to run scripts in the background, and that same API is also supported in Deno. But what we're going to look at today is the workers API in node.js. To follow along, simply create an `index.js` file in your editor.
+
+---
+
+### Simulating a Blocked Main Thread
+
+Now, before we get into workers, I first want to simulate a CPU-intensive task that would block the main thread. Let's imagine we have an array of jobs to simulate something that we need to compute. In this case, I'll just populate that array with the number 1,000,000,000 one hundred times. From there, we'll create a nested `for` loop that loops over each one of those jobs, then simply iterates from 0 to 1,000,000,000 until it reaches the end. Totally pointless, but it's good exercise for the CPU.
+
+Now let's go ahead and use the performance module to grab a timestamp before and after this code runs to measure the execution time. Now we can go ahead and open up the terminal, run the node command, and wait. In my case, it took just over 40 seconds to count to 100,000,000,000. And that's a lot faster than I could do it, but not very impressive compared to a compiled language running on multiple threads.
+
+However, contrary to popular belief, JavaScript is not slow when it's just-in-time compiled by V8. It actually performs way better than many other interpreted languages because V8, which is built with C++, compiles it to machine code before executing it. Performance will vary based on your machine, and in my case, I have an Intel i9 processor with 8 physical cores, but because it does hyper-threading, we technically have 16 cores to work with.
+
+Just a side note: a core refers to the physical component of the CPU itself, which can only execute one task at a time, whereas a thread refers to a sequence of instructions that can be managed independently by the operating system scheduler. There's a distinction to be made there, but from a practical standpoint, the amount of node.js workers you can run in parallel is equal to the available number of CPU cores, which in this case is 16.
+
+---
+
+### Implementing Worker Threads
+
+Now, to keep this code organized, I'm first going to create a new file called `worker.js`, and we can simply move the loop that does the actual work into it. The goal is to have the code in this file not run on the main thread. We could actually combine all this code in a single file because the node worker module allows you to check if you are actually on the main thread, but I think it's a lot easier to reason about when you put your worker in a separate file.
+
+And back in the main file, I'll go ahead and import the `Worker` class from the `worker_threads` module. Then from there, I'll create a function that takes the array of jobs as an argument and then also specifies the number of concurrent workers or threads that we want to run in parallel. From there, I defined a helper function called `chunkify` that will take the initial array of jobs and then split it into an equal number of sub-arrays so that way each one of our workers is doing roughly the same amount of work. Like if we have 100 jobs and 4 CPU cores, each worker would get 25 jobs. From there, we can loop over each one of those chunks and then instantiate a new worker by pointing it to the `worker.js` file that we just created.
+
+Now, here's where things get interesting: your workers can pass messages back and forth between the main thread. After you instantiate a worker, you'll need to pass the message telling it to get to work, and that message can also include data, which in this case would be a chunk of jobs from the initial array.
+
+Now let's go back into the worker file and see how we can receive that message. By importing the `parentPort` from the `worker_threads` module, we can receive that message from the main thread. The message will contain the data we passed in from the main thread and allows us to execute a callback function to process that data on a completely separate thread, which is automatically allocated by your machine. Now finally, when the work is done, you'll need to notify the main thread, which is accomplished by calling `postMessage`. With this method, you can pass data back to the main thread, or in this case, we'll just simply tell it that we're done, although you could just do `process.exit()` here if you don't want to pass any data.
+
+The final step is to listen to messages on the main thread from the workers. For each worker, we'll set up a listener for the message, at which point we'll know the worker has completed. In real life, though, you'd likely want to collect the data from the worker and do something with it on the main thread.
+
+You might also be wondering if threads can share data while they run, and the answer is yes. There's a channel called *Code with Ryan* that has a great video about this called "Node.js is a Serious Thing Now," but I'm not going to get into it in this video because a long time ago, I tried to synchronize data across threads in Python and I ended up with so many race conditions that the doctors had to amputate my leg.
+
+---
+
+### Performance Results
+
+But now it's time to find out if this showed results in any actual kind of performance gains. The last thing I'll do here is use the node.js performance module to measure the amount of time it takes for all the workers to complete. And now we're ready to fire up the V8 engine.
+
+Remember that first run on the main thread took 44 seconds. So now let's go ahead and run two workers in parallel. Currently, my CPU usage is at about 5%, but that should change after we run this code. We see a definite increase in utilization up to about 15%, and then the total execution time was about 20 seconds—roughly twice as fast as the initial run on the main thread. And that's exactly what we would expect because we're now using two threads instead of one.
+
+But now let's find out what happens when we give it some more juice with four workers. As expected, CPU usage goes up to about 30%, and the execution time is once again cut in half to about 10 seconds. Let's go ahead and double it again to eight workers. Now this time, CPU usage goes above 50% because that's half of our available threads, and total execution time goes down to 6.2 seconds—a definite increase, but we're now starting to get some diminishing returns.
+
+Now finally, let's go ahead and give it everything we've got with 16 workers. This time, the CPU goes to 100% utilization and total execution time comes down to 4.7 seconds, making it a total of 10 times faster than the initial run on the main thread. Now we could continue to add more workers, like say a hundred, but there will no longer be any increase in performance because there's no available CPU cores to use those threads. Everything on the entire machine is completely blocked.
+
+---
+
+### Conclusion
+
+Now, to finish up this video, I want to show you a really cool trick related to threads. While this video is playing right now, go ahead and open up your browser DevTools. Inside the console, create a `while` loop with a condition of `true`, and then inside the brackets, just go ahead and do nothing. I'll go ahead and give you a moment to do that because it's important to run this code while the video is playing.
+
+Remember, the browser is also single-threaded, so when you run this code, it will lock up the main thread and the page should become unresponsive. And that means you'll be stuck on this video, allowing me to achieve infinite watch time. I can now tell you anything I want and you'll never be able to click away from this video.
+
+And I'd like to take this opportunity to invite you to become a Fireship Pro member to learn how to do all kinds of other cool stuff with JavaScript. Thanks for watching, and I will see you in the next one.
+
+If you're still here, that means your browser is probably frozen, and I apologize for that. To fix it, all you have to do is unplug your computer and then plug it right back in, or you can right-click on the browser tab and close it, because every tab has its own thread. And if that doesn't work, just leave me a comment below the video and I'll try to troubleshoot from there.
+
+---
+
+## Node.js Is A Serious Thing Now
+
+Over the years, I've found that Node.js is kind of strange in the world of back-end development. Let's say you wrote some code for a back-end API server and you deploy that code to a machine with four gigs of memory and two CPUs. Then, you start receiving traffic to your server over the internet. Now, this is a Node.js server, which means, well, what does that mean?
+
+First of all, Node.js is not a programming language. JavaScript is the language, and TypeScript gets transpiled down to JavaScript. Also, Node.js is not a server; there are plenty of general-purpose apps built with Node.js that have nothing to do with servers. Node.js is a JavaScript runtime environment. It's a thing that executes JavaScript outside of the browser, and most of the time we use it to build back-end applications.
+
+And so, since our app is written in JavaScript, that means it's a single-threaded application. It can only utilize one CPU at a time, which is a big waste of resources. This is why we typically run multiple Node.js processes, each server running on a different port, and for that to work we have to use a load balancer like Nginx. PM2 is a process manager, Kubernetes is a container manager, and then Heroku and Amazon are Cloud platforms, but all of these are solutions to the load balancer problem.
+
+Now, what's interesting is that if we chose just about any other mainstream language, then we can use true multi-threading, meaning your application running on a single process can utilize all of the CPUs on the machine. Also, threads are a lot lighter than processes; they're faster to spin up and they take up less memory, ultimately making your application a lot more efficient. So, it's kind of a bummer that in order to achieve maximum performance with Node.js, you have to spin up multiple processes—or at least that's what I thought until recently.
+
+Alright, ladies and gentlemen, so it turns out that there is a way to achieve multi-threading with Node.js. But I think I should demonstrate first why you would even want to use multi-threading when we have an asynchronous runtime. Right, Node.js is async; it can already handle concurrent requests, so what do you need multi-threading for?
+
+So, here I have a little demo. I have a Fibonacci function, then I have this thing called `doFib`, which is just wrapping the Fibonacci function inside of a Promise. The goal is to make this Fibonacci function asynchronous and make it so that we can invoke it multiple times concurrently. Of course, if you have enough experience with Node, you know that we can't do this, but we're going to try it anyway. Here I have `Promise.all` and I'm running `doFib` 10 times, hopefully concurrently. Then I'm going to print all the values and let's go ahead and see what happens here. So, let's go ahead and run this.
+
+Okay, so we can see it is invoking the function a few times. So, we see that each individual time it invoked the function, it took about 470 milliseconds, and in the end, it took about 4.7 seconds to get it all done. So obviously, it didn't actually execute all of these concurrently; it actually did it one at a time. It did it synchronously. Why? Because in JavaScript, you can't just take a synchronous function and then wrap it in an async Promise and expect it to magically become async. So, this is ultimately the big problem with single-threading: if you do any CPU-intensive calculations, it's going to block the entire event loop, which in turn is going to block your entire app—and that's especially bad in a server environment.
+
+Okay, so this time around we're going to do the same demo, except we're going to use worker threads instead. So, we have our `doFib` function, and so inside of this `doFib` function, we're saying `worker = new Worker()`. We're going to execute `fib.js` and pass in some arbitrary parameters there. We're going to say once we receive a message from the worker, we're going to log that and then resolve the Promise, and once we receive an error, we're going to reject the Promise.
+
+And this is how `fib.js` looks: so, we have our Fibonacci function here, we're getting the result, and we're saying `parentPort.postMessage()`. And so, this is going to send the data from the worker back up to the parent. And so, in terms of the main logic, we're doing `Promise.all` with `doFib` 10 times, same as before. And remember, before it did all of these synchronously—did them one at a time. What we're hoping is that this is going to invoke these all concurrently instead. So, let's run the code and see what happens.
+
+Okay, boom! That was fast. So, it took about one second for each worker to complete; everything was done in about 900 milliseconds as well. So, this suggests that these did not invoke one at a time sequentially; no, they invoked all concurrently. And we know that these all invoked on a different thread of execution because it didn't block the entire app. So there you go, that's proof that worker threads do actually create new threads.
+
+And this is not the same as using `fork`, because when you fork a process, that's creating a whole new child process, which has a lot of memory overhead. It's also very slow to spin those up; if you try to spin up a bunch of processes on the fly, it's not going to be very performant. So, this is pretty awesome—the fact that we do have true multi-threading now. The API is a little bit funny, right? Passing messages around and all that, but it's not really that unusual nowadays. Message passing is kind of a popular way of doing multi-threading.
+
+So, one of the issues with using worker threads is that it's a little bit different than traditional multi-threading. With worker threads, each thread runs in its own context; it has its own block of memory. Let's say you have a one or two-gigabyte buffer of memory and you want to pass that to a worker thread and then perform some transformations and then pass it back to the main thread. That's a lot of data transfer, especially in a server environment. So, what you generally want to do for performance is not necessarily copy the data around, but rather pass ownership of the data around. You want to share memory between threads, and fortunately, there is a way to do that with worker threads.
+
+And so here, what we've done is create a shared buffer, and what we're going to do is fill this buffer with 5s—so `5, 5, 5, 5`. And then we're going to create a worker and we're going to pass in that shared buffer to the worker. The worker is `w.js`, right? And then once we get a message from the buffer, we're going to go ahead and print that buffer. Ultimately, the goal here is that this `w.js` file should mutate the buffer directly without needing to copy it around.
+
+So here with `w.js`, we have the buffer, and we grab the shared buffer from the `workerData` that was passed in from the parent. And then now we're going to mutate that buffer, and we're not going to pass the data back to the parent—we're just going to tell the parent that we're done. If this works, this is the ultimate evidence that we're not actually copying data around, but we're able to mutate it between two different threads. So the goal is that by the time we get down here, the buffer should be `7, 7, 7, 7`. So, it should have started off as `5, 5, 5, 5`, we passed the shared buffer to the worker, then afterwards it's `7, 7, 7, 7`. So, let's see if this works. Let's do it and... boom!
+
+"Buffer before modify: 5555. Buffer after modify: 7777."
+
+So, this is undisputable proof that we can indeed share a buffer of memory between threads without needing to copy that buffer around. And this is a really great thing when it comes to performance. Let's say you want to spin off some worker threads to resize images, create thumbnails, or convert PDF files—or there's a lot of things you might want to do, and fortunately, we can do those in a very efficient way.
+
+So there you go, ladies and gentlemen. Kind of crazy, right? JavaScript is single-threaded, but with worker threads, we can achieve multi-threading, and we can do it in a relatively efficient way. Yes, we've always had web workers on the front end, but to be able to do this stuff on the back end is kind of a new thing, and I think it is kind of a game-changer. I don't think it's necessarily going to replace other languages like Go and Rust and whatnot, but nonetheless, for folks who are already using Node.js in their stack, this is just another tool to help achieve higher performance.
+
+So hey, if you like the video, please like and subscribe, support a little YouTuber like myself, and thank you for watching.
+
+---
+
+## JavaScript Performance Is Weird, Write Scientifically Faster Code With Benchmarking
+
+Node.js can absolutely replicate and, in many cases, match or slightly exceed these performance results in both JS and TS without using Deno at all.
+
+Here is why. Deno is powered under the hood by Google's **V8 engine**. Node.js runs on that exact same V8 engine! Because the underlying compiler, optimizer, and garbage collector are the same, pure ECMAScript execution (like iterating loops, using `Set`, or sorting arrays) will perform nearly identically across both runtimes.
+
+Where runtimes differ is in their native APIs (like file system access or HTTP handling) and their built-in tooling. While Deno has `Deno.bench()` right out of the box, Node.js has fantastic, highly accurate built-in tools to do the exact same thing.
+
+Let's look at how we can implement the exact benchmarking logic from the video using native Node.js features!
+
+### 1. Replicating the Loop Benchmark in Node.js (in both JavaScript and TypeScript)
+
+Node.js has a built-in `node:test` module that supports benchmarking via the `style: 'position'` or native `performance.now()`. However, for a clean, direct competitor to `Deno.bench()`, Node 22+ introduced a native benchmarking utility under `import { bench } from 'node:test';`. Alternatively, we can use the incredibly precise `performance.now()` from the built-in `perf_hooks` module to measure average execution time.
+
+Here is the clean Node.js implementation for the loop comparison.
+
+```javascript
+import { performance } from 'node:perf_hooks';
+
+const size = 1000000;
+const array = Array.from({ length: size }, () => Math.floor(Math.random() * 100));
+
+function testForEach(arr) {
+    let sum = 0;
+    arr.forEach(num => sum += num);
+    return sum;
+}
+
+function testReduce(arr) {
+    return arr.reduce((acc, num) => acc + num, 0);
+}
+
+function testForOf(arr) {
+    let sum = 0;
+
+    for (const num of arr) {
+        sum += num;
+    }
+
+    return sum;
+}
+
+function testTraditionalFor(arr) {
+    let sum = 0;
+    const len = arr.length;
+
+    for (let i = 0; i < len; i++) {
+        sum += arr[i];
+    }
+
+    return sum;
+}
+
+function runBenchmark(name, fn, arr) {
+    const start = performance.now();
+    fn(arr);
+    const end = performance.now();
+    console.log(`${name}: ${(end - start).toFixed(4)} ms`);
+}
+
+console.log("Running benchmarks...");
+
+runBenchmark("Array.prototype.forEach", testForEach, array);
+runBenchmark("Array.prototype.reduce", testReduce, array);
+runBenchmark("For...of Loop", testForOf, array);
+runBenchmark("Traditional For Loop", testTraditionalFor, array);
+```
+
+If you run this in Node.js, you will see the exact same architectural behavior Jeff explained: the **traditional `for` loop** wins on large datasets because it avoids function call overhead and iterator protocol abstractions.
+
+### 2. Replicating the `Set` vs `Array.includes` Optimization
+
+The faster performance improvement from the video isn't a Deno feature, it's a fundamental computer science concept (Algorithmic Complexity / Big O). Moving from $O(N)$ lookup in an array to $O(1)$ lookup in a Hash Table (`Set`) works identically in Node.js.
+
+Here is how you write that benchmark natively in Node.js:
+
+```javascript
+import { performance } from 'node:perf_hooks';
+
+const bigArray = Array.from({ length: 100000 }, (_, i) => `id-${i}`);
+const searchValues = Array.from({ length: 1000 }, (_, i) => `id-${i * 2}`);
+
+function benchmarkIncludes() {
+    let found = 0;
+
+    for (const val of searchValues) {
+        if (bigArray.includes(val)) {
+            found++;
+        }
+    }
+
+    return found;
+}
+
+function benchmarkSet() {
+    const searchSet = new Set(bigArray);
+    let found = 0;
+
+    for (const val of searchValues) {
+        if (searchSet.has(val)) {
+            found++;
+        }
+    }
+
+    return found;
+}
+
+const startIncludes = performance.now();
+benchmarkIncludes();
+
+const endIncludes = performance.now();
+console.log(`Array includes: ${(endIncludes - startIncludes).toFixed(4)} ms`);
+
+const startSet = performance.now();
+benchmarkSet();
+
+const endSet = performance.now();
+console.log(`Set lookup: ${(endSet - startSet).toFixed(4)} ms`);
+```
+
+### What about TypeScript?
+
+To run these exact benchmarks in TypeScript without Deno, you don't even need to manually compile them using `tsc` anymore. Modern Node.js versions (Node 22 and 23+) have **native TypeScript execution support** built right in behind an experimental flag!
+
+You can save any of the code snippets above as a `.ts` file and run them instantly like this:
+
+```bash
+node --experimental-strip-types benchmark.ts
+```
+
+The performance will match the JS execution perfectly because Node simply strips the types and feeds the clean JavaScript directly to the V8 engine.
+
+### The Takeaway
+
+As developers, we sometimes get distracted by shiny new tools. Deno's `Deno.bench()` is beautiful syntactic sugar, but the execution speed comes down to V8. In your studies and your coding journey, keep this in mind: **Write clean, simple code first, measure when you hit bottlenecks, and remember that good data structures win over runtime hype every single time.**
+
+---
+
+## Avoiding Premature Optimization
+
+### Premature Optimization and the Trade-off Triangle
+
+I truly do believe that premature optimization is the root of all evil.
+
+Most conversations about performance are a total waste of time—not because performance isn't important, but because people feel very, very strongly about performance. I tend to think of performance as an element of this trade-off triangle:
+
+* **Velocity:** How quickly one adds new features.
+* **Adaptability:** How well the system can change to new requirements.
+
+You might think that velocity and adaptation go hand in hand, and they do, but sometimes one can hurt the other. Focusing on pure velocity means hacking together something as fast as possible, taking the shortest path to the feature—future maintainers be damned. At the beginning, you'll gain a lot of immediate velocity as you hack things together, but as you do this, you're creating a bunch of technical debt which will weigh you down to a halt.
+
+Adaptability is about writing the code in a way to enable changes as new requirements come in. Think creating reusable, extensible components, beautifully crafted interfaces, and configurability. With the right designs, you can increase velocity by reducing the size of changes needed to add new features. But if you make things too adaptable, you also hurt velocity. If you had a crystal ball and could see the future, you'd be able to know exactly which use cases you'd need to design for and also which ones you don't need to design for. But when you build a highly adaptable system that can adapt to a whole bunch of cases that never happen, then all of that just ends up being a big waste of time.
+
+With highly extensible systems, you also hurt performance. Adding lots of adaptability naturally adds more abstraction and indirection in your code, which usually has a negative impact on performance. But this trade-off is usually worth it because of the adaptability it allows.
+
+You might think you always want something in the middle, but I actually believe this depends on the stage of your project. A feature-complete game pushing its final ship date would focus on performance. You might be okay with reducing the velocity of new changes and adaptability in order to squeeze out the last little bit of performance. But when a game is earlier in development, you might focus on getting more features out quickly or building up an extensible system that lets you tweak the game freely.
+
+---
+
+### The PHP Example: Facebook's Scaling Journey
+
+When Mark Zuckerberg wrote Facebook, he did it in PHP. PHP is an awkward language, to say the least, and it gave Facebook a whole slew of scaling issues as Facebook grew. They ended up making a PHP-to-C++ compiler, and later, when that hit a performance plateau, they basically created a dialect of PHP called Hack.
+
+But would Zuckerberg be better off if he wrote it in highly optimized C code to start? No, I don't think so. I think writing in the inconsistent, inefficient PHP was the right move because it meant that he could build Facebook quickly. Once performance became a real problem, engineers went to solve it. If he focused on choosing performance over velocity, it's not clear that Facebook would have taken off, and Zuckerberg wouldn't have had the privilege to visit Congress as much as he has.
+
+So, the key with the triangle is that performance is a problem, but it's not usually the *first* problem, and you should be deliberate about which way you're leaning.
+
+---
+
+### Macro Performance vs. Micro Performance
+
+It's useful to differentiate performance issues into two camps:
+
+1. **Macro performance:** What I think of as design-level performance. These are system-wide performance considerations.
+2. **Micro performance:** Fine-tuned performance. This could be looking at the performance of a single module or function.
+
+Premature optimization usually occurs for micro performance. This is typically where someone comments in a code review that you should do X instead of Y because X is faster than Y.
+
+But computers are really fast. I have some Python code that helps me generate the code animations for this series, and that Python code does some horrific stuff. Each character in my code is basically in a big array, and on every frame, I just linear search through it to find the relevant characters. And it still renders me out a video fast enough that it's not worth making it any faster.
+
+At the end of the day, you're writing code to solve a real-world problem, and typically getting to the solution of that real-world problem faster is better than solving the problem slower with faster code.
+
+---
+
+### The Pre-Increment vs. Post-Increment Investigation
+
+Let's look at a few examples of premature optimization.
+
+In C++, there are two operators that both let you increment a variable by one. Proponents of `++i` will say it's faster because, technically, `i++` needs to make a copy of the value, since when it's part of a larger expression, the incrementation needs to happen after the expression is evaluated.
+
+Oh man, this one gets me. You might say, "But Code Aesthetic, if it's faster, well then why don't you just do it? Why don't you just always do `++i`?" Because, sir or madam, think of the precedence! I don't know for a fact that it is indeed faster, and so should I blindly trust Daryl because he thinks it's faster? No, of course not.
+
+So now I need to go through and do a thorough and lengthy investigation into the distinction between `i++` and `++i`. Now I gotta go and disassemble it. I write a `for` loop with the pre-increment operator and look at what it does:
+
+```assembly
+; Pre-increment assembly snippet
+MOV EAX, [I]
+ADD EAX, 1
+MOV [I], EAX
+```
+
+Okay, here it loads the value from `i` into a register `EAX`, then adds 1 to it, and then puts the result back into the memory for `i`. Okay, seems straightforward. So let's look at post-increment.
+
+And it's identical! You get the same code for both.
+
+Okay, but this is just an `int`. What if it's an iterator? We have a vector, which is just the C++ version of a list, and you can access the elements of the vector through an object that overrides the two `++` operators. The post one would need to make a copy, right?
+
+Well, let's look. Aha, gotcha! Look at the difference between these two long functions. You'll notice that this one calls the function for the post-increment, and this one calls the function for the pre-increment. And the post version of this has four extra assembly lines to make a copy of the iterator, and it calls into the other operator. So you got me—it does cost a little bit more to do `i++`.
+
+Except when you turn on optimization, those function calls completely disappear, and you end up with identical code for both cases. So now the answer is a thorough and totally satisfying *maybe*. We must measure.
+
+After measuring the difference on my MacBook, the speed of the slowest increment is 3.4 nanoseconds. If you notice the little counter below, this is how many worst-case increments have occurred since I started talking about this. Is my increment really going to execute this many times? Is my code going to even ship? What if the startup fails? Spent three hours on this investigation—could have spent three hours building the best dog-walking app known to humanity. Does anything really matter?
+
+So my point with this is that you should ask yourself: is this conversation even worth it? If it brings you joy to figure out which is technically faster, go for it, but I don't think this should end up on a code review because it doesn't matter. Otherwise, I have to go through this whole thing again. I like `i++` because I think it looks prettier, and until someone tells me that we can't ship because our app is too slow, and we've measured that the solution is to change all of our `i++`s to `++i`s, I'm sticking with it.
+
+---
+
+### Function Extraction and Data Structures
+
+This also applies to functions. In many of my previous videos, I've argued about using extraction to help readability. Some have argued that functions are expensive, but rarely has the cost of a function been so significant that removing the function is the solution to a performance problem. And in the rare instance that it *was* a solution, it doesn't mean that it's proof that it's worth the readability loss by default.
+
+A big issue with making performance rules to follow is that often the rules have a lot of exceptions.
+
+Here we have a class that keeps track of the currently logged-in users. Our first implementation just has an array which contains the list of users. Then we have this `loggedIn` method which returns whether or not the user is logged in. It has a simple `for` loop which looks through the list searching for the current user.
+
+During a code review, someone says, "Hey, this thing is slow. You shouldn't just search the list of users like that; it's slow, and you should use a set instead—a data structure that lets you look up unique elements much faster."
+
+But when you measure the difference, you actually find that a set is slower when you only have a few users logged in, which is normal for your system. I'd speculate this is because our integers in the array are right beside each other in memory, and the implementation of a set likely allocates objects in lots of different places in memory, reducing cache hits. But like I said before, until you've shown that this function specifically is the leading cause of your performance issues, go with what's more readable.
+
+So, I do think that a set creates cleaner, more readable, and less bug-prone code, so I'd go with that.
+
+---
+
+### The Path to Proper Optimization
+
+There are so many factors to performance that there's only one way to properly optimize: measure, try something, measure again. Measuring is critical because, like we just showed, your assumptions of what will make things faster can actually make things slower.
+
+You can help form a hypothesis of how to make things better by doing an analysis. Data structure selection by far is the most important, and that's because choosing the right data structure can give dramatically better results over the wrong data structure. When dealing with performance issues, I tend to think in terms of 80% moves first. What are changes that could have an 80% reduction? And often, the only things that can get you that far are data structure changes. Once you've implemented them and measured the difference and still see it's not good enough, then you have to look at the smaller things.
+
+You might not know where to start, and that's where you'd want to look at a profiler. A profiler can tell you what the hot spots of your code are. It can point out functions that are the most expensive.
+
+There was kind of a funny story about Grand Theft Auto V Online. It was so slow to launch that one player, who goes by t0st, wanted to figure out why, even though they didn't have the source code. t0st used a profiler to figure out why it was so slow. It turned out pretty much all of the time was spent parsing and processing a JSON file. A patch to fix just that one part improved the load time by 70%. That's the funny thing with performance: sometimes when things are slow, it's just one silly thing slowing everything down. For GTA V, all someone had to do was look at their data structures and profiling.
+
+Then you just have to start making educated guesses, thinking about how your code could be working underneath the hood and finding ways to simplify stuff. A lot of performance comes from how your code uses memory. Allocating memory, which is done whenever you make a new object or array, can slow things down in critical sections because the system has to find free chunks to put stuff. You'll get a lot of speed for having critical elements close by in memory because things are much, much faster when they're in the CPU's cache.
+
+But again, I wouldn't worry about these things until you know you have a performance problem and have tried other things first.
+
+---
+
+### Summary Workflow
+
+So when you optimize:
+
+1. First, have a real performance problem.
+2. Then, measure it.
+3. Try to make 80% moves by swapping data structures or moving to a well-known, faster algorithm.
+4. Profile and find hot spots.
+5. Then, worst case, start thinking about what your code is doing under the hood.
+
+What are some interesting cases you've hit while trying to make code faster?
+
+When a video of mine is getting long, I sometimes cut sections and post them as deleted scenes on my Patreon. For this video, we talked about micro-optimization, but there's a section on my Patreon about macro-optimization strategies if you're curious.
+
+---
+
+## Shortening the Loading Times in Grand Theft Auto V
+
+### The 7-Year Loading Screen
+
+When Grand Theft Auto V came out in 2013, people fell in love with the game basically instantly. But when it comes to Grand Theft Auto Online, well, it took them forever to just get into the game.
+
+After logging in seven years later, the programmer t0st realized it was just as slow as it was on release date. So, doing what any normal gamer would do, they took matters into their own hands.
+
+Gamers are always finding ways to break things—they even made it a competition. Some gamers were able to buy the game to avoid the initial game logos and Rockstar logos, but even though that helped, that wasn't the part that bothered me the most. It was almost always the dreaded screen where you had to be booted into GTA Online after the story mode.
+
+t0st timed six minutes to boot up GTA Online. You could get a degree by the time that booted up! This was very common, too, as most players were waiting between 3 to 15 minutes. If I knew I had to wait that long, I would start cleaning my house.
+
+We can attribute a lot of things to this type of load time, like computer hardware, networking, how much swag your GTA character has—if your computer is a toaster, let's be real, it's gonna take time to load up intense things. However, t0st was noticing it took six times longer to load up online versus the story mode. Of course, this raised some red flags. GTA Online uses almost all of the assets from the story mode, which is already loaded in anyway. What would cause it to be six times longer to load?
+
+---
+
+### Investigating with the Task Manager
+
+Now, if only there was some sort of insanely scientific computing platform where you could see when all of these events were triggered... Oh, the Task Manager! Who would have thought?
+
+Opening up the CPU panel, t0st ran Grand Theft Auto V and monitored the results. What they noticed was that during the first minute, it was easy to see what was being used to load in the story mode stuff. However, after that, it was four minutes of mashing out a single core and doing nothing else. It's like the CPU was on fire! Since the graphics card, disk, and network usage were basically zero, this was setting off some massive red flags—the kind of red flags that go off when there's bad code in the area. I get the same feeling whenever I look at some of my code.
+
+It's worth noting that when you load up a game, a lot of different things are happening. First, your computer could be using your graphics card to render the items easily. Since this is an online game, it could be making lots of network requests to Rockstar's servers to get your awesome collectibles. Not every loading screen is the same, but you know something is loading correctly if most of the computer's assets are being used in synchronization. At this stage, it's safe to say that there was a bad bug lurking around some dark side of the code.
+
+---
+
+### Reverse Engineering A Closed-Source Game
+
+For programmers, especially in the world of game development or computer science, CPU profiling is software that shows the programmer what functions are consuming the most and least percentage of CPU time. Programmers use this to better optimize their code; if they see something that's slowing down, they'll go to that specific function and see what they can do in order to fix it up or make it faster. In almost all code editors or IDEs, the CPU profiler exists in one way or another, helping programmers squash those pesky little bugs.
+
+There is one major issue, though: CPU profilers work when you are working with source code, so it can direct you to the point that is taking so long. What happens if you don't have the source code, however? t0st didn't have the source code or a perfected stack error. It was just four minutes of CPU burning and a dream.
+
+In comes another form of software detective skills: stack sampling (or CPU sampling). This is really the only option for closed-source applications. What you do is take snapshots of what is running at a set time and then create a calling tree so that you can see how long something takes, as well as its following functions.
+
+The author of the blog that I'm basing this video after used one called Luke Stackwalker, which is really old software. Everything about this software fits the old-school programmer aesthetic—the strictly HTML website, the utility-only purpose—it just looks fantastic. Since it was closed-source, you aren't automatically able to tell what each function is, but they have roughly the same function address. As we can see, there were two bottlenecks: one at 55% and the other at 45%.
+
+When a video game, business software, or anything usually comes to you, it comes in a compiled version so that you can't access the source code. A disassembler takes this machine code and converts it into Assembly language. Assembly language is still pretty hard to read, but for the case of reverse engineering, it's the perfect tool to dig into the source code. A disassembler is the perfect tool for modders, hackers, or debuggers.
+
+After popping open the disassembled code, it was purposely messed up to stop reverse engineering from happening. Oh, DRM—when are companies going to learn? You know what, not this video. Fun fact: while t0st was completely reverse engineering this game, GTA Online was still loading!
+
+To avoid this process, `Process Dump` was used, which is a command-line tool for Windows that dumps memory to the disk for you to analyze. What t0st needed to do was dump the memory while it was being used. After putting the machine code from memory into the disassembler, we finally had some answers.
+
+---
+
+### The Two Bottlenecks
+
+#### Problem Number One: The `sscanf` Nightmare
+
+Looking at the disassembled code, we're able to see that at some point, it is using the `sscanf` function. `sscanf` in the C programming language library reads input that you give it. It seems fairly simple, but it actually had some issues in the past. It turns out it was scanning a 10-megabyte JSON file. If you don't know what JSON is, think of it like a big data file similar to an Excel spreadsheet. This 10-megabyte file contained mostly metadata about your Rockstar account when entering the lobby.
+
+However, with the implementation of how `sscanf` was inserted, it was doing something even more crazy. Imagine 10 megabytes worth of data in memory. Then it moves to the next value. It then counts every single character in the 10-megabyte string for every single read of data it goes by, and then it returns the scanned value—just one of them.
+
+Now, this isn't 100% accurate, but a 10-megabyte file is nothing for a computer. 10 megabytes is 5 million words. But imagine this: let's imagine 5 million different values. If you were to read the first value, scan it, and then count every single character in the 10-megabyte string just to return the scanned value, it would seem like sort of a waste, right? Well, this was happening recursively with each individual value. Good to know.
+
+#### Problem Number Two: The O(N²) Array Check
+
+t0st found problem two right next to number one. Here's how it works: after parsing the item, it stores it into an array. It stores it with an unsigned integer and the item itself. Here's the issue, though: before it stores the item, it checks the entire array one by one to see if the item is in the list already or not.
+
+This doesn't sound bad in hindsight, but it's 63,000 entries long, and it adds up pretty quick. With some quick math, you get close to 2 billion checks!
+
+t0st made a little interesting discovery here: each of these items had a unique hash of some sort, so it would have been easier to use a hash map. Think of it like this: with an array, in order for you to compare the items, you have to go from the beginning to the end to see if it's there. I think we understand already how this can make things complicated. With a hash map, imagine if it was instead stored in a bucket that had unique attributes affiliated with it to be easier to find. For example, if I was trying to search for "Lewis", it would be easier to look in the 'L' drawer instead of a gigantic stack of unordered names.
+
+But the truly funny thing is that each individual item that was being stored in the array was already unique. It didn't even have to check the existing array to see if it was unique! So they essentially were just scanning this gigantic array for nothing.
+
+---
+
+### Implementing the Solution
+
+t0st found the problem and even found a way to fix it, but now he needed to work on implementing the final solution. The JSON file is something that clearly can't go away, as it is sending information required to make the game function. So instead of stopping that gigantic file from coming, t0st would wait for an extremely long string and cache the start and length of it. If it was called again within the string's range, it would instead just return the cached value. For the second problem, they just removed the checks entirely, since all the values were unique anyway.
+
+So, a little throwback:
+
+* **6 minutes** is how long it took before.
+* When removing the duplication check, it took **4 minutes and 30 seconds**.
+* When it was just the JSON parser patch, it took **2 minutes and 50 seconds**.
+* With both combined, it dropped to **1 minute and 50 seconds**.
+
+That's a 70% load time improvement. Absolutely insane.
+
+The article that t0st wrote was published in 2021 and went viral across tech communities online—so much so that Rockstar actually found the post and implemented a patch that fixed it in their official system. When tested, similar results were found. Incredible! Even better, t0st was awarded $10,000 for finding this bug. Wow, well deserved.
+
+---
+
+### Takeaways
+
+So, what could we learn from this example? Well, simple little things can make massive performance improvements. I don't know Rockstar's early intentions, but there probably was a time where they weren't expecting to pipe in 10 megabytes worth of data.
+
+Something to note, too, is how companies like Rockstar are operated as a whole. Rockstar would have for sure understood that this issue was happening, but in order to continue growth, financial incentives, or whatever for GTA Online, they were required to fulfill other things that they deemed a priority. The Grand Theft Auto brand is so strong that waiting 6 to 15 minutes for GTA Online wasn't stopping growth, clearly.
+
+The `sscanf` function also calls the `strlen` function, which is something that even t0st didn't see at first—a clear oversight that was not intentional whatsoever. The fact that a passionate programmer was able to discover this bug using disassembling and inserting hooks is incredible. It inspires me to reverse engineer other things.
+
+I highly recommend you check out the full article that t0st wrote; I've linked it in the description below. Also, consider donating some money to him as well—if you played GTA Online, you probably owe it to him anyway for a seriously massive performance improvement. Oh look, we're in now!
+
+Thank you so much for watching today's video. What video game do you want me to talk about next? If you like this type of video where I go behind the scenes of all your favorite software and games, I have videos on Discord and how they store millions and billions of messages, how Instagram stores billions of videos, and much more. I also have a newsletter where I send this directly to your inbox called *The Better Dev*. Make sure you go subscribe. Make sure to like, comment, and subscribe to be a better dev. Peace out, coders!
+
+---
+
+## How I Cut GTA Online Loading Times By 70%?
+
+**t0st** — *February 28, 2021*
+
+GTA Online. Infamous for its slow loading times. Having picked up the game again to finish some of the newer heists I was shocked (`/s`) to discover that it still loads just as slow as the day it was released 7 years ago. It was time. Time to get to the bottom of this.
+
+### Recon
+
+First I wanted to check if someone had already solved this problem. Most of the results I found pointed towards anecdata about how the game is so sophisticated that it needs to load so long, stories on how the p2p network architecture is rubbish (not saying that it isn’t), some elaborate ways of loading into story mode and a solo session after that and a couple of mods that allowed skipping the startup R* logo video. Some more reading told me we could save a whopping 10-30 seconds with these combined! Meanwhile on my PC…
+
+### Benchmark
+
+```text
+Story mode load time:  ~1m 10s
+Online mode load time: ~6m flat
+```
+
+*Startup menu disabled, time from R* logo until in-game (social club login time isn't counted).*
+
+* **Old but decent CPU:** AMD FX-8350
+* **Cheap-o SSD:** KINGSTON SA400S37120G
+* **We have to have RAM:** 2x Kingston 8192 MB (DDR3-1337) 99U5471
+* **Good-ish GPU:** NVIDIA GeForce GTX 1070
+
+I know my setup is dated but what on earth could take 6x longer to load into online mode? I couldn’t measure any difference using the story-to-online loading technique as others have found before me. Even if it did work the results would be down in the noise.
+
+### I Am (Not) Alone
+
+If this poll is to be trusted then the issue is widespread enough to mildly annoy more than 80% of the player base. It’s been 7 years R*! Looking around a bit to find who are the lucky ~20% that get sub 3 minute load times I came across a few benchmarks with high-end gaming PCs and an online mode load time of about 2 minutes. I would ~~kill~~ hack for a 2 minute load time! It does seem to be hardware-dependent but something doesn’t add up here. How come their story mode still takes near a minute to load? (The M.2 one didn’t count the startup logos btw.) Also, loading story to online takes them only a minute more while I’m getting about five more. I know that their hardware specs are a lot better but surely not 5x better.
+
+### Highly Accurate Measurements
+
+Armed with such powerful tools as the Task Manager I began to investigate what resources could be the bottleneck. After taking a minute to load the common resources used for both story and online modes (which is near on par with high-end PCs) GTA decides to max out a single core on my machine for four minutes and do nothing else. Disk usage? None! Network usage? There’s a bit, but it drops basically to zero after a few seconds (apart from loading the rotating info banners). GPU usage? Zero. Memory usage? Completely flat. What, is it mining crypto or something? I smell code. Really bad code.
+
+## Single Thread-Bound
+
+While my old AMD CPU has 8 cores and it does pack a punch, it was made in the olden days. Back when AMD’s single-thread performance was way behind Intel’s. This might not explain all of the load time differences but it should explain most of it. What’s odd is that it’s using up just the CPU. I was expecting vast amounts of disk reads loading up resources or loads of network requests trying to negotiate a session in the p2p network. But this? This is probably a bug.
+
+## Profiling
+
+Profilers are a great way of finding CPU bottlenecks. There’s only one problem - most of them rely on instrumenting the source code to get a perfect picture of what’s happening in the process. And I don’t have the source code. Nor do I need microsecond-perfect readings - I have 4 minutes’ worth of a bottleneck. Enter stack sampling: for closed source applications there’s only one option. Dump the running process’ stack and current instruction pointer’s location to build a calling tree in set intervals. Then add them up to get statistics on what’s going on. There’s only one profiler that I know of (might be ignorant here) that can do this on Windows. And it hasn’t been updated in over 10 years. It’s Luke Stackwalker! Someone, please give this project some love :). Normally Luke would group the same functions together but since I don’t have debugging symbols I had to eyeball nearby addresses to guess if it’s the same place. And what do we see? Not one bottleneck but two of them!
+
+## Down The Rabbit Hole
+
+Having borrowed my friend’s completely legitimate copy of the industry-standard disassembler (no, I really can’t afford the thing… gonna learn to ghidra one of these days) I went to take GTA V apart. That doesn’t look right at all. Most high-profile games come with built-in protection against reverse engineering to keep away pirates, cheaters, and modders. Not that it has ever stopped them. There seems to be some sort of an obfuscation/encryption at play here that has replaced most instructions with gibberish. Not to worry, we simply need to dump the game’s memory while it’s executing the part we want to look at. The instructions have to be de-obfuscated before running one way or another. I had Process Dump lying around, so I used that, but there are plenty of other tools available to do this sort of thing.
+
+### Problem 1: It's `strlen`?
+
+Disassembling the now-less-obfuscated dump reveals that one of the addresses has a label pulled out of somewhere! It’s `strlen`? Going down the call stack the next one is labeled `vscan_fn` and after that the labels end, tho I’m fairly confident it’s `sscanf`. It’s parsing something. Parsing what? Untangling the disassembly would take forever so I decided to dump some samples from the running process using x64dbg. Some debug-stepping later it turns out it’s… JSON! They’re parsing JSON. A whopping 10 megabytes worth of JSON with some 63k item entries.
+
+```json
+{
+    "key": "WP_WCT_TINT_21_t2_v9_n2",
+    "price": 45000,
+    "statName": "CHAR_KIT_FM_PURCHASE20",
+    "storageType": "BITFIELD",
+    "bitShift": 7,
+    "bitSize": 1,
+    "category": ["CATEGORY_WEAPON_MOD"]
+},
+```
+
+What is it? It appears to be data for a “net shop catalog” according to some references. I assume it contains a list of all the possible items and upgrades you can buy in GTA Online. But 10 megs? That’s nothing! And using `sscanf` may not be optimal but surely it’s not that bad? Well yeah, that’s gonna take a while… To be fair I had no idea most `sscanf` implementations called `strlen` so I can’t blame the developer who wrote this. I would assume it just scanned byte by byte and could stop on a NULL.
+
+### Problem 2: Let’s Use A Hash Array?
+
+Turns out the second offender is called right next to the first one. They’re both even called in the same if statement as seen in this ugly decompilation. All labels are mine, no idea what the functions/parameters are actually called. The second problem? Right after parsing an item, it’s stored in an array (or an inlined C++ list? not sure). Each entry looks something like this:
+
+```c
+struct {
+    uint64_t *hash;
+    item_t   *item;
+} entry;
+```
+
+But before it’s stored? It checks the entire array, one by one, comparing the hash of the item to see if it’s in the list or not. With ~63k entries that’s $(n^2+n)/2 = (63000^2+63000)/2 = 1,984,531,500$ checks if my math is right. Most of them useless. You have unique hashes why not use a hash map. I named it `hashmap` while reversing but it’s clearly `not_a_hashmap`. And it gets even better. The hash-array-list-thing is empty before loading the JSON. And all of the items in the JSON are unique! They don’t even need to check if it’s in the list or not! They even have a function to directly insert the items! Just use that! Seriously, what!?
+
+## PoC (Proof of Concept)
+
+Now that’s nice and all, but no one is going to take me seriously unless I test this so I can write a clickbait title for the post. The plan? Write a `.dll`, inject it in GTA, hook some functions, ???, profit. The JSON problem is hairy, I can’t realistically replace their parser. Replacing `sscanf` with one that doesn’t depend on `strlen` would be more realistic. But there’s an even easier way:
+
+1. Hook `strlen`
+2. Wait for a long string
+3. “Cache” the start and length of it
+4. If it’s called again within the string’s range, return cached value
+
+Something like:
+
+```c
+size_t strlen_cacher(char* str)
+{
+    static char* start;
+    static char* end;
+    size_t len;
+    const size_t cap = 20000;
+
+    if (start && str >= start && str <= end) {
+        len = end - str;
+
+        if (len < cap / 2)
+            MH_DisableHook((LPVOID)strlen_addr);
+
+        return len;
+    }
+
+    len = builtin_strlen(str);
+
+    if (len > cap) {
+        start = str;
+        end = str + len;
+    }
+
+    return len;
+}
+```
+
+And as for the hash-array problem, it’s more straightforward - just skip the duplicate checks entirely and insert the items directly since we know the values are unique.
+
+```c
+char __fastcall netcat_insert_dedupe_hooked(uint64_t catalog, uint64_t* key, uint64_t* item)
+{
+    uint64_t not_a_hashmap = catalog + 88;
+
+    if (!(*(uint8_t(__fastcall**)(uint64_t*))(*item + 48))(item))
+        return 0;
+
+    netcat_insert_direct(not_a_hashmap, key, &item);
+
+    if (*key == 0x7FFFD6BE) {
+        MH_DisableHook((LPVOID)netcat_insert_dedupe_addr);
+        unload();
+    }
+
+    return 1;
+}
+```
+
+## Results
+
+Well, did it work then?
+
+```text
+Original online mode load time:        ~6m flat
+Time with only duplication check patch: 4m 30s
+Time with only JSON parser patch:       2m 50s
+Time with both issues patched:          1m 50s
+```
+
+$$(6 \times 60 - (1 \times 60 + 50)) / (6 \times 60) = 69.4\%\text{ load time improvement (nice!)}$$
+
+Hell yes, it did! :))
+
+Most likely, this won’t solve everyone’s load times - there might be other bottlenecks on different systems, but it’s such a gaping hole that I have no idea how R* has missed it all these years.
+
+### tl;dr (Too Long; Didn't Read)
+
+* There’s a single thread CPU bottleneck while starting up GTA Online
+* It turns out GTA struggles to parse a 10MB JSON file
+* The JSON parser itself is poorly built / naive and
+* After parsing there’s a slow item de-duplication routine
+* R* please fix
+
+If this somehow reaches Rockstar: the problems shouldn’t take more than a day for a single dev to solve. Please do something about it :<. You could either switch to a hashmap for the de-duplication or completely skip it on startup as a faster fix. For the JSON parser - just swap out the library for a more performant one. I don’t think there’s any easier way out. Thank you <3!
+
+### Small Update
+
+I was expecting to get some attention but nowhere near this much! After reaching the top of HN this post has spread like wildfire! Thank you for the overwhelming response :)! I’ll do more writing if something interesting comes along, but don’t expect anything of this scale soon - there was a lot of luck involved. A few people suggested spamming this post to Rockstar’s support - please don’t! I’m sure they’ve seen this by now. Continuing would only bog down support tickets for everyone else. Social media is fair game in my book though. Several HN comments suggested I add a donate button, as they would like to buy me a beer (thank you!) so I’m placing a link in the footer. Thank you for reading and all the support :)
+
+---
+
+* March 15, 2021: Official Fix Confirmed and Bounty Awarded
+* Got confirmation from R* that this is getting a fix soon.
+* Just got awarded $10k through their H1 in-game bounty as an exception :)) (usually only for security issues).
+* Trying to figure out what’s a W8 and how to fill it (lol).
+* I did try asking for more technical details but they couldn’t say anything.
+* Will do another benchmark on my same old setup as soon as the update is out, I’m sure their engineers won’t disappoint :)
+* March 16, 2021: Update Released & Fully Fixed `R*` released the update! Downloaded it and got my first run results - same hardware, same measurement - from `R*` logo to fully online.
+
+Fully fixed! t0st approves! Thanks again for all the coffees, and thanks to R* for taking the time to look into this and the generous bounty!

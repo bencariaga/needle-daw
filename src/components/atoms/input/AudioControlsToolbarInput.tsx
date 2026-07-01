@@ -1,0 +1,62 @@
+import { Stepper } from '@/components/atoms/';
+import { useEffect, useState } from 'react';
+
+interface AudioControlsToolbarInputProps {
+    label: string;
+    defaultValue: number | string;
+    min: number;
+    max: number;
+    widthClass: string;
+    isDecimal?: boolean;
+}
+
+export default function AudioControlsToolbarInput({ label, defaultValue, min, max, widthClass, isDecimal = false }: AudioControlsToolbarInputProps) {
+    const [value, setValue] = useState<number>(Number(defaultValue));
+    const [inputValue, setInputValue] = useState<string>(isDecimal ? Number(defaultValue).toFixed(3) : String(defaultValue));
+
+    useEffect(() => {
+        setInputValue(isDecimal ? value.toFixed(3) : String(value));
+    }, [value, isDecimal]);
+
+    const changeValue = (direction: 1 | -1) => {
+        setValue((prev) => {
+            const step = isDecimal ? 0.001 : 1;
+            const next = prev + direction * step;
+            const isValid = direction === 1 ? next <= max : next >= min;
+            return isValid ? Number(next.toFixed(isDecimal ? 3 : 0)) : prev;
+        });
+    };
+
+    const handleTextSubmit = (valStr: string) => {
+        let parsed = parseFloat(valStr);
+        if (isNaN(parsed)) return setInputValue(isDecimal ? value.toFixed(3) : String(value));
+        const clamped = Math.min(max, Math.max(min, parsed));
+        const finalVal = isDecimal ? Number(clamped.toFixed(3)) : Math.round(clamped);
+        setValue(finalVal);
+        setInputValue(isDecimal ? finalVal.toFixed(3) : String(finalVal));
+    };
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const raw = e.target.value;
+        const integerCleaned = raw.replace(/[^0-9]/g, '');
+        if (!isDecimal) return setInputValue(integerCleaned);
+        const parts = integerCleaned.split('.');
+        const integerPart = parts[0];
+        const decimalPart = parts.slice(1).join('');
+        const decimalCleaned = parts.length > 1 ? `${integerPart}.${decimalPart}` : integerPart;
+        setInputValue(decimalCleaned);
+    };
+
+    const isEnter = (e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter';
+
+    return (
+        <div className="flex flex-col gap-1">
+            {label && <span className="audio-input-label">{label}</span>}
+
+            <div className="audio-input-wrapper">
+                <input type="text" value={inputValue} onChange={handleInputChange} onBlur={() => handleTextSubmit(inputValue)} onKeyDown={(e) => isEnter(e) && handleTextSubmit(inputValue)} className={`audio-input-field ${widthClass}`} />
+                <Stepper onIncrement={() => changeValue(1)} onDecrement={() => changeValue(-1)} />
+            </div>
+        </div>
+    );
+}
