@@ -63,7 +63,7 @@ export default function AudioControlsToolbar() {
                 })}
             </div>
 
-            <div className="audio-control-col ml-auto">
+            <div className="audio-control-col ml-3">
                 <div className="snap-container">
                     <input type="checkbox" id="snap" name="snap" className="snap-checkbox" />
 
