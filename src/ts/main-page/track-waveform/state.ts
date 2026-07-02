@@ -1,3 +1,5 @@
+import { readStorage, STORAGE_KEYS, writeStorage } from '@/ts/storage';
+
 // Audio context / nodes
 export let audioCtx: AudioContext | null = null;
 export let audioBuffer: AudioBuffer | null = null;
@@ -83,7 +85,11 @@ export const setFadingOut = (val: boolean) => (isFadingOut = val);
 export const setFadeOutStartTime = (val: number) => (fadeOutStartTime = val);
 export const setFadeOutStartPauseTime = (val: number) => (fadeOutStartPauseTime = val);
 export const setZoomLevel = (val: number) => {
+    const oldVal = zoomLevel;
     zoomLevel = val;
+    if (oldVal !== val) {
+        window.dispatchEvent(new CustomEvent('waveform-update'));
+    }
 };
 export const setScrollOffset = (val: number) => (scrollOffset = val);
 export const setWaveformMode = (val: 'both' | 'peak' | 'rms') => (waveformMode = val);
@@ -96,13 +102,17 @@ export const setWaveformCache = (val: ChannelCache[] | null) => (waveformCache =
 export const setCacheDirty = (val: boolean) => (cacheDirty = val);
 export const setRafPending = (val: boolean) => (rafPending = val);
 
-// Volume / Gain state
-export let inputVolumeDb = -6;
-export let outputVolumeDb = -6;
+// Volume / Gain state (persisted via localStorage)
+export let inputVolumeDb = readStorage(STORAGE_KEYS.INPUT_VOLUME_DB, -6);
+export let outputVolumeDb = readStorage(STORAGE_KEYS.OUTPUT_VOLUME_DB, -6);
 
-export const setInputVolumeDb = (val: number) => (inputVolumeDb = val);
+export const setInputVolumeDb = (val: number) => {
+    inputVolumeDb = val;
+    writeStorage(STORAGE_KEYS.INPUT_VOLUME_DB, val);
+};
 export const setOutputVolumeDb = (val: number) => {
     outputVolumeDb = val;
+    writeStorage(STORAGE_KEYS.OUTPUT_VOLUME_DB, val);
     if (gainNode && audioCtx) {
         const gain = Math.pow(10, val / 20);
         gainNode.gain.setValueAtTime(gain, audioCtx.currentTime);

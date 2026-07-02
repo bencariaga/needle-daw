@@ -13,8 +13,15 @@ export default function ZoomToolbar({ zoomPercentage, minZoomPercentage, maxZoom
     const [isFocused, setIsFocused] = useState(false);
     const inputId = useId();
 
-    if (zoomPercentage !== prevZoomPercentage) setPrevZoomPercentage(zoomPercentage);
-    if (zoomPercentage !== prevZoomPercentage && !isFocused) setInputValue(formatZoom(zoomPercentage));
+    const parsedInput = parseFloat(inputValue.replace(/\s+/g, ''));
+    const isExternalChange = isNaN(parsedInput) || Math.abs(parsedInput - zoomPercentage) > 0.001;
+
+    if (zoomPercentage !== prevZoomPercentage) {
+        setPrevZoomPercentage(zoomPercentage);
+        if (!isFocused || isExternalChange) {
+            setInputValue(formatZoom(zoomPercentage));
+        }
+    }
 
     const zoomMetrics = [
         ['Current Zoom:', zoomPercentage, 'min-w-[220px]'],
@@ -79,17 +86,7 @@ export default function ZoomToolbar({ zoomPercentage, minZoomPercentage, maxZoom
         });
     };
 
-    const styledZoom = (valueStr: string) => {
-        const parts = valueStr.split('.');
-        if (parts.length === 1) return valueStr;
-        const dot = <span className="zoom-toolbar-dot">.</span>;
-
-        return (
-            <>
-                {parts[0]} {dot} {parts[1]}
-            </>
-        );
-    };
+    const styledZoom = (valueStr: string) => valueStr;
 
     return (
         <div className="zoom-toolbar-container">

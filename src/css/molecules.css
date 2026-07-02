@@ -100,7 +100,7 @@
 }
 
 .selection-sublabel {
-    @apply mb-1 w-12 justify-self-end pr-1 text-sm font-medium text-black;
+    @apply mb-1 w-[50px] text-sm font-medium text-black;
 }
 
 .selection-gear-btn {
@@ -129,7 +129,7 @@
 
 /* src\components\molecules\footer\AudioControlsToolbar.tsx */
 .audio-controls-toolbar {
-    @apply flex flex-wrap items-end gap-3 font-sans select-none;
+    @apply flex flex-wrap items-end font-sans select-none;
 }
 
 .audio-control-col {
@@ -137,7 +137,7 @@
 }
 
 .audio-control-row {
-    @apply flex items-center gap-1;
+    @apply flex items-center gap-3;
 }
 
 .numeric-input-container {
@@ -348,15 +348,24 @@
 }
 
 .meter-level-bar {
-    @apply relative h-1.5 w-full overflow-hidden rounded-sm bg-[linear-gradient(to_right,#4338ca,#3b82f6,#22d3ee,#10b981,#facc15,#f97316,#dc2626)];
+    @apply relative h-1.5 w-full overflow-hidden rounded-sm;
+    /* Rainbow gradient always rendered as the bar background */
+    background: linear-gradient(to right, #4338ca, #3b82f6, #22d3ee, #10b981, #facc15, #f97316, #dc2626);
 }
 
+/* Gray mask anchored to right edge; 'left' drives how much gradient is revealed.
+   left=100% → entire gradient visible (inactive / zero level)
+   left=0%   → entire bar covered (silence after activation)
+   Active level fills left→right by moving left edge rightward */
 .meter-level-fill {
-    @apply absolute top-0 right-0 bottom-0 bg-gray-200;
+    @apply absolute top-0 right-0 bottom-0 bg-[#e5e7eb] transition-none;
+    left: 100%;
 }
 
+/* Peak hold line: dark charcoal 2px wide, z-index above fill mask */
 .meter-level-peak {
-    @apply absolute top-0 bottom-0 w-[2px] bg-white/80;
+    @apply absolute top-0 bottom-0 z-10 w-[2px] bg-gray-700;
+    left: 100%;
 }
 
 .meter-ticks-container {
@@ -385,7 +394,32 @@
 }
 
 .timeline-options-btn {
-    @apply flex w-8 cursor-pointer items-center justify-center border-r border-b border-gray-600 text-black hover:bg-gray-200;
+    @apply relative flex w-8 cursor-pointer items-center justify-center border-r border-gray-600 text-black hover:bg-gray-200;
+}
+
+.timeline-options-dropdown {
+    @apply min-w-[calc(100%+20rem)] rounded-md border-[1.5px] border-gray-600 bg-white py-1 shadow-lg;
+}
+
+.timeline-dropdown-item {
+    @apply flex w-full cursor-pointer items-center gap-0 py-[5px] pr-3 pl-[7px] text-left text-[13px] font-medium text-gray-800 transition-colors duration-75 select-none hover:bg-blue-600 hover:text-white;
+}
+
+.timeline-dropdown-item-radio {
+    @apply flex w-full cursor-pointer items-center gap-0 py-[5px] pr-3 pl-[7px] text-left text-[13px] font-medium text-gray-800 transition-colors duration-75 select-none hover:bg-blue-600 hover:text-white;
+}
+
+.timeline-dropdown-check {
+    @apply mr-[6px] h-3.5 w-3.5 shrink-0 text-gray-800;
+}
+
+.timeline-dropdown-item:hover .timeline-dropdown-check,
+.timeline-dropdown-item-radio:hover .timeline-dropdown-check {
+    @apply text-white;
+}
+
+.timeline-dropdown-divider {
+    @apply my-1 border-t border-gray-300;
 }
 
 .icon-12px {
@@ -606,7 +640,7 @@
 
 /* src\components\molecules\main\TrackWaveform.tsx */
 .track-waveform-container {
-    @apply relative flex flex-grow cursor-[url('/i-beam.svg')_4_12,_text] flex-col justify-center bg-slate-100 select-none;
+    @apply relative flex flex-grow flex-col justify-center bg-slate-100 select-none;
 }
 
 .track-waveform-grid-bg {

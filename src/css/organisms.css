@@ -103,9 +103,9 @@
 }
 
 .daw-footer-container {
-    @apply flex h-auto min-h-[48px] flex-wrap items-end py-4 pl-4;
+    @apply flex h-auto min-h-12 flex-wrap items-end justify-center gap-y-3 py-3;
 }
 
 .daw-footer-toggler-wrapper {
-    @apply flex items-center pr-4;
+    @apply flex items-center;
 }

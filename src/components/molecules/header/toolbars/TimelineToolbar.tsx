@@ -1,7 +1,10 @@
-import { cogIcon } from '@/ts/icons';
+import { checkIcon, cogIcon } from '@/ts/icons';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { STORAGE_KEYS, readStorage, writeStorage } from '@/ts/storage';
 import { Icon } from '@iconify/react/offline';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+// ─── Tick helpers ──────────────────────────────────────────────────────────
 
 const getDecimalPlaces = (val: number) => {
     if (val >= 1) return 1;
@@ -59,6 +62,8 @@ const calculateStep = (visibleDuration: number, niceSteps: number[]): number => 
     return 1;
 };
 
+// ─── Sub-tick ──────────────────────────────────────────────────────────────
+
 interface SubTickProps {
     multiplier: number;
     tickDistance: number;
@@ -68,6 +73,8 @@ function SubTick({ multiplier, tickDistance }: SubTickProps) {
     const isCenter = multiplier === 0.5;
     return <div style={{ left: `${tickDistance * multiplier}px` }} className={`timeline-subtick ${isCenter ? 'timeline-subtick-center' : 'timeline-subtick-side'}`} />;
 }
+
+// ─── Timeline tick ─────────────────────────────────────────────────────────
 
 interface TimelineTickProps {
     tick: number;
@@ -94,14 +101,128 @@ function TimelineTick({ tick, duration, totalVirtualWidth, scrollOffset, step }:
     );
 }
 
+// ─── Timeline options dropdown ─────────────────────────────────────────────
+
+type TimeFormat = 'minutes-seconds' | 'beats-measures';
+
+interface TimelineDropdownProps {
+    onClose: () => void;
+    timeFormat: TimeFormat;
+    loopMakesSelection: boolean;
+    enableLooping: boolean;
+    scrollToPlayhead: boolean;
+    continuousScrolling: boolean;
+    onTimeFormatChange: (f: TimeFormat) => void;
+    onToggleLoopMakesSelection: () => void;
+    onToggleEnableLooping: () => void;
+    onClearLoop: () => void;
+    onSetLoopToSelection: () => void;
+    onToggleScrollToPlayhead: () => void;
+    onToggleContinuousScrolling: () => void;
+}
+
+function TimelineDropdown({ onClose, timeFormat, loopMakesSelection, enableLooping, scrollToPlayhead, continuousScrolling, onTimeFormatChange, onToggleLoopMakesSelection, onToggleEnableLooping, onClearLoop, onSetLoopToSelection, onToggleScrollToPlayhead, onToggleContinuousScrolling }: TimelineDropdownProps) {
+    const RadioItem = ({ label, value }: { label: string; value: TimeFormat }) => {
+        const isSelected = timeFormat === value;
+
+        return (
+            <button
+                className="timeline-dropdown-item-radio"
+                onClick={() => {
+                    onTimeFormatChange(value);
+                    onClose();
+                }}>
+                <span className="timeline-dropdown-check inline-flex items-center justify-center">{isSelected && <span className="inline-block h-[7px] w-[7px] rounded-full bg-current" />}</span>
+                {label}
+            </button>
+        );
+    };
+
+    const CheckItem = ({ label, checked, onClick }: { label: string; checked: boolean; onClick: () => void }) => (
+        <button className="timeline-dropdown-item" onClick={onClick}>
+            <Icon icon={checkIcon} className={`timeline-dropdown-check transition-opacity duration-75 ${checked ? 'opacity-100' : 'opacity-0'}`} />
+            {label}
+        </button>
+    );
+
+    const ActionItem = ({ label, onClick }: { label: string; onClick: () => void }) => (
+        <button
+            className="timeline-dropdown-item"
+            onClick={() => {
+                onClick();
+                onClose();
+            }}>
+            <span className="timeline-dropdown-check" />
+            {label}
+        </button>
+    );
+
+    return (
+        <div className="timeline-options-dropdown absolute top-full left-0 z-20 mt-2">
+            {/* Time format radio group */}
+            <RadioItem label="Minutes and Seconds" value="minutes-seconds" />
+            <RadioItem label="Beats and Measures" value="beats-measures" />
+
+            <div className="timeline-dropdown-divider" />
+
+            {/* Loop settings */}
+            <CheckItem label="Setting a loop region also makes an audio selection" checked={loopMakesSelection} onClick={onToggleLoopMakesSelection} />
+            <CheckItem label="Enable Looping" checked={enableLooping} onClick={onToggleEnableLooping} />
+            <ActionItem label="Clear Loop" onClick={onClearLoop} />
+            <ActionItem label="Set Loop To Selection" onClick={onSetLoopToSelection} />
+
+            <div className="timeline-dropdown-divider" />
+
+            {/* Scroll settings */}
+            <CheckItem label="Scroll view to playhead" checked={scrollToPlayhead} onClick={onToggleScrollToPlayhead} />
+            <CheckItem label="Continuous scrolling" checked={continuousScrolling} onClick={onToggleContinuousScrolling} />
+        </div>
+    );
+}
+
+// ─── Main component ────────────────────────────────────────────────────────
+
 export default function TimelineToolbar() {
     const [, setTick] = useState(0);
 
+    // Timeline options state — all persisted in localStorage
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const [timeFormat, setTimeFormat] = useState<TimeFormat>(() => readStorage(STORAGE_KEYS.TIMELINE_TIME_FORMAT, 'minutes-seconds'));
+    const [loopMakesSelection, setLoopMakesSelection] = useState(() => readStorage(STORAGE_KEYS.TIMELINE_LOOP_MAKES_SELECTION, true));
+    const [enableLooping, setEnableLooping] = useState(() => readStorage(STORAGE_KEYS.TIMELINE_ENABLE_LOOPING, true));
+    const [scrollToPlayhead, setScrollToPlayhead] = useState(() => readStorage(STORAGE_KEYS.TIMELINE_SCROLL_TO_PLAYHEAD, true));
+    const [continuousScrolling, setContinuousScrolling] = useState(() => readStorage(STORAGE_KEYS.TIMELINE_CONTINUOUS_SCROLLING, true));
+
+    // Persist each option to localStorage on change
+    useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_TIME_FORMAT, timeFormat), [timeFormat]);
+    useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_LOOP_MAKES_SELECTION, loopMakesSelection), [loopMakesSelection]);
+    useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_ENABLE_LOOPING, enableLooping), [enableLooping]);
+    useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_SCROLL_TO_PLAYHEAD, scrollToPlayhead), [scrollToPlayhead]);
+    useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_CONTINUOUS_SCROLLING, continuousScrolling), [continuousScrolling]);
+
+    // Click-outside to close dropdown
+    const containerRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        const handler = () => setTick((tick) => tick + 1);
+        if (!isDropdownOpen) return;
+        const handleClickOutside = (e: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+                setIsDropdownOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [isDropdownOpen]);
+
+    // Waveform tick listener
+    useEffect(() => {
+        const handler = () => setTick((t) => t + 1);
         window.addEventListener('waveform-update', handler);
         return () => window.removeEventListener('waveform-update', handler);
     }, []);
+
+    const handleCogClick = () => {
+        setIsDropdownOpen((o) => !o);
+    };
 
     const duration = state.audioBuffer?.duration || 15;
     const canvasWidth = state.canvasInstance?.width || window.innerWidth - 193;
@@ -121,14 +242,37 @@ export default function TimelineToolbar() {
     const lastTick = Math.floor(tickEnd / step) * step;
 
     const ticks: number[] = [];
-
     for (let tick = firstTick; tick <= lastTick + 0.0001; tick += step) ticks.push(tick);
+
+    const dropdownProps = {
+        onClose: () => setIsDropdownOpen(false),
+        timeFormat,
+        loopMakesSelection,
+        enableLooping,
+        scrollToPlayhead,
+        continuousScrolling,
+        onTimeFormatChange: setTimeFormat,
+        onToggleLoopMakesSelection: () => setLoopMakesSelection((v) => !v),
+        onToggleEnableLooping: () => setEnableLooping((v) => !v),
+        onClearLoop: () => {
+            /* TODO: hook into timeline loop state */
+        },
+        onSetLoopToSelection: () => {
+            /* TODO: hook into selection state */
+        },
+        onToggleScrollToPlayhead: () => setScrollToPlayhead((v) => !v),
+        onToggleContinuousScrolling: () => setContinuousScrolling((v) => !v),
+    };
 
     return (
         <div className="timeline-toolbar">
-            <button title="Timeline Options" className="timeline-options-btn">
-                <Icon icon={cogIcon} className="icon-base" />
-            </button>
+            <div ref={containerRef} className="relative flex">
+                <button title="Timeline Options" className="timeline-options-btn" onClick={handleCogClick}>
+                    <Icon icon={cogIcon} className="icon-base" />
+                </button>
+
+                {isDropdownOpen && <TimelineDropdown {...dropdownProps} />}
+            </div>
 
             <div className="timeline-ticks-container-wrapper">
                 {ticks.map((tick) => {

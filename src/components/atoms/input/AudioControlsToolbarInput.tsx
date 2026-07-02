@@ -1,4 +1,5 @@
 import { Stepper } from '@/components/atoms/';
+import { DECIMAL_ALLOWED_REGEX, NON_DIGIT_REGEX } from '@/ts/regexes';
 import { useEffect, useState } from 'react';
 
 interface AudioControlsToolbarInputProps {
@@ -38,13 +39,23 @@ export default function AudioControlsToolbarInput({ label, defaultValue, min, ma
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const raw = e.target.value;
-        const integerCleaned = raw.replace(/[^0-9]/g, '');
-        if (!isDecimal) return setInputValue(integerCleaned);
-        const parts = integerCleaned.split('.');
-        const integerPart = parts[0];
-        const decimalPart = parts.slice(1).join('');
-        const decimalCleaned = parts.length > 1 ? `${integerPart}.${decimalPart}` : integerPart;
-        setInputValue(decimalCleaned);
+        if (!isDecimal) {
+            setInputValue(raw.replace(NON_DIGIT_REGEX, ''));
+            return;
+        }
+
+        const cleaned = raw.replace(DECIMAL_ALLOWED_REGEX, '');
+        const firstDotIdx = cleaned.indexOf('.');
+        if (firstDotIdx === -1) {
+            setInputValue(cleaned);
+        } else {
+            const beforeDot = cleaned.substring(0, firstDotIdx);
+            const afterDot = cleaned
+                .substring(firstDotIdx + 1)
+                .replace(NON_DIGIT_REGEX, '')
+                .slice(0, 3);
+            setInputValue(`${beforeDot}.${afterDot}`);
+        }
     };
 
     const isEnter = (e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter';

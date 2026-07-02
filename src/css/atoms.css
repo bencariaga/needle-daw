@@ -81,7 +81,7 @@
 
 /* src\components\atoms\TimeDisplay.tsx */
 .time-display-container {
-    @apply flex h-8 w-48 cursor-pointer items-center justify-between rounded-md border border-gray-900 bg-gray-800 pr-2 pl-3 text-white transition-colors hover:bg-black;
+    @apply flex h-8 w-56 cursor-pointer items-center justify-between rounded-md border border-gray-900 bg-gray-800 pr-2 pl-3 text-white transition-colors hover:bg-black;
 }
 
 .time-display-cells {
@@ -162,6 +162,10 @@
 
 .dropdown-menu-divider {
     @apply my-1 border-t border-gray-600;
+}
+
+.dropdown-menu-header {
+    @apply px-3 py-1 text-sm font-bold tracking-wider text-gray-600 uppercase select-none;
 }
 
 /* src\components\atoms\dropdown\SubDropdownMenu.tsx */

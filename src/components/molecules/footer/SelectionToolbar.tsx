@@ -164,7 +164,7 @@ function formatTimeToCells(time: number, format: TimeFormat, sampleRate = 44100,
 }
 
 export default function SelectionToolbar() {
-    const [format, setFormat] = useState<TimeFormat>('hh:mm:ss');
+    const [format, setFormat] = useState<TimeFormat>('hh:mm:ss + milliseconds');
     const [selectionMode, setSelectionMode] = useState<SelectionMode>('StartEnd');
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
@@ -220,17 +220,17 @@ export default function SelectionToolbar() {
     const renderMenuItem = (value: any, label: string, currentValue: any, onSelect: (val: any) => void) => {
         const isSelected = value === currentValue;
 
+        const handleSelect = (e: React.MouseEvent<HTMLButtonElement>) => {
+            e.stopPropagation();
+            onSelect(value);
+            setIsOpen(false);
+        };
+
         return (
-            <button
-                key={value}
-                onClick={() => {
-                    onSelect(value);
-                    setIsOpen(false);
-                }}
-                className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
+            <button key={value} onClick={handleSelect} className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
                 <div className="flex w-full items-center gap-1.5">
                     <Icon icon={checkIcon} className={`dropdown-menu-check h-3.5 w-3.5 shrink-0 transition-opacity duration-75 ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
-                    <span className="text-xs leading-none font-[500]">{label}</span>
+                    <span className="text-[14px] leading-none font-semibold">{label}</span>
                 </div>
             </button>
         );
@@ -240,15 +240,11 @@ export default function SelectionToolbar() {
         <div className="selection-toolbar">
             <div ref={dropdownRef} className="time-format-dropdown-wrapper self-end">
                 {isOpen && (
-                    <div className="dropdown-menu !right-auto mb-[-1px] max-h-[380px] !w-auto min-w-[230px] overflow-y-auto">
-                        <div className="px-2 py-1 text-[10px] font-bold tracking-wider text-gray-400 uppercase">Selection Mode</div>
-
+                    <div className="dropdown-menu !right-auto !-mb-1 !max-h-[37rem] !min-w-[calc(100%+290px)] scrollbar-thin scrollbar-thumb-gray-500 scrollbar-track-gray-200 overflow-y-scroll">
+                        <div className="dropdown-menu-header">Selection Mode</div>
                         {SELECTION_MODES.map(([value, label]) => renderMenuItem(value, label, selectionMode, setSelectionMode))}
-
                         <div className="dropdown-menu-divider" />
-
-                        <div className="px-2 py-1 text-[10px] font-bold tracking-wider text-gray-400 uppercase">Time Format</div>
-
+                        <div className="dropdown-menu-header">Time Format</div>
                         {TIME_FORMATS.map((f) => renderMenuItem(f, f, format, setFormat))}
                     </div>
                 )}

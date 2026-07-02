@@ -2,18 +2,22 @@ import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 export interface MeterLevels {
-    peak: number; // 0.0 to 1.0 (clamped percentage corresponding to -60 to 0 dB)
-    rms: number; // 0.0 to 1.0 (clamped percentage corresponding to -60 to 0 dB)
-    peakHold: number; // 0.0 to 1.0 (clamped percentage corresponding to -60 to 0 dB)
+    peak: { L: number; R: number };
+    rms: { L: number; R: number };
+    peakHold: { L: number; R: number };
 }
 
 class MeterToolbarManager {
     private inputStream = null;
     private inputSourceNode: MediaStreamAudioSourceNode | null = null;
     private inputGainNode: GainNode | null = null;
-    private inputAnalyser: AnalyserNode | null = null;
+    private inputSplitter: ChannelSplitterNode | null = null;
+    private inputAnalyserL: AnalyserNode | null = null;
+    private inputAnalyserR: AnalyserNode | null = null;
 
-    private outputAnalyser: AnalyserNode | null = null;
+    private outputSplitter: ChannelSplitterNode | null = null;
+    private outputAnalyserL: AnalyserNode | null = null;
+    private outputAnalyserR: AnalyserNode | null = null;
     private connectedGainNode: GainNode | null = null;
 
     private isInputActive = false;
@@ -25,21 +29,12 @@ class MeterToolbarManager {
     private animationFrameId: number | null = null;
     private lastUpdateTime = 0;
 
-    // Decay and peak hold state
-    private inputPeak = 0; // percentage
-    private inputRMS = 0;
-    private inputPeakHold = 0;
-    private inputPeakHoldTime = 0;
+    private inputState = { L: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 }, R: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 } };
+    private outputState = { L: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 }, R: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 } };
 
-    private outputPeak = 0; // percentage
-    private outputRMS = 0;
-    private outputPeakHold = 0;
-    private outputPeakHoldTime = 0;
-
-    // Configuration
-    private readonly dbRange = 60; // -60 dB to 0 dB
-    private readonly decayRate = 45; // dB per second
-    private readonly peakHoldDuration = 1500; // ms
+    private readonly dbRange = 60;
+    private readonly decayRate = 45;
+    private readonly peakHoldDuration = 1500;
 
     constructor() {
         this.lastUpdateTime = performance.now();
@@ -54,37 +49,25 @@ class MeterToolbarManager {
             const ctx = state.audioCtx;
             if (!ctx) throw new Error('AudioContext not available');
 
-            // Resume context if suspended
-            if (ctx.state === 'suspended') {
-                try {
-                    await ctx.resume();
-                } catch (e) {
-                    console.warn('AudioContext failed to resume automatically: ', e);
-                }
-            }
+            if (ctx.state === 'suspended') await ctx.resume();
 
-            try {
-                this.inputStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            } catch (mediaError) {
-                console.warn('Microphone permission denied or unavailable:', mediaError);
-                throw mediaError;
-            }
+            this.inputStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             this.inputSourceNode = ctx.createMediaStreamSource(this.inputStream);
             this.inputGainNode = ctx.createGain();
-            this.inputAnalyser = ctx.createAnalyser();
-            this.inputAnalyser.fftSize = 512;
+            this.inputSplitter = ctx.createChannelSplitter(2);
+            this.inputAnalyserL = ctx.createAnalyser();
+            this.inputAnalyserR = ctx.createAnalyser();
+            this.inputAnalyserL.fftSize = 512;
+            this.inputAnalyserR.fftSize = 512;
 
             const gainVal = Math.pow(10, state.inputVolumeDb / 20);
             this.inputGainNode.gain.setValueAtTime(gainVal, ctx.currentTime);
 
             this.inputSourceNode.connect(this.inputGainNode);
-            this.inputGainNode.connect(this.inputAnalyser);
+            this.inputGainNode.connect(this.inputSplitter);
+            this.inputSplitter.connect(this.inputAnalyserL, 0);
+            this.inputSplitter.connect(this.inputAnalyserR, 1);
             this.isInputActive = true;
-
-            this.inputPeak = 0;
-            this.inputRMS = 0;
-            this.inputPeakHold = 0;
-            this.inputPeakHoldTime = performance.now();
 
             this.ensureLoopRunning();
         } catch (error) {
@@ -103,44 +86,18 @@ class MeterToolbarManager {
     public stopInput() {
         this.isInputActive = false;
         this.inputCallback = null;
-
-        if (this.inputSourceNode) {
-            try {
-                this.inputSourceNode.disconnect();
-            } catch {
-                // ignore
-            }
-            this.inputSourceNode = null;
-        }
-
-        if (this.inputGainNode) {
-            try {
-                this.inputGainNode.disconnect();
-            } catch {
-                // ignore
-            }
-            this.inputGainNode = null;
-        }
-
-        if (this.inputStream) {
-            this.inputStream.getTracks().forEach((track) => track.stop());
-            this.inputStream = null;
-        }
-
-        this.inputAnalyser = null;
+        this.inputSourceNode?.disconnect();
+        this.inputGainNode?.disconnect();
+        this.inputSplitter?.disconnect();
+        this.inputStream?.getTracks().forEach((track) => track.stop());
+        this.inputSourceNode = null;
+        this.inputGainNode = null;
         this.checkLoopStop();
     }
 
     public startOutput(callback: (levels: MeterLevels) => void) {
         this.outputCallback = callback;
-        if (this.isOutputActive) return;
-
         this.isOutputActive = true;
-        this.outputPeak = 0;
-        this.outputRMS = 0;
-        this.outputPeakHold = 0;
-        this.outputPeakHoldTime = performance.now();
-
         this.ensureLoopRunning();
     }
 
@@ -148,6 +105,10 @@ class MeterToolbarManager {
         this.isOutputActive = false;
         this.outputCallback = null;
         this.connectedGainNode = null;
+        this.outputSplitter?.disconnect();
+        this.outputSplitter = null;
+        this.outputAnalyserL = null;
+        this.outputAnalyserR = null;
         this.checkLoopStop();
     }
 
@@ -166,93 +127,76 @@ class MeterToolbarManager {
     }
 
     private loop = () => {
-        if (!this.isInputActive && !this.isOutputActive) {
-            this.animationFrameId = null;
-            return;
-        }
-
+        if (!this.isInputActive && !this.isOutputActive) return;
         const now = performance.now();
         const deltaT = (now - this.lastUpdateTime) / 1000.0;
         this.lastUpdateTime = now;
 
-        // Process Input
-        if (this.isInputActive && this.inputAnalyser && this.inputCallback) {
-            const levels = this.calculateLevels(this.inputAnalyser, deltaT, now, this.inputPeak, this.inputRMS, this.inputPeakHold, this.inputPeakHoldTime);
-            if (levels.peak >= this.inputPeak) {
-                this.inputPeakHoldTime = now;
-            }
-            this.inputPeak = levels.peak;
-            this.inputRMS = levels.rms;
-            this.inputPeakHold = levels.peakHold;
-            this.inputCallback(levels);
+        if (this.isInputActive && this.inputAnalyserL && this.inputAnalyserR && this.inputCallback) {
+            this.updateChannelStates(this.inputState, [this.inputAnalyserL, this.inputAnalyserR], deltaT, now);
+            this.inputCallback({
+                peak: { L: this.inputState.L.peak, R: this.inputState.R.peak },
+                rms: { L: this.inputState.L.rms, R: this.inputState.R.rms },
+                peakHold: { L: this.inputState.L.peakHold, R: this.inputState.R.peakHold },
+            });
         }
 
-        // Process Output
         if (this.isOutputActive && this.outputCallback) {
-            // Check if we need to connect to state.gainNode
             if (state.gainNode && state.gainNode !== this.connectedGainNode && state.audioCtx) {
-                try {
-                    this.outputAnalyser = state.audioCtx.createAnalyser();
-                    this.outputAnalyser.fftSize = 512;
-                    state.gainNode.connect(this.outputAnalyser);
-                    this.connectedGainNode = state.gainNode;
-                } catch (error) {
-                    console.error('Failed to intercept output stream:', error);
-                }
+                this.outputSplitter = state.audioCtx.createChannelSplitter(2);
+                this.outputAnalyserL = state.audioCtx.createAnalyser();
+                this.outputAnalyserR = state.audioCtx.createAnalyser();
+                this.outputAnalyserL.fftSize = 512;
+                this.outputAnalyserR.fftSize = 512;
+                state.gainNode.connect(this.outputSplitter);
+                this.outputSplitter.connect(this.outputAnalyserL, 0);
+                this.outputSplitter.connect(this.outputAnalyserR, 1);
+                this.connectedGainNode = state.gainNode;
             }
 
-            if (this.outputAnalyser) {
-                const levels = this.calculateLevels(this.outputAnalyser, deltaT, now, this.outputPeak, this.outputRMS, this.outputPeakHold, this.outputPeakHoldTime);
-                if (levels.peak >= this.outputPeak) {
-                    this.outputPeakHoldTime = now;
-                }
-                this.outputPeak = levels.peak;
-                this.outputRMS = levels.rms;
-                this.outputPeakHold = levels.peakHold;
-                this.outputCallback(levels);
+            if (this.outputAnalyserL && this.outputAnalyserR) {
+                this.updateChannelStates(this.outputState, [this.outputAnalyserL, this.outputAnalyserR], deltaT, now);
+                this.outputCallback({
+                    peak: { L: this.outputState.L.peak, R: this.outputState.R.peak },
+                    rms: { L: this.outputState.L.rms, R: this.outputState.R.rms },
+                    peakHold: { L: this.outputState.L.peakHold, R: this.outputState.R.peakHold },
+                });
             } else {
-                this.outputCallback({ peak: 0, rms: 0, peakHold: 0 });
+                this.outputCallback({ peak: { L: 0, R: 0 }, rms: { L: 0, R: 0 }, peakHold: { L: 0, R: 0 } });
             }
         }
-
         this.animationFrameId = requestAnimationFrame(this.loop);
     };
 
-    private calculateLevels(analyser: AnalyserNode, deltaT: number, now: number, prevPeak: number, prevRMS: number, prevPeakHold: number, prevPeakHoldTime: number): MeterLevels {
+    private updateChannelStates(stateObj: any, analysers: AnalyserNode[], deltaT: number, now: number) {
+        ['L', 'R'].forEach((ch, idx) => {
+            const levels = this.calculateLevels(analysers[idx], deltaT, now, stateObj[ch]);
+            stateObj[ch] = levels;
+        });
+    }
+
+    private calculateLevels(analyser: AnalyserNode, deltaT: number, now: number, prev: any) {
         const dataArray = new Float32Array(analyser.fftSize);
         analyser.getFloatTimeDomainData(dataArray);
-
-        let maxVal = 0;
-        let sumSquares = 0;
-
+        let maxVal = 0,
+            sumSquares = 0;
         for (let i = 0; i < dataArray.length; i++) {
-            const val = Math.abs(dataArray[i]);
-            if (val > maxVal) maxVal = val;
-            sumSquares += val * val;
+            const v = Math.abs(dataArray[i]);
+            if (v > maxVal) maxVal = v;
+            sumSquares += v * v;
         }
-
         const rmsVal = Math.sqrt(sumSquares / dataArray.length);
-
-        // Convert to dB
         const peakDb = maxVal > 0 ? 20 * Math.log10(maxVal) : -999;
         const rmsDb = rmsVal > 0 ? 20 * Math.log10(rmsVal) : -999;
-
-        // Convert dB to percentage (0.0 to 1.0)
-        const currentPeakPct = this.clip((peakDb + this.dbRange) / this.dbRange);
-        const currentRMSPct = this.clip((rmsDb + this.dbRange) / this.dbRange);
-
-        // Apply decay to peak
+        const currentPeak = this.clip((peakDb + this.dbRange) / this.dbRange);
+        const currentRms = this.clip((rmsDb + this.dbRange) / this.dbRange);
         const decayAmount = (this.decayRate * deltaT) / this.dbRange;
-        const peak = Math.max(currentPeakPct, prevPeak - decayAmount);
-
-        // Smooth RMS (fast 10ms window)
+        const peak = Math.max(currentPeak, prev.peak - decayAmount);
         const smooth = Math.pow(0.3, (deltaT * 1000) / 10.0);
-        const rms = prevRMS * smooth + currentRMSPct * (1.0 - smooth);
-
-        // Peak Hold logic
-        const peakHold = now - prevPeakHoldTime > this.peakHoldDuration || peak > prevPeakHold ? peak : Math.max(prevPeakHold, peak);
-
-        return { peak, rms, peakHold };
+        const rms = prev.rms * smooth + currentRms * (1.0 - smooth);
+        const peakHoldTime = peak > prev.peakHold ? now : prev.peakHoldTime;
+        const peakHold = now - peakHoldTime > this.peakHoldDuration ? peak : Math.max(prev.peakHold, peak);
+        return { peak, rms, peakHold, peakHoldTime };
     }
 
     private clip(v: number): number {
