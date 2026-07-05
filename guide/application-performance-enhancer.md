@@ -44,6 +44,119 @@ If you want to learn more about stuff like this, become a Pro member at fireship
 
 ---
 
+## Use Memoization If Some Code May Be Doing Too Much Work
+
+What if I give you this 5x5 grid and I ask you to figure out how to get from the bottom left to the top right by way of the optimal path? Sounds simple, right? Just take the diagonal. Sure. But let's make it more interesting. What if each square has a different cost? And I want you to take the lowest cost route. All of a sudden, I have dozens of possible paths to check. Make the grid 10 x 10. Now there are tens of thousands of paths to check. And make it 20 by 20 and there are literally billions of options. An algorithm that checks every single one is going to be way too slow for any practical use case. Enter dynamic programming. It's an approach to writing algorithms that avoids wasting work. And to use it on a problem, that problem needs to have two things. One, overlapping subproblems. And two, an optimal substructure. I'll explain. Going back to our grid, say I calculate the cost of this path going straight up to the top, then all the way over to the right. And its total cost, summing the numbers, is 37. Then say I go calculate the cost of this other path goes straight up, then to the right a little earlier, then up one tile. Its total cost is 33. But in both paths, I actually summed part of the route. 2 + 9 + 0 + 8 twice. I did a bunch of addition again. That's an overlapping subproblem. Both paths share that partial computation. So to save time, I can actually reuse that result instead of recalculating it from scratch. Dynamic programming algorithms keep track of the results of the overlapping subproblems, then use the optimal solutions to those overlapping subproblems to solve the larger problem. And there are two basic approaches when it comes to actually writing a dynamic programming algorithm. One, memoization or topdown. Memoization basically means caching. We write the algorithm as usual, but instead of recalculating the cost or the results of every subproblem every time, we store the result in some sort of cache. For example, a simple nested dictionary in the case of our grid. And then number two, tabulation or bottom up approach. Instead of solving the problem recursively with a cache, we build a table of known results iteratively, we actually build out every single result to all of the overlapping subproblems, filling in every result as we go. Now, if all the overlapping subproblems in a larger problem need to be solved to get the right solution, tabulation is usually more efficient because we can pre-allocate memory and fill out all the answers to all the overlapping subproblems as we go. But if only some of the overlapping subproblems need to be solved to solve the overall problem, memoization is usually better because we only need to store what we actually need in a sort of lazy loaded fashion.
+
+---
+
+## Timsort Algorithm
+
+Merge sort is faster than insertion sort with this array, but insertion sort is faster with this one. So, which one should you use? Merge sort works by splitting a list apart, then merging everything back in order. It's great with large messy data, but not the most efficient with nearly sorted data. Insertion sort takes one number at a time and slides it into the right position. On small or nearly sorted lists, it's really fast, but on large random data, it starts to fall apart. Each algorithm has a weakness. So what if used the best of both? Well, that's exactly what Timsort does. First, it scans the array looking for sections that are already in order and cleans them up using insertion sort. Then those sections get merged together using merge sort. Its power is choosing the right algorithm for the right time.
+
+**Timsort** is a hybrid, stable sorting algorithm, derived from merge sort and insertion sort, designed to perform well on many kinds of real-world data. It was implemented by Tim Peters in 2002 for use in the Python programming language.
+
+The algorithm finds subsequences of the data that are already ordered (runs) and uses them to sort the remainder more efficiently. This is done by merging runs until certain criteria are fulfilled.
+
+### Key Specifications
+
+| Metric                | Complexity / Value                                |
+| --------------------- | ------------------------------------------------- |
+| **Class**             | Sorting algorithm                                 |
+| **Data Structure**    | Array                                             |
+| **Best-case Time**    | $O(n)$                                            |
+| **Average-case Time** | $O(n \log n)$                                     |
+| **Worst-case Time**   | $O(n \log n)$                                     |
+| **Worst-case Space**  | $O(n)$ auxiliary                                  |
+| **Optimal**           | No (Powersort and Peeksort are closer to optimal) |
+
+### Language Adoption and History
+
+Timsort was Python's standard sorting algorithm from version 2.3 until it was replaced in 3.11 by **Powersort**, a derived algorithm with a more robust merge policy. Timsort is also widely used across the software ecosystem to sort arrays of non-primitive types:
+
+- **Java SE 7** (via `java.util.Arrays.sort`)
+- **Android platform**
+- **GNU Octave**
+- **V8 JavaScript engine**
+- **Swift**
+- **Rust** (used a custom version until May 2024)
+
+The "galloping" technique used within the algorithm derives from Carlsson, Levcopoulos, and O. Petersson's 1990 paper *"Sublinear merging and natural merge sort"* and Peter McIlroy's 1993 paper *"Optimistic Sorting and Information Theoretic Complexity"*.
+
+### Operation
+
+Timsort takes advantage of *natural runs*—consecutive ordered elements that already exist in most real-world data. It iterates over the data collecting elements into runs while simultaneously tracking those runs on a stack. Whenever the runs on the top of the stack match a defined merge criterion, they are merged. This continues until all data is traversed, at which point all remaining runs are merged two at a time until only one sorted run remains.
+
+The advantage of merging ordered runs instead of fixed-size sub-lists (like traditional mergesort) is that it drastically decreases the total number of comparisons needed.
+
+Each run has a minimum size (*minrun*), which is calculated based on the size of the input at the start of the algorithm. If a natural run is smaller than this minimum size, **insertion sort** is used to manually add subsequent elements to the run until the minimum size is met.
+
+#### Merge Criteria
+
+To preserve sorting stability (ensuring elements with identical keys retain their original relative order), only consecutive runs on the stack are merged. Merging non-consecutive runs could inadvertently change the order of equal keys.
+
+To ensure merges stay roughly balanced, Timsort looks at the top three runs on the stack—conventionally labeled **X**, **Y**, and **Z** (where Z is the deepest and X is at the top)—and maintains two strict invariants:
+
+1. $|Z| \gt |Y| + |X|$
+2. $|Y| \gt |X|$
+
+If either invariant is violated, **Y** is merged with the smaller of **X** or **Z**, and the invariants are checked again. This keeps merges balanced while exploiting fresh runs sitting in the CPU cache.
+
+#### Merge Space Overhead
+
+The traditional merge sort algorithm is not an "in-place" sort; it requires a temporary space overhead equal to the size of the entire data array ($N$). While completely in-place merge sorts exist, they introduce severe time overhead. Timsort strikes a middle ground: it runs fast but uses significantly less temporary memory than $N$.
+
+1. **Shrinking the Scope:** Timsort uses a binary search to find exactly where the first element of the second run should go in the first run. It does the same for the last element of the first run inside the second run.
+2. **Isolating the Work:** Elements outside these boundary boundaries are already in their correct final positions and are ignored.
+3. **Copying the Smaller Run:** Timsort identifies the smaller of the two shrunk runs, copies it into temporary memory, and merges it with the larger run into the newly freed spaces. If the left run is smaller, it merges left-to-right; if the right is smaller, it merges right-to-left.
+
+> **Example:** If you are merging `[1, 2, 3, 6, 10]` and `[4, 5, 7, 9, 12, 14, 17]`, elements `[1, 2, 3]` and `[12, 14, 17]` are already where they belong. The algorithm isolates the remaining sections, `[6, 10]` and `[4, 5, 7, 9]`, reducing the needed temporary buffer size from 4 down to just 2.
+
+#### Galloping Mode During Merge
+
+During a standard one-by-one merge, Timsort tracks how many consecutive elements are selected from the exact same run. If this number hits a specific threshold called `min_gallop`, Timsort assumes that the remaining data in that run is likely smaller or larger than the element it's comparing against, and it triggers **Galloping Mode**.
+
+In this mode, the algorithm searches for the insertion spot using a two-stage process:
+
+- **Exponential Search (Galloping):** It checks indexes exponentially ($2^0, 2^1, 2^2, \dots$) until it finds a region of uncertainty where the element belongs.
+- **Binary Search:** It performs a narrow binary search within that specific region to pin down the exact location.
+
+Galloping isn't always efficient on random data. If it ends up requiring more comparisons than a regular linear search, Timsort will exit galloping mode. The algorithm dynamically adjusts `min_gallop` based on success: if galloping pays off, `min_gallop` is decremented to trigger it easier next time; if it fails, the threshold is increased.
+
+#### Descending Runs
+
+To leverage data that arrives sorted in reverse, Timsort looks for strictly descending runs. When it finds one, it reverses the elements in place before adding the run to the stack. Because it only reverses *strictly* descending sequences (excluding equal elements), the stability of the sort is perfectly preserved.
+
+#### Minimum Run Size (Minrun)
+
+Merging is most efficient when the total number of runs is equal to, or slightly less than, a power of two. Timsort deliberately chooses a `minrun` size from the range of 32 to 64 inclusive to hit this sweet spot.
+
+The algorithm evaluates the six most significant bits of the array's size and adds one if any of the remaining bits are set. For small arrays under 64 elements, this calculation sets `minrun` equal to the array size itself, effectively turning Timsort into a highly optimized insertion sort.
+
+### Complexity Analysis
+
+- **Worst-case Time Complexity:** $O(n \log n)$ comparisons.
+- **Best-case Time Complexity:** $O(n)$ linear time when the input data is already fully sorted, making it a highly effective **adaptive sort**.
+- **Run-length Performance:** For an input containing $r$ sorted runs, the running time is $O(n \log r)$. Expressed more formally, the time is $O(n + n\Eta)$, where $\Eta$ represents the run-length entropy of the input run sizes:
+
+$$
+\Eta=-\sum_{i=1}^r \frac{n_i}{n}\log_2 \frac{n_i}{n}
+$$
+
+When galloping is factored in, the number of value comparisons is bounded by $O(n + n\Eta^{*})$, where $\Eta^{*}$ tracks the dual-run entropy based on how often galloping routines are interrupted.
+
+### Formal Verification and the 2015 Bug
+
+In 2015, German and Dutch researchers operating under the EU FP7 ENVISAGE project applied the **KeY tool** for formal software verification and discovered a structural bug in the standard implementation of Timsort.
+
+The implementation had historically preallocated a fixed stack size assumed to be safely large enough to handle up to $2^{64}$ bytes of input without tracking overflow bounds. However, while the safety proofs required the stack invariants to hold across *every* consecutive trio of runs deep in the stack, the code only checked the top three elements during merges.
+
+Under specific, highly rare input layouts, invariants deeper down could fail, causing the stack to grow beyond its allocated size. In Java and Android, this threw an unexpected `ArrayIndexOutOfBoundsException` on inputs of size 67,108,864 ($2^{26}$) or larger.
+
+Following the discovery, the preallocated stack sizes were safely updated and rewritten in Python, Java, and Android to check the **four** topmost runs instead of three. Python maintained this layout until migrating to Powersort in 2022.
+
+---
+
 ## How Does Memory Management in JavaScript (Garbage Collection) Work?
 
 If you want to be a top-tier JavaScript developer, then you need to have a mastery over how JavaScript handles memory. So, in this video, I'm going to be covering everything from the simple concepts of how garbage collection works, all the way up to the incredibly complex concepts of how to use your advanced debugging tools to find things like memory leaks inside of your application. Welcome back to Web Dev Simplified. My name is Kyle, and my job is to simplify the web for you so you can start building your dream project sooner.
@@ -307,10 +420,10 @@ That sounds pretty fussy until you remember that repainting a list view was not 
 
 The modern, lazy way to synchronize report views would be to just bulldoze it—clear everything, rebuild it, repaint the world, and hope the machine is fast enough that nobody notices. Task Manager does the opposite:
 
-* It turns all redraws off.
-* It matches rows by a stable object pointer.
-* It updates only changed rows and only the cells within them.
-* It only inserts or deletes at the tail when needed.
+- It turns all redraws off.
+- It matches rows by a stable object pointer.
+- It updates only changed rows and only the cells within them.
+- It only inserts or deletes at the tail when needed.
 
 It synchronizes incrementally instead of rebuilding theatrically. It is not so much "recompute the list" as "update it and make it current." I almost want to tattoo this on some product teams: **Synchronize, don't trash. Update, don't recreate. Respect continuity.** The machine likes it, and the user's eyeballs will like it, too.
 
@@ -354,11 +467,11 @@ Part of what keeps me honest is that I still do a lot of coding on the PDP-11, w
 
 If there's a lesson somewhere in all of this that still matters to modern teams, it's not *"write everything in raw Win32 and manually walk the CRT tables like a madman."* Please don't take that as the lesson. The lesson is simpler and much more useful:
 
-* Measure where the time and the bytes actually go.
-* Respect startup.
-* Respect idle.
-* Respect the UI thread.
-* Treat repainting as real work, formatting as work, allocation as work, and abstraction as work—because it is.
+- Measure where the time and the bytes actually go.
+- Respect startup.
+- Respect idle.
+- Respect the UI thread.
+- Treat repainting as real work, formatting as work, allocation as work, and abstraction as work—because it is.
 
 The hardware may be faster now, but that doesn't make waste noble. It just makes it harder to notice until it's piled up into one of those utilities that needs an update service, a GPU compositor, and an emotional support framework just to tell you that a process is using 12% of the CPU.
 
@@ -491,9 +604,9 @@ type DeepPartial<T, D extends number = 5> =
 
 ### What Changed Here?
 
-* **The `Decrement` Helper:** This utility type acts as a dynamic math engine. If you pass in `5`, it constructs a tuple of length 5, peels one element off using variadic tuple types (`...infer Tail`), and returns the new length, which is `4`. No hardcoded arrays needed.
-* **The Optional Operator (`?`):** In the original snippet from the video, the `?` was actually missing in the mapping `[K in keyof T]`. Since the whole point of a partial type is to make properties optional, I added that right in so it actually behaves like `Partial`.
-* **Infinite Depth Support:** Now, if you have a massive object and need to pass `DeepPartial<MyType, 15>`, TypeScript will handle it dynamically up to its maximum instantiation depth.
+- **The `Decrement` Helper:** This utility type acts as a dynamic math engine. If you pass in `5`, it constructs a tuple of length 5, peels one element off using variadic tuple types (`...infer Tail`), and returns the new length, which is `4`. No hardcoded arrays needed.
+- **The Optional Operator (`?`):** In the original snippet from the video, the `?` was actually missing in the mapping `[K in keyof T]`. Since the whole point of a partial type is to make properties optional, I added that right in so it actually behaves like `Partial`.
+- **Infinite Depth Support:** Now, if you have a massive object and need to pass `DeepPartial<MyType, 15>`, TypeScript will handle it dynamically up to its maximum instantiation depth.
 
 And if you find it helpful, then follow me for more TypeScript tips.
 
@@ -932,8 +1045,8 @@ I truly do believe that premature optimization is the root of all evil.
 
 Most conversations about performance are a total waste of time—not because performance isn't important, but because people feel very, very strongly about performance. I tend to think of performance as an element of this trade-off triangle:
 
-* **Velocity:** How quickly one adds new features.
-* **Adaptability:** How well the system can change to new requirements.
+- **Velocity:** How quickly one adds new features.
+- **Adaptability:** How well the system can change to new requirements.
 
 You might think that velocity and adaptation go hand in hand, and they do, but sometimes one can hurt the other. Focusing on pure velocity means hacking together something as fast as possible, taking the shortest path to the feature—future maintainers be damned. At the beginning, you'll gain a lot of immediate velocity as you hack things together, but as you do this, you're creating a bunch of technical debt which will weigh you down to a halt.
 
@@ -1123,10 +1236,10 @@ t0st found the problem and even found a way to fix it, but now he needed to work
 
 So, a little throwback:
 
-* **6 minutes** is how long it took before.
-* When removing the duplication check, it took **4 minutes and 30 seconds**.
-* When it was just the JSON parser patch, it took **2 minutes and 50 seconds**.
-* With both combined, it dropped to **1 minute and 50 seconds**.
+- **6 minutes** is how long it took before.
+- When removing the duplication check, it took **4 minutes and 30 seconds**.
+- When it was just the JSON parser patch, it took **2 minutes and 50 seconds**.
+- With both combined, it dropped to **1 minute and 50 seconds**.
 
 That's a 70% load time improvement. Absolutely insane.
 
@@ -1167,10 +1280,10 @@ Online mode load time: ~6m flat
 
 *Startup menu disabled, time from R* logo until in-game (social club login time isn't counted).*
 
-* **Old but decent CPU:** AMD FX-8350
-* **Cheap-o SSD:** KINGSTON SA400S37120G
-* **We have to have RAM:** 2x Kingston 8192 MB (DDR3-1337) 99U5471
-* **Good-ish GPU:** NVIDIA GeForce GTX 1070
+- **Old but decent CPU:** AMD FX-8350
+- **Cheap-o SSD:** KINGSTON SA400S37120G
+- **We have to have RAM:** 2x Kingston 8192 MB (DDR3-1337) 99U5471
+- **Good-ish GPU:** NVIDIA GeForce GTX 1070
 
 I know my setup is dated but what on earth could take 6x longer to load into online mode? I couldn’t measure any difference using the story-to-online loading technique as others have found before me. Even if it did work the results would be down in the noise.
 
@@ -1304,11 +1417,11 @@ Most likely, this won’t solve everyone’s load times - there might be other b
 
 ### tl;dr (Too Long; Didn't Read)
 
-* There’s a single thread CPU bottleneck while starting up GTA Online
-* It turns out GTA struggles to parse a 10MB JSON file
-* The JSON parser itself is poorly built / naive and
-* After parsing there’s a slow item de-duplication routine
-* R* please fix
+- There’s a single thread CPU bottleneck while starting up GTA Online
+- It turns out GTA struggles to parse a 10MB JSON file
+- The JSON parser itself is poorly built / naive and
+- After parsing there’s a slow item de-duplication routine
+- R* please fix
 
 If this somehow reaches Rockstar: the problems shouldn’t take more than a day for a single dev to solve. Please do something about it :<. You could either switch to a hashmap for the de-duplication or completely skip it on startup as a faster fix. For the JSON parser - just swap out the library for a more performant one. I don’t think there’s any easier way out. Thank you <3!
 
@@ -1318,12 +1431,178 @@ I was expecting to get some attention but nowhere near this much! After reaching
 
 ---
 
-* March 15, 2021: Official Fix Confirmed and Bounty Awarded
-* Got confirmation from R* that this is getting a fix soon.
-* Just got awarded $10k through their H1 in-game bounty as an exception :)) (usually only for security issues).
-* Trying to figure out what’s a W8 and how to fill it (lol).
-* I did try asking for more technical details but they couldn’t say anything.
-* Will do another benchmark on my same old setup as soon as the update is out, I’m sure their engineers won’t disappoint :)
-* March 16, 2021: Update Released & Fully Fixed `R*` released the update! Downloaded it and got my first run results - same hardware, same measurement - from `R*` logo to fully online.
+- March 15, 2021: Official Fix Confirmed and Bounty Awarded
+- Got confirmation from R* that this is getting a fix soon.
+- Just got awarded $10k through their H1 in-game bounty as an exception :)) (usually only for security issues).
+- Trying to figure out what’s a W8 and how to fill it (lol).
+- I did try asking for more technical details but they couldn’t say anything.
+- Will do another benchmark on my same old setup as soon as the update is out, I’m sure their engineers won’t disappoint :)
+- March 16, 2021: Update Released & Fully Fixed `R*` released the update! Downloaded it and got my first run results - same hardware, same measurement - from `R*` logo to fully online.
 
 Fully fixed! t0st approves! Thanks again for all the coffees, and thanks to R* for taking the time to look into this and the generous bounty!
+
+---
+
+## Making the Bundle Size of the Built / Compiled Website / Application as Small as Possible
+
+### For React.js
+
+Hey friend! That video from The PrimeTime hits the nail right on the head. He's talking about the famous **14kB rule**, which exists because of the TCP slow start algorithm. When a browser first connects to your server, the server sends an initial burst of about 10 packets—which equals roughly 14kB of data—and then pauses to wait for an acknowledgment before doubling the speed.
+
+If your initial bundle fits under 14kB (after Gzip/Brotli compression), it renders in exactly one network round-trip. But as Prime mentions, a standard React library on its own can easily blow past that budget before you've written a single line of your own code.
+
+If you want to compile your React application down to the absolute absolute minimum footprint, you need to attack it from multiple angles. Let’s look at how to get this done.
+
+#### 1. Route-Based Code Splitting
+
+Stop forcing your users to download your whole application on the very first page load. Break it up so they only download what is visible above the fold or on the current route.
+
+```tsx
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+
+const Home = lazy(() => import('./routes/Home'));
+const Dashboard = lazy(() => import('./routes/Dashboard'));
+
+export default function App() {
+    return (
+        <BrowserRouter>
+            <Suspense fallback={<div>Loading...</div>}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/dashboard" element={<Dashboard />} />
+              </Routes>
+            </Suspense>
+        </BrowserRouter>
+    );
+}
+```
+
+#### 2. Swap React for Preact
+
+If you genuinely want to get close to that 14kB holy grail without rewriting your codebase, swap React for **Preact**. It gives you the exact same Component/Hooks API but shrinks the core library size down from ~45kB to a mere 3kB.
+
+If you are using Vite, you can configure an alias in your configuration file so your build engine swaps them out automatically during compilation:
+
+```typescript
+import { defineConfig } from 'vite';
+import react from '@vitejs/react-swc';
+
+export default defineConfig({
+    plugins: [react()],
+    resolve: {
+        alias: {
+            'react': 'preact/compat',
+            'react-dom': 'preact/compat',
+        },
+    },
+});
+```
+
+#### 3. Audit and Shake Your Trees
+
+Large dependencies are the absolute silent killer of bundle sizes. Ensure your bundler is successfully performing **tree-shaking** (removing dead, unused code).
+
+- Swap `moment` for `date-fns` or native `Intl` browser methods.
+- Swap `lodash` for individual utility functions or native modern JavaScript array methods.
+- Explicitly check your `package.json` to make sure libraries don't mark themselves as having global side effects if they don't need to.
+
+#### 4. Fine-Tune Minification and Compression
+
+Make your bundler work harder during production compilation. If you use Vite, configure the Rollup asset chunking strategy to keep things strictly organized, and make sure your production web server serves compressed files using **Brotli** instead of older Gzip formats wherever possible.
+
+```typescript
+import { defineConfig } from 'vite';
+import react from '@vitejs/react-swc';
+
+export default defineConfig({
+    plugins: [react()],
+    build: {
+        minify: 'terser',
+        terserOptions: {
+            compress: {
+                drop_console: true,
+                drop_debugger: true,
+            },
+        },
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (id.includes('node_modules')) {
+                        return 'vendor';
+                    }
+                },
+            },
+        },
+    },
+});
+```
+
+### For Tauri
+
+That video from ThePrimeagen on the 14kB TCP slow-start rule is an absolute classic. It really gets you into that obsessive, byte-counting mentality. While we probably won't get a fully functional desktop executable down to exactly 14kB, we can absolutely apply that exact same philosophy to strip your Tauri app down to its absolute minimum size.
+
+By default, Tauri already has a massive structural advantage over something like Electron because it drops the heavy Chromium bundle in favor of the OS's native WebView.
+
+To squeeze every single unnecessary byte out of your final production build, you need to optimize across your Rust backend, your frontend assets, and your Tauri configuration.
+
+#### 1. Optimize the Rust Binary (`Cargo.toml`)
+
+The biggest wins come from telling the Rust compiler (`rustc`) to prioritize binary size over compilation speed or pure execution performance.
+
+Open your `src-tauri/Cargo.toml` file and replace or add the `[profile.release]` section at the bottom. Make sure to remove any existing placeholder release profiles.
+
+```ini, toml
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+```
+
+- **`opt-level = "z"`**: Instructs the compiler to aggressively optimize explicitly for size rather than performance (`"s"` optimizes for size generally, but `"z"` goes even further).
+- **`lto = true`**: Enables Link-Time Optimization. This lets the compiler perform optimizations across all crates in the dependency graph, removing dead code that isn't actually being called.
+- **`codegen-units = 1`**: Reduces parallel compilation units to a single unit. This drastically increases compile times, but it unlocks significantly better size optimizations across the entire binary.
+- **`panic = "abort"`**: Removes complex panic unwinding infrastructure and string formatting logic. If your app crashes, it immediately aborts instead of printing a verbose stack trace.
+- **`strip = true`**: Automatically strips all debug symbols and the symbol table out of the final compiled executable. This alone can slash several megabytes off your binary size.
+
+#### 2. Trim Tauri Features (`tauri.conf.json`)
+
+Tauri bundles various core capabilities out of the box, but you shouldn't pay for what you don't use.
+
+If you are on **Tauri v1**, take a close look at your `allowlist` object. Turn off every single feature toggle you aren't explicitly calling from your frontend commands:
+
+```json
+{
+    "tauri": {
+        "allowlist": {
+            "all": false,
+            "fs": {
+                "all": false
+            },
+            "path": {
+                "all": false
+            }
+        }
+    }
+}
+```
+
+If you are on **Tauri v2**, make sure your `src-tauri/capabilities/` files only grant permissions for the exact plugins and commands your app requires. Don't use blanket wildcard permissions like `"path:*"` or `"fs:*"` if you only need a specific directory.
+
+#### 3. Minify and Crunch the Frontend Assets
+
+Just like the website optimizations discussed in the video, your bundled frontend assets are compressed directly into the executable binary.
+
+- **Avoid heavy web frameworks:** If your UI is relatively simple, stick to vanilla JavaScript, HTML, and CSS, or use incredibly light options like Svelte or SolidJS instead of heavy React configurations.
+- **Purge your CSS:** If you use Tailwind CSS, ensure your production build runs its pruning engine properly to drop unused utility classes.
+- **Compress images and media:** Run any local icons, SVG files, or UI images through optimization tools like `svgo` or `tinypng`. Better yet, fetch large media assets dynamically over HTTPS from an external source or CDN rather than packaging them directly inside your application package.
+
+When you run your build command, Tauri handles the heavy lifting using these exact flags:
+
+```bash
+npm run tauri build
+```
+
+The resulting installers located in your `src-tauri/target/release/bundle/` directory should now match the leanest targets possible.
