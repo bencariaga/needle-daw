@@ -1,4 +1,4 @@
-# CSS Efficiency Strategies
+# Efficiency Strategies in Cascading Style Sheets
 
 ## 10 CSS Pro Tips - Code This, NOT That
 

@@ -1,4 +1,4 @@
-# JavaScript and TypeScript Efficiency Strategies
+# Efficiency Strategies in JavaScript
 
 ## Mastering Advanced JavaScript, TypeScript, and More
 

@@ -1,4 +1,4 @@
-# TypeScript Efficiency Strategies
+# Efficiency Strategies in TypeScript
 
 ## TypeScript, the Superset of JavaScript
 

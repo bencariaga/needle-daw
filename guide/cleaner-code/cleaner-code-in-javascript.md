@@ -1,4 +1,4 @@
-# Clean Code in JavaScript
+# Cleaner Code in JavaScript
 
 ## Table of Contents
 

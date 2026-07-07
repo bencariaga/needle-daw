@@ -1,6 +1,6 @@
 # Needle DAW
 
-[**Needle**](https://github.com/bencariaga/needle-daw) is a digital audio workstation (DAW) built with React library and Tauri framework, written in Rust and TypeScript programming languages. It has the visual simplicity of an audio editor with the featural sophistication of a DAW.
+[**Needle**](https://github.com/bencariaga/needle-daw) is a digital audio workstation (DAW) built with React library and Electron framework, written in JavaScript and TypeScript programming languages. It has the visual simplicity of an audio editor with the featural sophistication of a DAW.
 
 ## Etymology
 
