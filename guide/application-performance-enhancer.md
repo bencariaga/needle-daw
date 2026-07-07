@@ -1538,71 +1538,74 @@ export default defineConfig({
 });
 ```
 
-### For Tauri
+### For Electron.js
 
-That video from ThePrimeagen on the 14kB TCP slow-start rule is an absolute classic. It really gets you into that obsessive, byte-counting mentality. While we probably won't get a fully functional desktop executable down to exactly 14kB, we can absolutely apply that exact same philosophy to strip your Tauri app down to its absolute minimum size.
+That video you shared from The PrimeTime hits the nail right on the head. If web developers are sweating over every single byte to beat the 14kB TCP slow-start limit, we desktop developers have an even bigger elephant in the room when using Electron. As you probably know, Electron bundles an entire copy of Chromium and Node.js. The moment you initialize an empty project, you are already looking at a baseline of roughly 130MB to 150MB.
 
-By default, Tauri already has a massive structural advantage over something like Electron because it drops the heavy Chromium bundle in favor of the OS's native WebView.
+While you cannot delete Chromium itself, you can absolutely trim the excess weight from your bundle to ensure your app is as lean and performant as possible for production. Here is how you can strip away the bloat and get your executable down to its absolute fighting weight.
 
-To squeeze every single unnecessary byte out of your final production build, you need to optimize across your Rust backend, your frontend assets, and your Tauri configuration.
+## 1. Eliminate `node_modules` Bloat
 
-#### 1. Optimize the Rust Binary (`Cargo.toml`)
+The biggest hidden weight in production executables comes from bringing `devDependencies` along for the ride.
 
-The biggest wins come from telling the Rust compiler (`rustc`) to prioritize binary size over compilation speed or pure execution performance.
+- **Audit your dependencies:** Make sure test runners, build tools, and bundlers are strictly inside `devDependencies` in your `package.json`.
+- **Prune before packaging:** If you use `electron-builder`, it automatically tries to ignore dev dependencies, but you can explicitly use selective file patterns to ensure only the compiled front-end and necessary production backend files get packed.
 
-Open your `src-tauri/Cargo.toml` file and replace or add the `[profile.release]` section at the bottom. Make sure to remove any existing placeholder release profiles.
+## 2. Implement Strict Bundling and Tree-Shaking
 
-```ini, toml
-[profile.release]
-opt-level = "z"
-lto = true
-codegen-units = 1
-panic = "abort"
-strip = true
-```
+Never ship raw, un-minified JavaScript or massive source directories. Use a modern bundler like Vite or Rollup for your renderer and main processes.
 
-- **`opt-level = "z"`**: Instructs the compiler to aggressively optimize explicitly for size rather than performance (`"s"` optimizes for size generally, but `"z"` goes even further).
-- **`lto = true`**: Enables Link-Time Optimization. This lets the compiler perform optimizations across all crates in the dependency graph, removing dead code that isn't actually being called.
-- **`codegen-units = 1`**: Reduces parallel compilation units to a single unit. This drastically increases compile times, but it unlocks significantly better size optimizations across the entire binary.
-- **`panic = "abort"`**: Removes complex panic unwinding infrastructure and string formatting logic. If your app crashes, it immediately aborts instead of printing a verbose stack trace.
-- **`strip = true`**: Automatically strips all debug symbols and the symbol table out of the final compiled executable. This alone can slash several megabytes off your binary size.
+- **Minify and Obfuscate:** Ensure dead-code elimination (tree-shaking) is active so that unused functions from libraries are stripped away completely.
+- **Avoid Heavy Libraries:** Swap massive npm packages for lightweight alternatives (for example, use `date-fns` or native JavaScript options instead of `moment.js`).
 
-#### 2. Trim Tauri Features (`tauri.conf.json`)
+## 3. Compress Assets and Use ASAR
 
-Tauri bundles various core capabilities out of the box, but you shouldn't pay for what you don't use.
+Electron uses an ASAR (Atom Shell Archive) archive format, which concatenates your files into a single archive file.
 
-If you are on **Tauri v1**, take a close look at your `allowlist` object. Turn off every single feature toggle you aren't explicitly calling from your frontend commands:
+It avoids exposing your source code and speeds up loading times, but you should also compress it aggressively during compilation.
+
+Here is a clean, optimized configuration for `electron-builder.json` to enforce high-ratio compression and strict asset matching:
 
 ```json
 {
-    "tauri": {
-        "allowlist": {
-            "all": false,
-            "fs": {
-                "all": false
-            },
-            "path": {
-                "all": false
+    "appId": "com.needle.needle-daw",
+    "productName": "Needle DAW",
+    "directories": {
+        "output": "dist"
+    },
+    "files": [
+        "dist/main/**/*",
+        "dist/renderer/**/*",
+        "package.json"
+    ],
+    "asar": true,
+    "mac": {
+        "target": [
+            "dmg"
+        ]
+    },
+    "win": {
+        "target": [
+            {
+                "target": "nsis",
+                "arch": [
+                    "x64"
+                ]
             }
-        }
+        ]
+    },
+    "nsis": {
+        "oneClick": true,
+        "perMachine": false,
+        "allowToChangeInstallationDirectory": false,
+        "compress": "maximum"
     }
 }
 ```
 
-If you are on **Tauri v2**, make sure your `src-tauri/capabilities/` files only grant permissions for the exact plugins and commands your app requires. Don't use blanket wildcard permissions like `"path:*"` or `"fs:*"` if you only need a specific directory.
+## 4. Optimize Imagery and Native Binaries
 
-#### 3. Minify and Crunch the Frontend Assets
+Multimedia assets take up an enormous amount of space if left uncompressed.
 
-Just like the website optimizations discussed in the video, your bundled frontend assets are compressed directly into the executable binary.
-
-- **Avoid heavy web frameworks:** If your UI is relatively simple, stick to vanilla JavaScript, HTML, and CSS, or use incredibly light options like Svelte or SolidJS instead of heavy React configurations.
-- **Purge your CSS:** If you use Tailwind CSS, ensure your production build runs its pruning engine properly to drop unused utility classes.
-- **Compress images and media:** Run any local icons, SVG files, or UI images through optimization tools like `svgo` or `tinypng`. Better yet, fetch large media assets dynamically over HTTPS from an external source or CDN rather than packaging them directly inside your application package.
-
-When you run your build command, Tauri handles the heavy lifting using these exact flags:
-
-```bash
-npm run tauri build
-```
-
-The resulting installers located in your `src-tauri/target/release/bundle/` directory should now match the leanest targets possible.
+- **Run assets through compression tools:** Pass every icon, image, and audio file through tools like `imagemin` or TinyPNG before building. Use SVG or highly compressed WebP formats instead of raw PNGs or BMPs.
+- **Clean native dependencies:** If your app relies on native C++ node modules, ensure they are compiled cleanly and do not leave behind debug symbols or build artifacts inside your production bundle.
