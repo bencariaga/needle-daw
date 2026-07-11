@@ -103,7 +103,7 @@
 }
 
 .daw-footer-container {
-    @apply flex h-auto min-h-12 flex-wrap items-end justify-center gap-y-3 py-3;
+    @apply flex h-auto min-h-12 flex-wrap items-end justify-center gap-y-3 px-8 py-3;
 }
 
 .daw-footer-toggler-wrapper {

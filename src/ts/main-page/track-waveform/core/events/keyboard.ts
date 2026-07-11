@@ -5,6 +5,11 @@ export function handleKeyDown(event: KeyboardEvent) {
     if (event.code !== 'Space') return;
     event.preventDefault();
 
-    if (state.isPlaying || state.isFadingOut) stop();
-    else play();
+    if (state.isPlaying || state.isFadingOut) {
+        stop();
+        state.setPlaybackStatus('paused');
+    } else {
+        play();
+        state.setPlaybackStatus('playing');
+    }
 }

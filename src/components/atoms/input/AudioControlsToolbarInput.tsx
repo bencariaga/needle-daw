@@ -61,7 +61,7 @@ export default function AudioControlsToolbarInput({ label, defaultValue, min, ma
     const isEnter = (e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter';
 
     return (
-        <div className="flex flex-col gap-1">
+        <div className="audio-input-container">
             {label && <span className="audio-input-label">{label}</span>}
 
             <div className="audio-input-wrapper">

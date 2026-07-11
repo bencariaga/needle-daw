@@ -228,9 +228,9 @@ export default function SelectionToolbar() {
 
         return (
             <button key={value} onClick={handleSelect} className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
-                <div className="flex w-full items-center gap-1.5">
-                    <Icon icon={checkIcon} className={`dropdown-menu-check h-3.5 w-3.5 shrink-0 transition-opacity duration-75 ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
-                    <span className="text-[14px] leading-none font-semibold">{label}</span>
+                <div className="dropdown-menu-item-content">
+                    <Icon icon={checkIcon} className={`dropdown-menu-check ${isSelected ? 'dropdown-menu-check-visible' : 'dropdown-menu-check-hidden'}`} />
+                    <span className="dropdown-menu-item-text">{label}</span>
                 </div>
             </button>
         );
@@ -238,9 +238,9 @@ export default function SelectionToolbar() {
 
     return (
         <div className="selection-toolbar">
-            <div ref={dropdownRef} className="time-format-dropdown-wrapper self-end">
+            <div ref={dropdownRef} className="time-format-dropdown-wrapper align-self-end">
                 {isOpen && (
-                    <div className="dropdown-menu !right-auto !-mb-1 !max-h-[37rem] !min-w-[calc(100%+290px)] scrollbar-thin scrollbar-thumb-gray-500 scrollbar-track-gray-200 overflow-y-scroll">
+                    <div className="selection-toolbar-dropdown">
                         <div className="dropdown-menu-header">Selection Mode</div>
                         {SELECTION_MODES.map(([value, label]) => renderMenuItem(value, label, selectionMode, setSelectionMode))}
                         <div className="dropdown-menu-divider" />

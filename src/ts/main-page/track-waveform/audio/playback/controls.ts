@@ -40,6 +40,7 @@ export function play() {
 
     state.setStartTime(now - offset);
     state.setIsPlaying(true);
+    state.setPlaybackStatus('playing');
 
     state.setFadingIn(true);
     state.setFadeInStartTime(now);
@@ -113,6 +114,7 @@ export function updatePlayback() {
         state.setPauseTime(0);
         state.setFadingIn(false);
         state.setIsPlaying(false);
+        state.setPlaybackStatus('stopped');
         drawWaveform();
         return;
     }

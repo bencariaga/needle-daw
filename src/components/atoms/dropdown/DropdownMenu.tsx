@@ -1,6 +1,7 @@
 import { SubDropdownMenu } from '@/components/atoms/dropdown';
 import { checkIcon } from '@/ts/icons';
 import { Icon } from '@iconify/react/offline';
+import { useEffect, useRef } from 'react';
 
 interface DropdownMenuProps {
     type: 'time-signature' | 'pitch' | 'formant' | 'musical-scale' | 'snapping';
@@ -25,22 +26,36 @@ const SUB_DROPDOWN_MENUS: [string, string[]][] = [
 
 export default function DropdownMenu({ type, currentValue, onSelect, onClose }: DropdownMenuProps) {
     const options = OPTIONS_MAP[type] ?? [];
+    const menuRef = useRef<HTMLDivElement | null>(null);
 
     const handleSelect = (value: string) => {
         onSelect(value);
         onClose();
     };
 
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(event.target as Node)) onClose();
+        };
+
+        const timer = setTimeout(() => document.addEventListener('mousedown', handleClickOutside), 0);
+
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [onClose]);
+
     return (
-        <div className="dropdown-menu">
+        <div ref={menuRef} className="dropdown-menu">
             {options.map((option) => {
                 const isSelected = currentValue === option;
 
                 return (
                     <button key={option} onClick={() => handleSelect(option)} className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
-                        <div className="flex w-full items-center gap-1.5">
-                            <Icon icon={checkIcon} className={`dropdown-menu-check h-3.5 w-3.5 shrink-0 transition-opacity duration-75 ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
-                            <span className="text-[14px] leading-none font-semibold">{option}</span>
+                        <div className="dropdown-menu-item-content">
+                            <Icon icon={checkIcon} className={`dropdown-menu-check ${isSelected ? 'dropdown-menu-check-visible' : 'dropdown-menu-check-hidden'}`} />
+                            <span className="dropdown-menu-item-text">{option}</span>
                         </div>
                     </button>
                 );

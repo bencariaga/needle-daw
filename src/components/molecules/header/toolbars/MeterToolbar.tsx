@@ -18,7 +18,6 @@ interface UseMeterProps {
 
 function useMeter({ isActive, meterFillsRef, meterPeaksRef, isPlayback = false, startMeter, stopMeter }: UseMeterProps) {
     useEffect(() => {
-        // indices: recording = [0, 1],  playback = [2, 3]  (L=even, R=odd)
         const baseIdx = isPlayback ? 2 : 0;
         const fillL = () => meterFillsRef.current?.[baseIdx] ?? null;
         const fillR = () => meterFillsRef.current?.[baseIdx + 1] ?? null;
@@ -27,46 +26,30 @@ function useMeter({ isActive, meterFillsRef, meterPeaksRef, isPlayback = false, 
 
         let animationFrameId: number;
 
-        const updateNoise = () => {
-            const fL = fillL(),
-                fR = fillR();
-            const pL = peakL(),
-                pR = peakR();
+        const applyLevels = (lFill: number, rFill: number, lPeak: number, rPeak: number) => {
+            const fL = fillL(), fR = fillR(), pL = peakL(), pR = peakR();
+            if (fL) fL.style.left = `${lFill * 100}%`;
+            if (fR) fR.style.left = `${rFill * 100}%`;
+            if (pL) pL.style.left = `${lPeak * 100}%`;
+            if (pR) pR.style.left = `${rPeak * 100}%`;
+        };
 
-            // Recording (top) has slightly higher noise floor than playback (bottom)
+        const updateNoise = () => {
             const baseLevelL = isPlayback ? 0.05 : 0.1;
             const baseLevelR = isPlayback ? 0.04 : 0.08;
-
-            // Fluctuate slightly to mimic noise detection
             const noiseL = baseLevelL + Math.random() * 0.04;
             const noiseR = baseLevelR + Math.random() * 0.04;
-
-            if (fL) fL.style.left = `${noiseL * 100}%`;
-            if (fR) fR.style.left = `${noiseR * 100}%`;
-            if (pL) pL.style.left = `${(noiseL + 0.02) * 100}%`;
-            if (pR) pR.style.left = `${(noiseR + 0.02) * 100}%`;
-
+            applyLevels(noiseL, noiseR, noiseL + 0.02, noiseR + 0.02);
             animationFrameId = requestAnimationFrame(updateNoise);
         };
 
         if (!isActive) {
             stopMeter();
             updateNoise();
-            return () => {
-                cancelAnimationFrame(animationFrameId);
-            };
+            return () => cancelAnimationFrame(animationFrameId);
         }
 
-        startMeter(({ rms, peakHold }) => {
-            const fL = fillL(),
-                fR = fillR();
-            const pL = peakL(),
-                pR = peakR();
-            if (fL) fL.style.left = `${rms.L * 100}%`;
-            if (fR) fR.style.left = `${rms.R * 100}%`;
-            if (pL) pL.style.left = `${peakHold.L * 100}%`;
-            if (pR) pR.style.left = `${peakHold.R * 100}%`;
-        });
+        startMeter(({ rms, peakHold }) => applyLevels(rms.L, rms.R, peakHold.L, peakHold.R));
 
         return () => {
             stopMeter();
@@ -74,6 +57,7 @@ function useMeter({ isActive, meterFillsRef, meterPeaksRef, isPlayback = false, 
         };
     }, [isActive, meterFillsRef, meterPeaksRef, isPlayback, startMeter, stopMeter]);
 }
+
 
 // ─── Component ─────────────────────────────────────────────────────────────
 

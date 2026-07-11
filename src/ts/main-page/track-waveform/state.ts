@@ -125,3 +125,22 @@ export let selectionEnd = 0;
 
 export const setSelectionStart = (val: number) => (selectionStart = val);
 export const setSelectionEnd = (val: number) => (selectionEnd = val);
+
+// Status bar right text
+export let statusRightText = 'Click and drag to select audio.';
+export const setStatusRightText = (val: string) => {
+    if (statusRightText !== val) {
+        statusRightText = val;
+        window.dispatchEvent(new CustomEvent('waveform-update'));
+    }
+};
+
+export type PlaybackStatus = 'stopped' | 'playing' | 'paused';
+export let playbackStatus: PlaybackStatus = 'stopped';
+export const setPlaybackStatus = (val: PlaybackStatus) => {
+    if (playbackStatus !== val) {
+        playbackStatus = val;
+        window.dispatchEvent(new CustomEvent('waveform-update'));
+    }
+};
+

@@ -1,5 +1,6 @@
 import { ZoomToolbar } from '@/components/molecules/footer';
 import { getZoomMetrics } from '@/ts/main-page/footer/status-bar';
+import * as state from '@/ts/main-page/track-waveform/state';
 import { useEffect, useState } from 'react';
 
 export default function StatusBar() {
@@ -7,34 +8,23 @@ export default function StatusBar() {
 
     useEffect(() => {
         const handler = () => setTick((t) => t + 1);
-        window.addEventListener('waveform-update', handler);
-        window.addEventListener('audio-loaded', handler);
-        return () => {
-            window.removeEventListener('waveform-update', handler);
-            window.removeEventListener('audio-loaded', handler);
-        };
+        const events = ['waveform-update', 'audio-loaded'];
+        events.forEach((event) => window.addEventListener(event, handler));
+        return () => events.forEach((event) => window.removeEventListener(event, handler));
     }, []);
 
     const { isReady, zoomPercentage, minZoomPercentage, maxZoomPercentage } = getZoomMetrics();
-
     const zoomVariables = { zoomPercentage, minZoomPercentage, maxZoomPercentage };
     const zoomToolbar = <ZoomToolbar {...zoomVariables} />;
-
     const statusBarMetricsLoading = <div className="status-bar-metrics-loading">Calculating metrics for the current, minimum, and maximum zoom percentages. Please wait...</div>;
-
-    const statusBarTexts = [
-        ['status-bar-left', 'Loading...', 'Stopped.'],
-        ['status-bar-right', 'Please wait while audio is being initialized...', 'Click and drag to select audio.'],
-    ] as [string, string, string][];
+    const leftText = !isReady ? 'Loading...' : state.playbackStatus === 'playing' ? 'Playing.' : state.playbackStatus === 'paused' ? 'Paused.' : 'Stopped.';
+    const rightText = !isReady ? 'Please wait while audio is being initialized...' : state.statusRightText;
 
     return (
         <div className="status-bar-container">
             <div className="status-bar-content">
-                {statusBarTexts.map(([className, ifTrue, ifFalse], index) => (
-                    <div key={index} className={className}>
-                        {!isReady ? ifTrue : ifFalse}
-                    </div>
-                ))}
+                <div className="status-bar-left">{leftText}</div>
+                <div className="status-bar-right">{rightText}</div>
             </div>
 
             {isReady ? zoomToolbar : statusBarMetricsLoading}

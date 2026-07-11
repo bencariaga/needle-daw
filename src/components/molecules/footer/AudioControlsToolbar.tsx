@@ -28,12 +28,12 @@ export default function AudioControlsToolbar() {
 
     return (
         <div className="audio-controls-toolbar">
-            <div className="audio-control-row gap-4">
+            <div className="audio-control-row-wide">
                 {toolbarItems.map(([type, label, defaultValue, min, max, isDecimal, widthClass], key) => {
                     if (type === 'input') return <AudioControlsToolbarInput key={key} label={label} defaultValue={defaultValue} min={min} max={max} isDecimal={isDecimal} widthClass={widthClass} />;
 
                     return (
-                        <div key={label} className="flex flex-col gap-1">
+                        <div key={label} className="audio-control-col">
                             <span className="audio-control-label">{label}</span>
 
                             <div className="audio-control-row">
@@ -41,7 +41,7 @@ export default function AudioControlsToolbar() {
 
                                 <span className="numeric-divider mb-1 self-end">/</span>
 
-                                <div className="self-end">
+                                <div className="align-self-end">
                                     <DropdownButton value="4" widthClass="w-16" type="time-signature" />
                                 </div>
                             </div>
@@ -50,12 +50,12 @@ export default function AudioControlsToolbar() {
                 })}
             </div>
 
-            <div className="audio-control-row ml-4 gap-4">
+            <div className="audio-control-row-right">
                 {controls.map(([label, value, widthClass, type]) => {
                     const sanitizedVal = typeof value === 'string' && /^\d+$/.test(value) ? cleanValue(value) : value;
 
                     return (
-                        <div key={type} className="flex flex-col gap-1">
+                        <div key={type} className="audio-control-col">
                             <span className="audio-control-label">{label}</span>
                             <DropdownButton value={sanitizedVal} widthClass={widthClass} type={type} />
                         </div>
@@ -63,7 +63,7 @@ export default function AudioControlsToolbar() {
                 })}
             </div>
 
-            <div className="audio-control-col ml-3">
+            <div className="audio-control-col-left-margin">
                 <div className="snap-container">
                     <input type="checkbox" id="snap" name="snap" className="snap-checkbox" />
 

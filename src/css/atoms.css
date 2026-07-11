@@ -153,11 +153,27 @@
 }
 
 .dropdown-menu-check {
-    @apply mr-[6px] h-4 w-4 shrink-0 text-blue-600 group-hover/sub:text-white;
+    @apply mr-[6px] h-3.5 w-3.5 shrink-0 text-blue-600 transition-opacity duration-75;
 }
 
-.dropdown-menu-item:hover .dropdown-menu-check {
-    @apply text-white;
+.dropdown-menu-check-visible {
+    @apply opacity-100;
+}
+
+.dropdown-menu-check-hidden {
+    @apply opacity-0;
+}
+
+.dropdown-menu-item-content {
+    @apply flex w-full items-center gap-1.5;
+}
+
+.dropdown-menu-item-text {
+    @apply text-[14px] leading-none font-semibold;
+}
+
+.dropdown-menu-item-text-medium {
+    @apply text-[14px] leading-none font-[500];
 }
 
 .dropdown-menu-divider {
@@ -169,8 +185,16 @@
 }
 
 /* src\components\atoms\dropdown\SubDropdownMenu.tsx */
+.sub-dropdown-container {
+    @apply relative;
+}
+
 .sub-dropdown-trigger {
     @apply flex cursor-pointer items-center justify-between px-3 py-[6px] text-sm text-gray-800 transition-colors duration-75 hover:bg-blue-600 hover:text-white;
+}
+
+.sub-dropdown-trigger-selected {
+    @apply font-semibold;
 }
 
 .sub-dropdown-caret {
@@ -182,11 +206,15 @@
 }
 
 .sub-dropdown-panel {
-    @apply absolute top-[-1px] left-full z-50 hidden min-w-[calc(100%+3rem)] rounded-sm border border-gray-600 bg-white py-1 shadow-md group-hover/sub:block;
+    @apply absolute top-[-1px] left-full z-50 min-w-[calc(100%+3rem)] rounded-sm border border-gray-600 bg-white py-1 shadow-md;
 }
 
 .sub-dropdown-item {
     @apply flex w-full cursor-pointer items-center px-3 py-[6px] text-left text-sm text-gray-800 transition-colors duration-75 hover:bg-blue-600 hover:text-white;
+}
+
+.sub-dropdown-item-selected {
+    @apply bg-slate-50 font-semibold;
 }
 
 /* src\components\atoms\ThemeToggler.tsx */
@@ -196,4 +224,9 @@
 
 .icon-color-moon {
     @apply text-gray-700;
+}
+
+/* src\components\atoms\input\AudioControlsToolbarInput.tsx */
+.audio-input-container {
+    @apply flex flex-col gap-1;
 }

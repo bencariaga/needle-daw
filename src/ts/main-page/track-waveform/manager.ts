@@ -61,6 +61,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         }
 
         const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
         const virtualX = x + state.scrollOffset;
         const audioStartVirtualPixel = (state.trackStartOffset / duration) * totalVirtualWidth;
         const audioEndVirtualPixel = ((state.trackStartOffset + duration) / duration) * totalVirtualWidth;
@@ -75,13 +76,50 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             scheduleDrawWaveform();
         }
 
-        state.canvasInstance.style.cursor = currentHover ? 'col-resize' : 'grab';
+        const numChannels = state.audioBuffer.numberOfChannels;
+        const rectHeight = rect.height;
+
+        if (currentHover) {
+            state.canvasInstance.style.cursor = 'col-resize';
+            state.setStatusRightText('Click and drag to resize the track.');
+        } else if (y > rectHeight - 12) {
+            state.canvasInstance.style.cursor = 'ns-resize';
+            state.setStatusRightText('Click and drag to resize the track.');
+        } else if (numChannels === 2 && Math.abs(y - rectHeight / 2) < 8) {
+            state.canvasInstance.style.cursor = 'ns-resize';
+            state.setStatusRightText('Click and drag to adjust relative size of stereo tracks, double-click to make heights equal.');
+        } else {
+            state.canvasInstance.style.cursor = 'grab';
+            state.setStatusRightText('Click and drag to select audio.');
+        }
     };
 
     const handleMouseUp = (e: MouseEvent) => {
         if (!isDraggingTrack) return;
         isDraggingTrack = false;
-        if (state.canvasInstance) state.canvasInstance.style.cursor = state.hoverEdge ? 'col-resize' : 'grab';
+
+        // Compute cursor and status text on mouse up
+        if (state.canvasInstance) {
+            const rect = state.canvasInstance.getBoundingClientRect();
+            const y = e.clientY - rect.top;
+            const numChannels = state.audioBuffer?.numberOfChannels ?? 2;
+            const rectHeight = rect.height;
+
+            if (state.hoverEdge) {
+                state.canvasInstance.style.cursor = 'col-resize';
+                state.setStatusRightText('Click and drag to resize the track.');
+            } else if (y > rectHeight - 12) {
+                state.canvasInstance.style.cursor = 'ns-resize';
+                state.setStatusRightText('Click and drag to resize the track.');
+            } else if (numChannels === 2 && Math.abs(y - rectHeight / 2) < 8) {
+                state.canvasInstance.style.cursor = 'ns-resize';
+                state.setStatusRightText('Click and drag to adjust relative size of stereo tracks, double-click to make heights equal');
+            } else {
+                state.canvasInstance.style.cursor = 'grab';
+                state.setStatusRightText('Click and drag to select audio.');
+            }
+        }
+
         if (!hasMoved) handleClick(e);
     };
 
@@ -90,6 +128,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             state.setHoverEdge(null);
             scheduleDrawWaveform();
         }
+        state.setStatusRightText('Click and drag to select audio.');
     };
 
     type ListenerTuple = [EventTarget, string, EventListener, (boolean | AddEventListenerOptions)?];
