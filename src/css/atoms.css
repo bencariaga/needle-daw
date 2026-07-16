@@ -81,7 +81,7 @@
 
 /* src\components\atoms\TimeDisplay.tsx */
 .time-display-container {
-    @apply flex h-8 w-56 cursor-pointer items-center justify-between rounded-md border border-gray-900 bg-gray-800 pr-2 pl-3 text-white transition-colors hover:bg-black;
+    @apply flex h-8 w-50 cursor-pointer items-center justify-between rounded-md border border-gray-900 bg-gray-800 pr-2 pl-3 text-white transition-colors hover:bg-black;
 }
 
 .time-display-cells {
