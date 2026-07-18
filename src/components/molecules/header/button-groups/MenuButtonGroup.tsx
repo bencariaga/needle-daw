@@ -19,7 +19,14 @@ export default function MenuButtonGroup() {
     };
 
     const menuButtons = Object.keys(menuData);
+
     const toggleMenu = (item: string) => setOpenMenu(openMenu === item ? null : item);
+
+    const handleMouseEnter = (item: string) => {
+        if (openMenu !== null) {
+            setOpenMenu(item);
+        }
+    };
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -33,7 +40,7 @@ export default function MenuButtonGroup() {
     return (
         <div ref={menuRef} className="menu-bar">
             {menuButtons.map((item) => (
-                <div key={item} className="menu-bar-item-wrapper">
+                <div key={item} className="menu-bar-item-wrapper" onMouseEnter={() => handleMouseEnter(item)}>
                     <button title={item} onClick={() => toggleMenu(item)} className={`menu-bar-btn ${openMenu === item ? 'menu-bar-btn-active' : ''}`}>
                         {item}
                     </button>

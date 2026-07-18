@@ -1,7 +1,7 @@
 import { SubDropdownMenu } from '@/components/atoms/dropdown';
 import { checkIcon } from '@/ts/icons';
 import { Icon } from '@iconify/react/offline';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface DropdownMenuProps {
     type: 'time-signature' | 'pitch' | 'formant' | 'musical-scale' | 'snapping';
@@ -27,6 +27,7 @@ const SUB_DROPDOWN_MENUS: [string, string[]][] = [
 export default function DropdownMenu({ type, currentValue, onSelect, onClose }: DropdownMenuProps) {
     const options = OPTIONS_MAP[type] ?? [];
     const menuRef = useRef<HTMLDivElement | null>(null);
+    const [activeSubMenu, setActiveSubMenu] = useState<string | null>(null);
 
     const handleSelect = (value: string) => {
         onSelect(value);
@@ -52,7 +53,7 @@ export default function DropdownMenu({ type, currentValue, onSelect, onClose }: 
                 const isSelected = currentValue === option;
 
                 return (
-                    <button key={option} onClick={() => handleSelect(option)} className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
+                    <button key={option} onClick={() => handleSelect(option)} onMouseEnter={() => setActiveSubMenu(null)} className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
                         <div className="dropdown-menu-item-content">
                             <Icon icon={checkIcon} className={`dropdown-menu-check ${isSelected ? 'dropdown-menu-check-visible' : 'dropdown-menu-check-hidden'}`} />
                             <span className="dropdown-menu-item-text">{option}</span>
@@ -65,7 +66,7 @@ export default function DropdownMenu({ type, currentValue, onSelect, onClose }: 
                 <>
                     <div className="dropdown-menu-divider" />
                     {SUB_DROPDOWN_MENUS.map(([label, subOptions]) => (
-                        <SubDropdownMenu key={label} label={label} options={subOptions} onSelect={handleSelect} currentValue={currentValue} />
+                        <SubDropdownMenu key={label} label={label} options={subOptions} onSelect={handleSelect} currentValue={currentValue} isOpen={activeSubMenu === label} onOpen={() => setActiveSubMenu(label)} onClose={() => setActiveSubMenu(null)} />
                     ))}
                 </>
             )}
