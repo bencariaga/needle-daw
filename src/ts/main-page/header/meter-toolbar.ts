@@ -7,6 +7,18 @@ export interface MeterLevels {
     peakHold: { L: number; R: number };
 }
 
+interface ChannelState {
+    peak: number;
+    rms: number;
+    peakHold: number;
+    peakHoldTime: number;
+}
+
+interface MeterState {
+    L: ChannelState;
+    R: ChannelState;
+}
+
 class MeterToolbarManager {
     private inputStream = null;
     private inputSourceNode: MediaStreamAudioSourceNode | null = null;
@@ -29,8 +41,8 @@ class MeterToolbarManager {
     private animationFrameId: number | null = null;
     private lastUpdateTime = 0;
 
-    private inputState = { L: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 }, R: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 } };
-    private outputState = { L: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 }, R: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 } };
+    private inputState: MeterState = { L: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 }, R: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 } };
+    private outputState: MeterState = { L: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 }, R: { peak: 0, rms: 0, peakHold: 0, peakHoldTime: 0 } };
 
     private readonly dbRange = 60;
     private readonly decayRate = 45;
@@ -168,14 +180,14 @@ class MeterToolbarManager {
         this.animationFrameId = requestAnimationFrame(this.loop);
     };
 
-    private updateChannelStates(stateObj: any, analysers: AnalyserNode[], deltaT: number, now: number) {
-        ['L', 'R'].forEach((ch, idx) => {
+    private updateChannelStates(stateObj: MeterState, analysers: AnalyserNode[], deltaT: number, now: number) {
+        (['L', 'R'] as const).forEach((ch, idx) => {
             const levels = this.calculateLevels(analysers[idx], deltaT, now, stateObj[ch]);
             stateObj[ch] = levels;
         });
     }
 
-    private calculateLevels(analyser: AnalyserNode, deltaT: number, now: number, prev: any) {
+    private calculateLevels(analyser: AnalyserNode, deltaT: number, now: number, prev: ChannelState): ChannelState {
         const dataArray = new Float32Array(analyser.fftSize);
         analyser.getFloatTimeDomainData(dataArray);
         let maxVal = 0,

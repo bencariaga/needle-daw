@@ -5,8 +5,6 @@ import { STORAGE_KEYS, readStorage, writeStorage } from '@/ts/storage';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
 import { useEffect, useId, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
-// ─── Per-channel refs: [recordL, recordR, playbackL, playbackR] ────────────
-
 interface UseMeterProps {
     isActive: boolean;
     meterFillsRef: RefObject<(HTMLDivElement | null)[]>;
@@ -24,8 +22,6 @@ function useMeter({ isActive, meterFillsRef, meterPeaksRef, isPlayback = false, 
         const peakL = () => meterPeaksRef.current?.[baseIdx] ?? null;
         const peakR = () => meterPeaksRef.current?.[baseIdx + 1] ?? null;
 
-        let animationFrameId: number;
-
         const applyLevels = (lFill: number, rFill: number, lPeak: number, rPeak: number) => {
             const fL = fillL(), fR = fillR(), pL = peakL(), pR = peakR();
             if (fL) fL.style.left = `${lFill * 100}%`;
@@ -34,32 +30,19 @@ function useMeter({ isActive, meterFillsRef, meterPeaksRef, isPlayback = false, 
             if (pR) pR.style.left = `${rPeak * 100}%`;
         };
 
-        const updateNoise = () => {
-            const baseLevelL = isPlayback ? 0.05 : 0.1;
-            const baseLevelR = isPlayback ? 0.04 : 0.08;
-            const noiseL = baseLevelL + Math.random() * 0.04;
-            const noiseR = baseLevelR + Math.random() * 0.04;
-            applyLevels(noiseL, noiseR, noiseL + 0.02, noiseR + 0.02);
-            animationFrameId = requestAnimationFrame(updateNoise);
-        };
-
         if (!isActive) {
             stopMeter();
-            updateNoise();
-            return () => cancelAnimationFrame(animationFrameId);
+            applyLevels(0, 0, 0, 0);
+            return;
         }
 
         startMeter(({ rms, peakHold }) => applyLevels(rms.L, rms.R, peakHold.L, peakHold.R));
 
         return () => {
             stopMeter();
-            cancelAnimationFrame(animationFrameId);
         };
     }, [isActive, meterFillsRef, meterPeaksRef, isPlayback, startMeter, stopMeter]);
 }
-
-
-// ─── Component ─────────────────────────────────────────────────────────────
 
 export default function MeterToolbar() {
     const [isRecordingOn, setIsRecordingOn] = useState(() => readStorage(STORAGE_KEYS.METER_RECORDING_ON, false));
@@ -69,11 +52,9 @@ export default function MeterToolbar() {
 
     const baseId = useId();
 
-    // 4 elements: [recordL, recordR, playbackL, playbackR]
     const meterFillsRef = useRef<(HTMLDivElement | null)[]>([]);
     const meterPeaksRef = useRef<(HTMLDivElement | null)[]>([]);
 
-    // Persist active states
     useEffect(() => writeStorage(STORAGE_KEYS.METER_RECORDING_ON, isRecordingOn), [isRecordingOn]);
     useEffect(() => writeStorage(STORAGE_KEYS.METER_PLAYBACK_ON, isPlaybackOn), [isPlaybackOn]);
 
@@ -143,16 +124,13 @@ export default function MeterToolbar() {
                         </div>
 
                         <div className="meter-ticks-bg" onWheel={handleWheel}>
-                            {/* Rainbow level bars — always rendered, fill mask slides in from right */}
                             <div className="meter-level-container">
                                 {Array.from({ length: 2 }).map((_, channelIdx) => {
                                     const refIdx = meterIdx * 2 + channelIdx;
 
                                     return (
                                         <div key={channelIdx} className="meter-level-bar">
-                                            {/* Gray mask slides from right: left=100% → fully hidden (all gradient visible) */}
                                             <div ref={(el) => void (meterFillsRef.current[refIdx] = el)} className="meter-level-fill" />
-                                            {/* Peak hold indicator line */}
                                             <div ref={(el) => void (meterPeaksRef.current[refIdx] = el)} className="meter-level-peak" />
                                         </div>
                                     );
