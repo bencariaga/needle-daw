@@ -924,3 +924,112 @@ Now, we've talked a lot about some clean code principles that I just don't agree
 * **Avoid premature micro-optimizations:** Writing concise and readable code is usually much better than making tiny performance tweaks that don't actually solve a real bottleneck.
 * **Don't over-refactor code into endless abstractions:** Trying to make everything perfectly generic or splitting a single, clear function into dozens of tiny, fragmented pieces usually just makes the codebase harder to read and navigate.
 * **Keep related logic in a single class:** The Single Responsibility Principle means a class should have one main *purpose* (like logging). You don't need to break a class down into micro-classes for every single method it contains.
+
+---
+
+## Array Methods in JavaScript
+
+```javascript
+// Helper: create fruit / vegetable objects with a custom toString for join()
+function fruit(name, qty) {
+    return { name, type: 'fruit', qty, toString() { return this.name; } };
+}
+
+function vegetable(name, qty) {
+    return { name, type: 'vegetable', qty, toString() { return this.name; } };
+}
+
+// 1. concat() – merges two arrays into a new one
+const fruits1 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const vegetables1 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
+const food = fruits1.concat(vegetables1);
+// food => [apple, grape, banana, cabbage, carrot, carrot] (each is an object)
+
+// 2. copyWithin() – copies part of the array to another location in the same array (mutates)
+const arr2 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+arr2.copyWithin(0, 2); // target=0, start=2
+// arr2 now: [banana, grape, banana]  (the element at index 2 is copied to index 0)
+
+// 3. every() – tests if all elements pass a condition
+const fruits3 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const allFruits = fruits3.every(f => f.type === 'fruit'); // true
+const allApples = fruits3.every(f => f.name === 'apple'); // false
+
+// 4. fill() – fills all elements with a static value (mutates)
+const fruits4 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const lemon = fruit('lemon', 0);
+fruits4.fill(lemon);
+// fruits4 is now [lemon, lemon, lemon]  (all references to the same object)
+
+// 5. filter() – creates a new array with elements that pass a test
+const fruits5 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const onlyBananas = fruits5.filter(f => f.name === 'banana');
+// onlyBananas => [banana object]
+
+// 6. find() – returns the first element that satisfies the condition (or undefined)
+const fruits6 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const found = fruits6.find(f => f.name === 'grape');
+// found => grape object
+const notFound = fruits6.find(f => f.name === 'lemon');
+// notFound => undefined
+
+// 7. findIndex() – returns the index of the first match, or -1
+const fruits7 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const idx = fruits7.findIndex(f => f.name === 'grape'); // 1
+const idxMissing = fruits7.findIndex(f => f.name === 'lemon'); // -1
+
+// 8. forEach() – executes a function for each element (returns undefined)
+const vegetables8 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
+vegetables8.forEach(v => console.log(v.name));
+// logs: cabbage, carrot, carrot
+
+// 9. includes() – checks if an exact object reference exists in the array
+const appleRef = fruit('apple', 5);
+const fruits9 = [appleRef, fruit('grape', 8), fruit('banana', 3)];
+const hasApple = fruits9.includes(appleRef); // true
+const hasLemon = fruits9.includes(fruit('lemon', 0)); // false (new object, different reference)
+
+// 10. join() – joins all elements into a string (uses toString() of each element)
+const vegetables10 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
+const joined = vegetables10.join(' apple '); 
+// "cabbage apple carrot apple carrot"
+
+// 11. map() – creates a new array by applying a function to each element
+const vegetables11 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
+const doubledQty = vegetables11.map(v => ({ ...v, qty: v.qty * 2 }));
+// doubledQty => [{name:'cabbage', qty:4}, {name:'carrot', qty:8}, {name:'carrot', qty:12}]
+
+// 12. push() – adds one or more elements to the end, returns the new length (mutates)
+const fruits12 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const newLength = fruits12.push(fruit('lemon', 0));
+// newLength => 4
+// fruits12 now includes the lemon object at the end
+
+// 13. reverse() – reverses the array in place, returns the reversed array (mutates)
+const fruits13 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const reversed = fruits13.reverse();
+// reversed and fruits13 now: [banana, grape, apple]
+
+// 14. slice() – returns a shallow copy of a portion of the array (does not mutate)
+const fruits14 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const sliced = fruits14.slice(2); // from index 2 to the end
+// sliced => [banana object]
+
+// 15. some() – tests if at least one element passes the condition
+const fruits15 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const hasBanana = fruits15.some(f => f.name === 'banana'); // true
+const hasLemon = fruits15.some(f => f.name === 'lemon'); // false
+
+// 16. sort() – sorts the array in place (mutates), returns the sorted array
+const fruits16 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+fruits16.sort((a, b) => a.name.localeCompare(b.name)); // sort by name
+// fruits16 => [apple, banana, grape]
+
+// 17. splice() – removes/replaces elements, returns the removed elements (mutates)
+const fruits17 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
+const removed = fruits17.splice(2, 1); // start at index 2, remove 1 element
+// removed => [banana object]
+// fruits17 now => [apple, grape]
+```
+
+---

@@ -1342,9 +1342,640 @@
 
 ## Version 3
 
+### Hypertext Markup Language (HTML)
+
+#### Table of Contents
+
+- Introduction & Setup
+- Document Structure
+- Text Formatting & Paragraphs
+- Hyperlinks
+- Media Elements
+- Containers & Semantic Tags
+- Lists
+- Tables
+- Buttons
+- Forms & Inputs
+- CSS Basics
+
+---
+
+## INTRODUCTION & SETUP
+
+- **HTML** – An acronym for Hypertext Markup Language.
+
+- **Markup** – Tags used to convey to a web browser how content should be displayed.
+
+- **Structure** – Tags are typically in pairs with content sandwiched between them to add structure to a web page.
+
+- **CSS** – Cascading Stylesheets is a language that adds style, design, and color to a web page.
+
+- **Environment** – Working with HTML and CSS requires a modern web browser and a text editor, such as VS Code.
+
+- **Live Server** – A VS Code extension that automatically updates the browser when an HTML file is saved.
+
+- **index.html** – The recommended name for a homepage, as most servers return the index file by default.
+
+---
+
+## DOCUMENT STRUCTURE
+
+- **DOCTYPE html** – A declaration stating the document is an HTML5 document.
+
+- **html** – Represents the root element of an HTML page.
+
+- **head** – Contains metadata and information about the web page, such as the title.
+
+- **title** – Defines the title of the web page displayed in the browser tab.
+
+- **body** – Contains the visible content of your web page.
+
+- **Comments** – Used as notes for developers; they are not displayed as output in the browser.
+
+```html
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>My First Website</title>
+    </head>
+    <body>
+        <!-- This is a comment -->
+        <h1>This is an H1 heading</h1>
+    </body>
+</html>
+
+```
+
+---
+
+## TEXT FORMATTING & PARAGRAPHS
+
+- **Header tags** – Ranging from `h1` (largest) to `h6` (smallest), these are typically used for titles or other large text.
+
+- **p** – Paragraph tags enclose blocks of text but ignore extra spaces and line breaks.
+
+- **pre** – Pre-formatted text tags retain exact line breaks and spaces within the HTML file.
+
+- **br** – A self-closing tag that inserts a single line break.
+
+- **hr** – A self-closing tag that inserts a horizontal rule or line across the page.
+
+### Inline Text Formatting
+
+- **b** – Bold text.
+
+- **i** – Italic text.
+
+- **u** – Underlined text.
+
+- **del** – Deleted text containing a strikethrough effect.
+
+- **big** – Enlarges text slightly compared to surrounding elements.
+
+- **small** – Shrinks text slightly compared to surrounding elements.
+
+- **sub** – Subscript text appearing smaller and below the normal line.
+
+- **sup** – Superscript text appearing smaller and above the normal line.
+
+- **tt** – Monospaced text.
+
+- **mark** – Applies a highlighted background effect to text.
+
+---
+
+## HYPERLINKS
+
+- **a** – Anchor tags used to create hyperlinks, which are digital references users can click or tap to follow.
+
+- **href** – Attribute containing the hypertext reference (URL, relative file path, or email).
+
+- **target** – Using `target="_blank"` opens the destination in a new tab or window.
+
+- **title** – Displays additional tooltip information when hovering over the link.
+
+- *Note:* Hyperlinks can trigger an email draft by setting the `href` attribute to `mailto:` followed by an email address.
+
+```html
+<!-- Absolute URL -->
+<a href="https://google.com" target="_blank" title="goes to Google">Click me</a>
+
+<!-- Relative URL -->
+<a href="lyrics.html">Song Lyrics</a>
+
+<!-- Email Link -->
+<a href="mailto:test@fake.com">Email me</a>
+
+```
+
+---
+
+## MEDIA ELEMENTS
+
+### Image Elements
+
+- **img** – A self-closing tag used to add an image or GIF to a web page.
+
+- **src** – Attribute defining the file name or relative file path (e.g., `images/dog.png`).
+
+- **alt** – Alternative text that displays if the image fails to load and is read by screen readers for the visually impaired.
+
+- **height / width** – Attributes controlling image dimensions; adjusting one typically scales the other automatically.
+
+- *Note:* Images can act as clickable hyperlinks if surrounded by a pair of `a` tags.
+
+```html
+<img src="images/dog.png" alt="This is a picture of a dog" height="200">
+
+```
+
+### Audio Elements
+
+- **audio** – Container tag for embedding audio.
+
+- **source** – Placed inside the `audio` tag; utilizes a `src` attribute to locate the file and a `type` attribute (e.g., `audio/mpeg` or `audio/wav`) for browser compatibility.
+
+- **controls** – Adds play, pause, volume, and playback speed controls.
+
+- **muted** – Mutes the audio output by default.
+
+- **loop** – Automatically restarts the audio upon completion.
+
+- *Note:* Multiple `source` tags can be listed to provide format fallbacks.
+
+```html
+<audio controls loop muted>
+    <source src="music/song.mp3" type="audio/mpeg">
+    <source src="music/song.wav" type="audio/wav">
+</audio>
+
+```
+
+### Video Elements
+
+- **video** – Container tag for embedding video files (e.g., MP4, WebM, Vorbis OGG).
+
+- **autoplay** – Plays the video automatically upon page load (should generally be paired with the `muted` attribute).
+
+- *Note:* Videos can be sized precisely using `width` and `height` attributes directly on the opening tag.
+
+```html
+<video width="500" controls autoplay muted loop>
+    <source src="zelda.mp4" type="video/mp4">
+    <source src="zelda.webm" type="video/webm">
+</video>
+
+```
+
+### Favicon
+
+- **link** – A self-closing tag that specifies the relationship between the document and an external source.
+
+- **Favicons** – Icons applied to the browser tab using the `rel="icon"` attribute.
+
+- *Note:* Most modern browsers accept ICO, PNG, GIF, JPEG, and SVG files, ideally formatted at 96x96 pixels.
+
+```html
+<link rel="icon" type="image/jpg" href="images/favicon.jpg">
+
+```
+
+---
+
+## CONTAINERS & SEMANTIC TAGS
+
+- **span** – An inline container used to group elements together for styling purposes without affecting the layout flow.
+
+- **div** – A block-level container used to group elements for styling purposes, occupying the entire horizontal width of its parent.
+
+- **header** – A semantic container for introductory content at the top of a page, such as titles, logos, or navigation bars.
+
+- **main** – A semantic container representing the core content of a web page.
+
+- **footer** – A semantic container for concluding content at the bottom of a page, typically holding author names, copyright symbols (`&copy;`), or contact information.
+
+---
+
+## LISTS
+
+- **ul** – An unordered list that defaults to bullet points.
+
+- **ol** – An ordered list that defaults to sequential numbers.
+
+- **li** – An individual list item nested within `ul` or `ol` tags.
+
+- **dl** – A description list comprising term and definition pairs.
+
+- **dt** – A description term in a description list.
+
+- **dd** – The description definition correlating to the preceding term.
+
+- *Note:* You can create nested lists by placing a new `ul` or `ol` element entirely inside an existing `li` tag.
+
+```html
+<!-- Ordered List Example -->
+<ol>
+    <li>Eat breakfast</li>
+    <li>Go to school</li>
+</ol>
+
+<!-- Description List Example -->
+<dl>
+    <dt>Dragon</dt>
+    <dd>A mythical monster resembling a giant reptile.</dd>
+</dl>
+
+```
+
+---
+
+## TABLES
+
+- **table** – The primary container element for generating tables.
+
+- **tr** – A table row that encapsulates a horizontal line of headers or standard data cells.
+
+- **th** – A table header element, which automatically centers and bolds text.
+
+- **td** – A standard table data cell.
+
+- **align** – Attribute used within rows or tables (e.g., `align="center"`) to manipulate text justification.
+
+- **border** – Numeric attribute indicating border thickness (e.g., `border="1"`).
+
+```html
+<table border="1">
+    <tr align="center" style="background-color: lightblue">
+        <th width="100">Sunday</th>
+        <th width="100">Monday</th>
+    </tr>
+    <tr align="center">
+        <td>Closed</td>
+        <td>9 to 5</td>
+    </tr>
+</table>
+
+```
+
+---
+
+## BUTTONS
+
+- **button** – Element defining a clickable button, which can be styled via CSS to change properties like `font-size`, `background-color`, or `border-radius`.
+
+- **onclick** – Attribute utilized to run a JavaScript function when the user interacts with the button.
+
+- *Note:* Surrounding a `button` tag with anchor (`a`) tags effectively turns the button into a visual hyperlink.
+
+```html
+<button onclick="doSomething()" style="background-color: gray; font-size: 25px; border-radius: 5px;">
+    Click me
+</button>
+
+```
+
+---
+
+## FORMS & INPUTS
+
+- **form** – Container used to collect and submit user data to a backend location via an `action` attribute.
+
+- **method** – Form attribute dictating HTTP request methodology (e.g., `POST` for sensitive/confidential information, `GET` for insensitive data).
+
+- **enctype** – Utilizing `multipart/form-data` allows forms to securely break large files (like images) into multiple parts during submission.
+
+- **label** – Displays descriptive text adjacent to an input; clicking it places the cursor inside the assigned input box.
+
+- **for** – An attribute on the `label` element that must exactly match the `id` of its corresponding input tag to function properly.
+
+### Input Element Types
+
+- **text** – Default single-line text entry.
+
+- **password** – Masks entered characters for privacy.
+
+- **email** – Validates that the input follows general email formatting (e.g., requiring an `@` symbol).
+
+- **tel** – Used for telephone numbers.
+
+- **date** – Triggers an interactive calendar widget for date selection.
+
+- **number** – Implements an input featuring step arrows for numerical quantities.
+
+- **radio** – Creates mutually exclusive circular selection buttons; items sharing the same `name` attribute belong to the same group.
+
+- **checkbox** – Implements an independent toggle option.
+
+- **file** – Allows users to upload a local file.
+
+- **submit** – Renders a button that packages and submits the form data.
+
+- **reset** – Reverts all inputs in the form to their default or empty values.
+
+- **select / option** – `select` creates a drop-down menu framework, while `option` tags represent individual choices within it.
+
+- **textarea** – Creates a multi-line comment or text box controllable through `rows` and `cols` attributes.
+
+### Input Attributes
+
+- **required** – Prevents submission unless the field contains data.
+
+- **minlength / maxlength** – Enforces strict character limitations.
+
+- **placeholder** – Shows faded hint text indicating the format expected from the user.
+
+- **pattern** – Requires input to match a specified regular expression layout (e.g., `[0-9]{3}-[0-9]{4}`).
+
+- **min / max** – Sets numerical limits on `number` inputs (e.g., preventing inputs below 0).
+
+- **value** – Establishes default starting values or assigns backend data mapping for specific choices.
+
+- **accept** – Limits the type of files that can be uploaded (e.g., `image/png, image/jpeg`).
+
+```html
+<form action="index.php" method="POST" enctype="multipart/form-data">
+    <label for="username">Username</label>
+    <input type="text" id="username" placeholder="SpongeBob" required minlength="6" maxlength="15">
+    
+    <label for="bday">Birth Date</label>
+    <input type="date" id="bday">
+    
+    <label for="file">Profile Pic</label>
+    <input type="file" id="file" accept="image/png, image/jpeg">
+    
+    <input type="submit">
+</form>
+
+```
+
+---
+
+## CSS BASICS
+
+- **Inline CSS** – Applied immediately to an HTML element utilizing the `style` attribute.
+
+- **Internal CSS** – Defined within an HTML document’s `head` using a pair of `style` tags.
+
+- **External CSS** – A reusable `.css` file attached to the HTML document via a `link` tag featuring `rel="stylesheet"`.
+
+- **Selectors** – Used in external/internal stylesheets to target tags directly (e.g., `body`), target IDs by preceding the name with a hashtag (`#p1`), or target classes by preceding the name with a dot (`.odd`).
+
+### Common Properties
+
+- **Colors** – Values for background or font colors can utilize named colors (e.g., `slategray`), RGB values (`rgb(41,41,41)`), hexadecimal notation (`#545454`), or HSL values.
+
+- **Fonts** – Defined with the `font-family` property. Multiple fallback fonts can be listed consecutively, separated by commas (e.g., `Verdana, Arial`). Sizes can be dictated in pixels (`px`) or `em` units (where `1em` equates to 100%).
+
+- **Google Fonts** – Can be loaded remotely by copying an `@import` or `link` element from the Google Fonts API into the document header, or downloaded locally and mapped using an `@font-face` rule.
+
+- **Borders** – Applied using property shorthand referencing width, style, and color simultaneously (e.g., `border: 3px solid purple`). Corners can be rounded utilizing the `border-radius` property.
+
+- **Shadows** – Dimensional pop effects generated with `text-shadow` or `box-shadow` properties, requiring specified values for horizontal offset, vertical offset, blur radius, and color.
+
+- **Margins** – Defines the transparent space outside of an element's border. Applying `margin: auto` centers block-level objects horizontally.
+
+- **Float** – Utilizing `float: left` or `float: right` removes elements from the standard structural flow, allowing wrapping text or sibling elements to flow directly around them.
+
+- **Overflow** – Controls behaviors when nested content exceeds its parent's dimensions; states include `visible` (default rendering overflow) or `hidden` (clipping visual access to the overflow).
+
 ---
 
 ## Version 4
+
+- **CSS** – Cascading Style Sheets.
+
+- **Purpose** – A language that adds style to a web page, such as decorations, design, and colors.
+
+---
+
+## IMPLEMENTATION METHODS
+
+- **Inline** – CSS applied directly within the opening tag of an element by setting the `style` attribute.
+
+- **Internal** – CSS applied within the `head` of a document using a pair of `style` tags.
+
+- You list the elements you want to target within the `style` tags and define properties inside curly braces.
+
+- **External** – CSS applied using a separate external stylesheet file, commonly named `style.css`.
+
+- This is the most popular method because the stylesheet is reusable across multiple HTML files.
+
+- You link it within the `head` element using a `link` tag with the `rel` attribute set to `stylesheet` and the `href` attribute set to the file path.
+
+```html
+<head>
+    <!-- Linking an external stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+```
+
+---
+
+## SELECTORS & CONTAINERS
+
+- **Element Selector** – Selects HTML elements directly by their tag name (e.g., `body`, `h1`, `p`).
+
+- **ID Selector** – Selects a specific element by its `id` attribute using a hashtag (e.g., `#p1`).
+
+- **Class Selector** – Selects a group of elements by their `class` attribute using a dot (e.g., `.odd`).
+
+- **span** – An inline container used to group elements together for CSS styling purposes.
+
+- **div** – A block-level container used to group elements together for styling purposes, which takes up the entire horizontal width.
+
+```css
+body {
+    background-color: black;
+}
+
+#p1 {
+    color: tomato;
+}
+
+.even {
+    color: blue;
+}
+
+```
+
+---
+
+## COLORS
+
+- **Named Colors** – Predefined color names such as `slategray` or `tomato`.
+
+- **RGB Values** – Defined using the `rgb()` function with three values for red, green, and blue, ranging from 0 to 255.
+
+- **Hexadecimal Values** – Defined with a hashtag followed by a combination of numbers and letters ranging from A to F.
+
+- **HSL Values** – Defined using the `hsl()` function with values for Hue, Saturation, and Lightness.
+
+- The format requires one value and two percentages.
+
+- **background-color** – Property used to change the background color of an element.
+
+- **color** – Property used to change the font color of an element.
+
+```css
+.box {
+    background-color: rgb(41, 41, 41);
+    color: #545454;
+}
+
+```
+
+---
+
+## FONTS & TYPOGRAPHY
+
+- **font-family** – Property used to select the font style.
+
+- *Note:* It is good practice to include a fallback web-safe font separated by a comma in case the primary font cannot be displayed.
+
+- Font names containing spaces must be enclosed in quotes.
+
+- Sans-serif fonts are recommended because they lack projections and are easier to read on monitors.
+
+- **font-size** – Property used to change the size of the font.
+
+- The standard size is normally `16px`.
+
+- You can also use `em` as a unit of measurement, where `1em` represents 100% or normal size.
+
+- **font-weight** – Property used to adjust the weight, which can be set from `normal` to `bold`.
+
+- **font-style** – Property used to set styles such as `italic`.
+
+- **@font-face** – A rule used to load locally installed fonts.
+
+- Utilizes a `src` attribute with a `url()` pointing to the font file location.
+
+- **Google Fonts** – External fonts that can be accessed by linking to the Google Fonts API or downloading the TTF files locally.
+
+```css
+@font-face {
+    src: url(fonts/Roboto-Light.ttf);
+    font-family: Roboto Light;
+}
+
+h1 {
+    font-family: Verdana, Arial;
+    font-size: 1.5em;
+}
+
+```
+
+---
+
+## BORDERS
+
+- **border-style** – Property to define the border line type, such as `solid`, `dashed`, `dotted`, `double`, `groove`, `ridge`, `inset`, `outset`, or `none`.
+
+- **border-width** – Property to change the thickness of the border using pixels.
+
+- **border-color** – Property to set the color of the border.
+
+- **border-radius** – Property to round the corners of a border.
+
+- Higher pixel numbers result in more rounded corners.
+
+- **Shorthand Syntax** – You can define the border width, style, and color simultaneously using the `border` property.
+
+- **Directional Borders** – You can apply borders to specific sides using `border-bottom`, `border-top`, `border-left`, or `border-right`.
+
+```css
+p {
+    border: 3px solid purple;
+    border-radius: 10px;
+}
+
+#bottom-only {
+    border-bottom: 3px solid red;
+}
+
+```
+
+---
+
+## SHADOWS
+
+- **text-shadow** – Property used to add a shadow to text, requiring a horizontal offset and a vertical offset.
+
+- You can include a third number for the blur amount, followed by an optional color.
+
+- Multiple shadow effects can be added by separating each shadow with a comma.
+
+- **box-shadow** – Property used to add a 3D pop effect shadow to block-level elements like boxes.
+
+```css
+h1 {
+    text-shadow: 3px 5px 5px red;
+}
+
+#box1 {
+    box-shadow: 3px 3px 5px black;
+}
+
+```
+
+---
+
+## MARGINS
+
+- **margin** – Property that defines the space around the outside of an element's borders.
+
+- Applying a single value applies that margin evenly to the top, right, bottom, and left sides.
+
+- **Directional Margins** – Space can be applied to specific sides using `margin-top`, `margin-bottom`, `margin-left`, and `margin-right`.
+
+- **margin: auto** – Property value that allows an element to take up the maximum available space, often used to center an element within the web browser.
+
+```css
+.box {
+    margin: 50px;
+}
+
+#centered-box {
+    margin: auto;
+}
+
+```
+
+---
+
+## FLOAT & OVERFLOW
+
+- **float** – Property that allows other elements to flow around a block-level element or image.
+
+- Valid values include `left` and `right`.
+
+- **display: flow-root** – Property used on a parent container to ensure floating inner elements stay within the container and do not overflow.
+
+- **overflow** – Property that sets the defined behavior when content does not fit inside its parent element box.
+
+- **visible** – The default state where overflowing content remains visible.
+
+- **hidden** – Any content that overflows outside the box becomes hidden from view.
+
+- **clip** – Hides overflowed content but is used alongside the `overflow-clip-margin` property to set exactly how far the content can display before being clipped.
+
+- **scroll** – Adds both vertical and horizontal scrollbars to the box regardless of whether they are actively needed.
+
+- **auto** – Adds scrollbars to the container only when they are needed.
+
+```css
+img {
+    float: left;
+    margin-right: 10px;
+}
+
+.container {
+    display: flow-root;
+    overflow: auto;
+}
+
+```
 
 ---
 
@@ -1730,119 +2361,6 @@ const incomingPayload = { data: null };
 // that we never hit a "Cannot read properties of undefined" fatal exception 
 // when parsing unpredictable JSON payloads from an external source.
 const targetRegion = incomingPayload?.data?.region ?? "us-east-1";
-```
-
----
-
-## Bonus 1
-
----
-
-## Bonus 2
-
-```javascript
-// Array Methods in JavaScript
-
-// Helper: create fruit / vegetable objects with a custom toString for join()
-function fruit(name, qty) {
-    return { name, type: 'fruit', qty, toString() { return this.name; } };
-}
-
-function vegetable(name, qty) {
-    return { name, type: 'vegetable', qty, toString() { return this.name; } };
-}
-
-// 1. concat() – merges two arrays into a new one
-const fruits1 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const vegetables1 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
-const food = fruits1.concat(vegetables1);
-// food => [apple, grape, banana, cabbage, carrot, carrot] (each is an object)
-
-// 2. copyWithin() – copies part of the array to another location in the same array (mutates)
-const arr2 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-arr2.copyWithin(0, 2); // target=0, start=2
-// arr2 now: [banana, grape, banana]  (the element at index 2 is copied to index 0)
-
-// 3. every() – tests if all elements pass a condition
-const fruits3 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const allFruits = fruits3.every(f => f.type === 'fruit'); // true
-const allApples = fruits3.every(f => f.name === 'apple'); // false
-
-// 4. fill() – fills all elements with a static value (mutates)
-const fruits4 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const lemon = fruit('lemon', 0);
-fruits4.fill(lemon);
-// fruits4 is now [lemon, lemon, lemon]  (all references to the same object)
-
-// 5. filter() – creates a new array with elements that pass a test
-const fruits5 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const onlyBananas = fruits5.filter(f => f.name === 'banana');
-// onlyBananas => [banana object]
-
-// 6. find() – returns the first element that satisfies the condition (or undefined)
-const fruits6 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const found = fruits6.find(f => f.name === 'grape');
-// found => grape object
-const notFound = fruits6.find(f => f.name === 'lemon');
-// notFound => undefined
-
-// 7. findIndex() – returns the index of the first match, or -1
-const fruits7 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const idx = fruits7.findIndex(f => f.name === 'grape'); // 1
-const idxMissing = fruits7.findIndex(f => f.name === 'lemon'); // -1
-
-// 8. forEach() – executes a function for each element (returns undefined)
-const vegetables8 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
-vegetables8.forEach(v => console.log(v.name));
-// logs: cabbage, carrot, carrot
-
-// 9. includes() – checks if an exact object reference exists in the array
-const appleRef = fruit('apple', 5);
-const fruits9 = [appleRef, fruit('grape', 8), fruit('banana', 3)];
-const hasApple = fruits9.includes(appleRef); // true
-const hasLemon = fruits9.includes(fruit('lemon', 0)); // false (new object, different reference)
-
-// 10. join() – joins all elements into a string (uses toString() of each element)
-const vegetables10 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
-const joined = vegetables10.join(' apple '); 
-// "cabbage apple carrot apple carrot"
-
-// 11. map() – creates a new array by applying a function to each element
-const vegetables11 = [vegetable('cabbage', 2), vegetable('carrot', 4), vegetable('carrot', 6)];
-const doubledQty = vegetables11.map(v => ({ ...v, qty: v.qty * 2 }));
-// doubledQty => [{name:'cabbage', qty:4}, {name:'carrot', qty:8}, {name:'carrot', qty:12}]
-
-// 12. push() – adds one or more elements to the end, returns the new length (mutates)
-const fruits12 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const newLength = fruits12.push(fruit('lemon', 0));
-// newLength => 4
-// fruits12 now includes the lemon object at the end
-
-// 13. reverse() – reverses the array in place, returns the reversed array (mutates)
-const fruits13 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const reversed = fruits13.reverse();
-// reversed and fruits13 now: [banana, grape, apple]
-
-// 14. slice() – returns a shallow copy of a portion of the array (does not mutate)
-const fruits14 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const sliced = fruits14.slice(2); // from index 2 to the end
-// sliced => [banana object]
-
-// 15. some() – tests if at least one element passes the condition
-const fruits15 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const hasBanana = fruits15.some(f => f.name === 'banana'); // true
-const hasLemon = fruits15.some(f => f.name === 'lemon'); // false
-
-// 16. sort() – sorts the array in place (mutates), returns the sorted array
-const fruits16 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-fruits16.sort((a, b) => a.name.localeCompare(b.name)); // sort by name
-// fruits16 => [apple, banana, grape]
-
-// 17. splice() – removes/replaces elements, returns the removed elements (mutates)
-const fruits17 = [fruit('apple', 5), fruit('grape', 8), fruit('banana', 3)];
-const removed = fruits17.splice(2, 1); // start at index 2, remove 1 element
-// removed => [banana object]
-// fruits17 now => [apple, grape]
 ```
 
 ---
