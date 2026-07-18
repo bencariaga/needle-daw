@@ -130,8 +130,8 @@ export default function MeterToolbar() {
 
                                     return (
                                         <div key={channelIdx} className="meter-level-bar">
-                                            <div ref={(el) => void (meterFillsRef.current[refIdx] = el)} className="meter-level-fill" />
-                                            <div ref={(el) => void (meterPeaksRef.current[refIdx] = el)} className="meter-level-peak" />
+                                            <div ref={(el) => void (meterFillsRef.current[refIdx] = el)} className="meter-level-fill" style={{ left: '0%' }} />
+                                            <div ref={(el) => void (meterPeaksRef.current[refIdx] = el)} className="meter-level-peak" style={{ left: '0%' }} />
                                         </div>
                                     );
                                 })}

@@ -198,8 +198,8 @@ class MeterToolbarManager {
             sumSquares += v * v;
         }
         const rmsVal = Math.sqrt(sumSquares / dataArray.length);
-        const peakDb = maxVal > 0 ? 20 * Math.log10(maxVal) : -999;
-        const rmsDb = rmsVal > 0 ? 20 * Math.log10(rmsVal) : -999;
+        const peakDb = maxVal > 0 ? 20 * Math.log10(maxVal) + 15 : -999;
+        const rmsDb = rmsVal > 0 ? 20 * Math.log10(rmsVal) + 15 : -999;
         const currentPeak = this.clip((peakDb + this.dbRange) / this.dbRange);
         const currentRms = this.clip((rmsDb + this.dbRange) / this.dbRange);
         const decayAmount = (this.decayRate * deltaT) / this.dbRange;
