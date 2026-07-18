@@ -44,7 +44,7 @@ export default function MenuButtonGroup() {
                     </button>
 
                     {openMenu === item && (
-                        <div className="menu-bar-dropdown">
+                        <div className="menu-bar-dropdown" style={{ marginTop: 0 }}>
                             {menuData[item].map((subItem, index) => (
                                 <button key={index} className="menu-bar-dropdown-item">
                                     {subItem}
