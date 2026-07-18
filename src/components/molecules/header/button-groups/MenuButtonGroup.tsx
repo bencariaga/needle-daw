@@ -20,28 +20,26 @@ export default function MenuButtonGroup() {
 
     const menuButtons = Object.keys(menuData);
 
-    const toggleMenu = (item: string) => setOpenMenu(openMenu === item ? null : item);
-
-    const handleMouseEnter = (item: string) => {
-        if (openMenu !== null) {
-            setOpenMenu(item);
-        }
-    };
-
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpenMenu(null);
+            if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+                setOpenMenu(null);
+            }
         };
 
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        const timer = setTimeout(() => document.addEventListener('mousedown', handleClickOutside), 0);
+
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
     }, []);
 
     return (
         <div ref={menuRef} className="menu-bar">
             {menuButtons.map((item) => (
-                <div key={item} className="menu-bar-item-wrapper" onMouseEnter={() => handleMouseEnter(item)}>
-                    <button title={item} onClick={() => toggleMenu(item)} className={`menu-bar-btn ${openMenu === item ? 'menu-bar-btn-active' : ''}`}>
+                <div key={item} className="menu-bar-item-wrapper" onMouseEnter={() => setOpenMenu(item)} onMouseLeave={() => setOpenMenu(null)}>
+                    <button title={item} className={`menu-bar-btn ${openMenu === item ? 'menu-bar-btn-active' : ''}`}>
                         {item}
                     </button>
 
