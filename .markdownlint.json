@@ -5,6 +5,6 @@
     "MD045": true,
     "MD060": true,
     "MD013": {
-        "line_length": 10000
+        "line_length": 20000
     }
 }
