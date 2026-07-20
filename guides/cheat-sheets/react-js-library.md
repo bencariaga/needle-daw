@@ -27,7 +27,6 @@ npm create vite@latest
 cd my-react-app
 npm install
 npm run dev
-
 ```
 
 #### Core Folders
@@ -243,7 +242,6 @@ function Counter() {
         </div>
     );
 }
-
 ```
 
 ---
@@ -287,7 +285,6 @@ function FormElements() {
         </div>
     );
 }
-
 ```
 
 ---
