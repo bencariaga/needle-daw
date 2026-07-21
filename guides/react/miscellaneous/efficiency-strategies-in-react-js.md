@@ -314,13 +314,13 @@ React has got a major update in version 19. But before you get alarmed about how
 
 ---
 
-### React compiler
+### React Compiler
 
 The biggest part of this new version is the React compiler. Most of the features that are in React 19 are due to the compiler. So, what does it do? The React compiler will convert your React code into regular JavaScript. The main benefit of this is to improve your overall app performance, but what's even better is that it removes the need for you to think as much about performance.
 
 ---
 
-### No memoization hooks
+### No Memoization Hooks
 
 That means you no longer have to use manual memoization tools like `useCallback`, `useMemo`, and `memo`. These tools were necessary to prevent unnecessary renders, but they are hard to use properly, even with React reminding you to use them in the console.
 
@@ -328,35 +328,35 @@ In this code, for example, `useCallback` prevents the `increment` function from 
 
 ---
 
-### No forwardRef
+### No `forwardRef`
 
 And it gets even better! In React 19, you also no longer need to use the `forwardRef` function. Up until now, if you wanted to pass a ref to a child component, you would first create a ref, then pass that ref as a prop to your child component. But to access it, you had to use `forwardRef`. Now, without `forwardRef`, take a look at the difference: we can pass `ref` as a prop and use it just like we would any other prop, which is a really nice improvement.
 
 ---
 
-### use() hook
+### `use*()` Hook
 
-But there's even more React code to remove. You can do that with the new `use` hook, which lets us load a number of different resources asynchronously. `use` can resolve promises or context. It's a multi-purpose hook, which means it can effectively replace two major hooks: it can replace `useEffect` for things like data fetching, and it can replace `useContext` for reading context data.
-
----
-
-### Fetch data with useEffect/use
-
-In the past, if you wanted to fetch data from an API with `useEffect`, you first needed to make the API request inside `useEffect`, then put that return data somewhere (usually in a state variable with `useState`), and finally display that updated state in the UI after handling loading and error cases.
-
-Fetching data with the `use` hook, on the other hand, involves resolving the fetch function, which returns a promise. While fetching data, you use the React `Suspense` component to show a fallback UI, and once the promise is resolved, we can show the fetched data in the UI. And all this is a lot cleaner and easier to read than with `useEffect`.
+But there's even more React code to remove. You can do that with the new `use*()` hook, which lets us load a number of different resources asynchronously. `use*()` can resolve promises or context. It's a multi-purpose hook, which means it can effectively replace two major hooks: it can replace `useEffect()` for things like data fetching, and it can replace `useContext()` for reading context data.
 
 ---
 
-### Use context with useContext/use
+### Fetch Data with `useEffect()`
 
-To read data from React Context before React 19, you used the `useContext` hook like in this example where we're displaying the user's name. You first create your context, then wrap the context provider around the components that will use the context data, and then read that data with `useContext` by giving it the context object. But now, `use` can consume context for us as well. Just replace `useContext` with `use` and you're done.
+In the past, if you wanted to fetch data from an API with `useEffect()`, you first needed to make the API request inside `useEffect()`, then put that return data somewhere (usually in a state variable with `useState()`), and finally display that updated state in the UI after handling loading and error cases.
+
+Fetching data with the `use*()` hook, on the other hand, involves resolving the fetch function, which returns a promise. While fetching data, you use the React `Suspense` component to show a fallback UI, and once the promise is resolved, we can show the fetched data in the UI. And all this is a lot cleaner and easier to read than with `useEffect()`.
+
+---
+
+### Use Context with `useContext()`
+
+To read data from React Context before React 19, you used the `useContext()` hook like in this example where we're displaying the user's name. You first create your context, then wrap the context provider around the components that will use the context data, and then read that data with `useContext()` by giving it the context object. But now, `use*()` can consume context for us as well. Just replace `useContext()` with `use*()` and you're done.
 
 ---
 
 ### Directives
 
-Directives are another big but simple change to React. If you've used Next.js lately, you've probably already seen them. Directives are just strings which we can add to the top of component files. Directives let us tell React where we want to run a React component: on the client with `'use client'` or on the server with `'use server'`.
+Directives are another big but simple change to React. If you've used Next.js lately, you've probably already seen them. Directives are just strings which we can add to the top of component files. Directives let us tell React where we want to run a React component: on the client with `useClient()` or on the server with `useServer()`.
 
 ---
 
@@ -368,33 +368,33 @@ Now, actions are a great new feature that make working with forms a lot easier. 
 
 ### Client Actions
 
-Here's a simple client action example where we're alerting the user what they typed into an input. For this example, you first write `'use client'` at the top of your file to make sure it runs on the client, then connect the form action function to the action prop of the form. And if you name the input, you can access the input's value by writing `formData.get('name')`.
+Here's a simple client action example where we're alerting the user what they typed into an input. For this example, you first write `useClient()` at the top of your file to make sure it runs on the client, then connect the form action function to the action prop of the form. And if you name the input, you can access the input's value by writing `formData.get('name')`.
 
 ---
 
-### useFormStatus() hook
+### `useFormStatus()` hook
 
-However, if your action is asynchronous, you won't know exactly when your form submission will finish. To prevent the form from being submitted again before it finishes, you can use the `useFormStatus` hook from React DOM. It'll give you information about when the submission is pending, and this is helpful for doing things like disabling the submit button during a form submission.
+However, if your action is asynchronous, you won't know exactly when your form submission will finish. To prevent the form from being submitted again before it finishes, you can use the `useFormStatus()` hook from React DOM. It'll give you information about when the submission is pending, and this is helpful for doing things like disabling the submit button during a form submission.
 
-Here's how it works: you'll first create a nested component inside your form. Inside that component, you'll call `useFormStatus` to get the `pending` property, and finally pass the `pending` property to the `disabled` prop.
-
----
-
-### useFormState() hook
-
-But what if you want the data returned from an action function? For that, you can use a new stateful action hook called `useFormState`. It's pretty similar to the `useState` hook, except it uses an action function to set the new state.
-
-To make a simple counter using a form, you first give `useFormState` an action function to call and an initial state value. When the action is called, you can access both the previous state value and the form data that was submitted. Finally, to set state, you return the new state from the action and use it in your component.
-
-A more advanced use case for `useFormState` is an "add to cart" button for an e-commerce app. To set this up, you pass an `addToCart` action to `useFormState`. The product ID is on a hidden input, which is passed to `formData` when the form is submitted. Within the `addToCart` function, you use that ID to check if the product can be added to the cart, and finally return a message to the user telling them whether the operation was successful or not.
+Here's how it works: you'll first create a nested component inside your form. Inside that component, you'll call `useFormStatus()` to get the `pending` property, and finally pass the `pending` property to the `disabled` prop.
 
 ---
 
-### useOptimistic() hook
+### `useFormState()` hook
 
-But making the user wait for the result of an action isn't a great experience for them, so what can you do to fix it? This is a great use case for the new `useOptimistic` hook, which performs an optimistic update. It's ideal for real-time apps, such as a chat app, to immediately update the user interface with what the user submitted.
+But what if you want the data returned from an action function? For that, you can use a new stateful action hook called `useFormState()`. It's pretty similar to the `useState()` hook, except it uses an action function to set the new state.
 
-If a user submits a message, you could perform an optimistic update and tell the user the message is being sent, and afterwards update it with the server state when it is actually added to the database. To add this functionality, you would first create a separate piece of state for your messages and then pass that state to the `useOptimistic` hook.
+To make a simple counter using a form, you first give `useFormState()` an action function to call and an initial state value. When the action is called, you can access both the previous state value and the form data that was submitted. Finally, to set state, you return the new state from the action and use it in your component.
+
+A more advanced use case for `useFormState()` is an "add to cart" button for an e-commerce app. To set this up, you pass an `addToCart()` action to `useFormState()`. The product ID is on a hidden input, which is passed to `formData` when the form is submitted. Within the `addToCart()` function, you use that ID to check if the product can be added to the cart, and finally return a message to the user telling them whether the operation was successful or not.
+
+---
+
+### `useOptimistic()` hook
+
+But making the user wait for the result of an action isn't a great experience for them, so what can you do to fix it? This is a great use case for the new `useOptimistic()` hook, which performs an optimistic update. It's ideal for real-time apps, such as a chat app, to immediately update the user interface with what the user submitted.
+
+If a user submits a message, you could perform an optimistic update and tell the user the message is being sent, and afterwards update it with the server state when it is actually added to the database. To add this functionality, you would first create a separate piece of state for your messages and then pass that state to the `useOptimistic()` hook.
 
 Within the action, you then perform an optimistic update, and this is a temporary update to add the new message to state while you're waiting on the server's response. And when it comes back, you can replace the temporary client state with your actual server state.
 
@@ -642,277 +642,123 @@ So this is kind of like a small rant on Context API and prop drilling but it is 
 
 ---
 
+## Nested Components in React.js
+
+This is the initial code:
+
+```jsx
+import { useState } from "react";
+
+function NameField() {
+    const [name, setName] = useState("");
+
+    return (
+        <div>
+            <input value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+    );
+}
+
+function App() {
+    const [count, setCount] = useState(0);
+
+    return (
+        <div>
+            <div>
+                <NameField />
+            </div>
+
+            <button onClick={() => setCount((count) => count + 1)}>
+                count is {count}
+            </button>
+        </div>
+    );
+}
+
+export default App;
+```
+
+Let's start off with this reusable code: I've got a `NameField` component with some `useState` that tracks a name, which we can see in the input, and an `App` component that has a count, along with the `NameField` and a button—simple stuff. I can type in here and it tracks just fine, and I can increase the count and it works perfectly—no problem.
+
+Now, what I've seen is folks say, "You know what? The important part here is `App`, and I want to hide the implementation of `NameField`, so I'm going to take `NameField` and drop it inside `App`—defining it within `App` to namespace it. That kind of namespaces this function, but otherwise it works, right? It should be absolutely symmetric." So let's try it out: hit save, refresh, go to the input and type "hello"—everything looks good—but if I hit count... uh-oh, that's a real problem.
+
+So what exactly happened here? Well, we unmounted and remounted `NameField`, which we can check by adding in a `useEffect`. We would just `console.log` that we're mounted and also log when we're unmounted, and now I can see we are mounted, unmounted, and remounted. Now, if I type "hello" again, no problem, but when I click this button again, we are mounted, unmounted, and remounted—actually, we get two mount and unmount pairs here because we're in React 18 development mode with Strict Mode, which gives double mounting, but even in production mode this is going to be a problem.
+
+So why is this happening? Every time we re-render the `App` function—when we click this button—we create a new reference for `NameField`; it's the same implementation but a new function reference, so when we pass it to React, React thinks it's a new component and mounts/unmounts the old one in favor of the new one. It doesn't matter how you define it—using `const` yields the same effect. That's why you should never define components nested within other components—just pull them out, put them in the right space (it's not exposed by this module, so it's fine), and keep your components separated.
+
+This the modified code:
+
+```jsx
+import { useState, useEffect } from "react";
+
+const NameField = () => {
+    const [name, setName] = useState("");
+
+    useEffect(() => {
+        console.log("NameField mounted");
+
+        return () => {
+            console.log("NameField unmounted");
+        };
+    }, []);
+
+    return (
+        <div>
+            <input value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+    );
+};
+
+function App() {
+    const [count, setCount] = useState(0);
+
+    return (
+        <div>
+            <div>
+                <NameField />
+            </div>
+
+            <button onClick={() => setCount((count) => count + 1)}>
+                count is {count}
+            </button>
+        </div>
+    );
+}
+
+export default App;
+```
+
+I hope this helps you understand more about how React handles component function references and how JavaScript manages function references. Of course, if you like this video, please hit that Like button, and if you really like it, hit Subscribe and click the bell to be notified when a new Blue Collar Coder video comes out.
+
+---
+
 ## Beginner Mistake You Should Avoid in React.js
 
-Hey guys, how's it going? I'm back here with another video, and today I decided to bring this video where I'm going to be going over three beginner mistakes that I see a lot of beginner `React` developers committing. I'm also going to show you guys how to prevent yourself from committing those mistakes.
-
-Now, this is a continuation from a previous video I made like two weeks ago where I go over some `React` best practices. So I thought it would be good to now show you guys some stuff that you shouldn't be doing and that I see a lot of people doing as well.
-
-So, differently from best practices, this will not be based on opinion. I'm basing this whole video on what I learned from the `React` team and the `React` documentation, so keep that in mind.
-
-Before we get into the video, if you could just leave a like and subscribe, I would massively appreciate it. It would help push my videos to more people, and I would be very grateful if we could do that.
-
-So with that in mind, let's get into the video.
+Hey guys, how's it going? I'm back here with another video, and today I decided to bring this video where I'm going to be going over three beginner mistakes that I see a lot of beginner `React` developers committing, and I'm also going to show you guys how to prevent yourself from committing those mistakes. Now, this is a continuation from a previous video I made like two weeks ago where I go over some `React` best practices, so I thought it would be good to now show you guys some stuff that you shouldn't be doing and that I see a lot of people doing as well. So, differently from best practices, this will not be based on opinion; I'm basing this whole video on what I learned from the `React` team and the `React` documentation, so keep that in mind. Before we get into the video, if you could just leave a like and subscribe, I would massively appreciate it; it would help push my videos to more people, and I would be very grateful if we could do that. So with that in mind, let's get into the video.
 
 ### Correctly Mutating States
 
-Okay everyone, so the first thing I'm going to talk about is actually probably one of the most important ones in this video, which is not actually accessing the current value of a state when mutating a state.
-
-Now, I created this example over here, which is a very simple, very common example when talking about states. It is a counter application.
-
-I'm using CodeSandbox.io. If you want to check it out, I'll leave a link for it in the description. It allows you to just run `React` applications in the browser.
-
-Basically, I created this application, and if I refresh the page, you can see that it's pretty simple. All it does is it has a button which, when you click on it, should increment this value over here by one every single time you click on the button.
-
-I do this by creating a state called `counter` with a function called `setCounter`, and then when you click on the button, you just set the counter to be equal to `counter + 1`.
-
-Now, what is the issue with this?
-
-Well, the issue is that when you have some sort of state that will mutate depending on the previous value of its state itself, `counter`, to add one to it, kind of relies on the previous value. So if it's `0`, we add `0 + 1`, and now `counter` becomes `1`. If it's `1`, we add `1 + 1`, and it becomes `2`. That's how we're incrementing it. So it depends on the previous value.
-
-When something like this happens, when you have a state like this, you shouldn't be accessing the state by using its default value over here. The reason for that is because when you mutate a state like this, when we change the value of a state, it doesn't change it automatically, and a lot of people don't recognize that in the beginning.
-
-It doesn't actually change the value of the state immediately. It waits for all of this to be done so that it will make the change and re-render the component to satisfy that change.
-
-So you will encounter situations where this will completely screw up your application.
-
-A good way to understand this happening is you can actually `alert()` a message over here. Let's `alert()` the value of `counter`.
-
-I'll save it and refresh the page over here.
-
-So `counter` is `0`. If I click increment, it should change the value to `1`.
-
-Theoretically, if the state changes immediately, we should alert `1` because `counter` will be `1`.
-
-But that doesn't happen. It's `0`.
-
-Although this changes to `1`, it says `0` because, like I mentioned, the state will only change after all of this is done.
-
-That's an issue because you might encounter a lot of situations where you need to access the exact current value of the state.
-
-Let me show you guys an example.
-
-For example, if I want to increment this using a `for` loop, if I say:
-
-`for`
-
-`let i = 0`
-
-`i < 5`
-
-`i++`
-
-We're just incrementing whenever we click increment.
-
-We're running a `for` loop which will change the state five times.
-
-Technically, after clicking the increment button, we would expect `counter` to be equal to `5` if it was `0` initially.
-
-Now, what happens is it doesn't happen like that. It will increment by one. It will continuously increment by one because it doesn't matter how many times you call this. `counter` will only change when this function is done.
-
-The previous value won't change five times. It will only change once.
-
-Now, to change this, what we can do is, instead of using this `counter` variable over here, we can access the exact value of the state currently by calling a callback function over here.
-
-We can say `prev` as the argument, and this value over here just represents the previous value of the state.
-
-So instead of saying `setCounter(counter + 1)`, we can grab the updated and real-time value of the state and say `prev + 1`.
-
-Now you'll see that it will actually work. It will increment by `5`.
-
-Not only that, but if we had that previous example, this one over here, let me just delete this, and I just `alert()` a message over here like this.
-
-If I `alert()` the `counter`, it won't work in the sense that if I try to increment it, it will still say `0` instead of `1`, but that is because we're trying to call the `counter`, and the `counter` will still only be changed when this all runs.
-
-However, by using the callback function over here, we're getting the current value in a single operation, as updated as possible.
-
-So whenever you have a situation in `React` where you're updating a state based on its current value, I would use it like this, by accessing the current value like this instead of accessing it through the actual state value.
-
-This is really important, and I see a lot of beginners not doing this.
-
-I know a lot of people who have been coding in `React` for months without actually knowing this is a thing.
-
-So I would definitely recommend researching about it and start implementing this into your code if you are in some application needing to do something like this.
-
-So this is basically it for the first mistake that I see a lot of `React` developers committing.
+Okay everyone, so the first thing I'm going to talk about is actually probably one of the most important ones in this video, which is not actually accessing the current value of a state when mutating a state. Now, I created this example over here, which is a very simple, very common example when talking about states; it is a counter application. I'm using CodeSandbox.io; if you want to check it out, I'll leave a link for it in the description, as it allows you to just run `React` applications in the browser. Basically, I created this application, and if I refresh the page, you can see that it's pretty simple; all it does is it has a button which, when you click on it, should increment this value over here by one every single time you click on the button. I do this by creating a state called `counter` with a function called `setCounter`, and then when you click on the button, you just set the counter to be equal to `counter + 1`. Now, what is the issue with this? Well, the issue is that when you have some sort of state that will mutate depending on the previous value of its state itself, `counter`, to add one to it, kind of relies on the previous value; so if it's `0`, we add `0 + 1`, and now `counter` becomes `1`; if it's `1`, we add `1 + 1`, and it becomes `2`; that's how we're incrementing it, so it depends on the previous value. When something like this happens, when you have a state like this, you shouldn't be accessing the state by using its default value over here. The reason for that is because when you mutate a state like this, when we change the value of a state, it doesn't change it automatically, and a lot of people don't recognize that in the beginning; it doesn't actually change the value of the state immediately; it waits for all of this to be done so that it will make the change and re-render the component to satisfy that change, so you will encounter situations where this will completely screw up your application. A good way to understand this happening is you can actually `alert()` a message over here; let's `alert()` the value of `counter`. I'll save it and refresh the page over here. So `counter` is `0`; if I click increment, it should change the value to `1`. Theoretically, if the state changes immediately, we should alert `1` because `counter` will be `1`, but that doesn't happen; it's `0`. Although this changes to `1`, it says `0` because, like I mentioned, the state will only change after all of this is done; that's an issue because you might encounter a lot of situations where you need to access the exact current value of the state. Let me show you guys an example; for example, if I want to increment this using a `for` loop, if I say: `for let i = 0 i < 5 i++` We're just incrementing whenever we click increment; we're running a `for` loop which will change the state five times. Technically, after clicking the increment button, we would expect `counter` to be equal to `5` if it was `0` initially; now, what happens is it doesn't happen like that; it will increment by one, it will continuously increment by one because it doesn't matter how many times you call this; `counter` will only change when this function is done; the previous value won't change five times; it will only change once. Now, to change this, what we can do is, instead of using this `counter` variable over here, we can access the exact value of the state currently by calling a callback function over here; we can say `prev` as the argument, and this value over here just represents the previous value of the state, so instead of saying `setCounter(counter + 1)`, we can grab the updated and real-time value of the state and say `prev + 1`. Now you'll see that it will actually work; it will increment by `5`. Not only that, but if we had that previous example, this one over here, let me just delete this, and I just `alert()` a message over here like this; if I `alert()` the `counter`, it won't work in the sense that if I try to increment it, it will still say `0` instead of `1`, but that is because we're trying to call the `counter`, and the `counter` will still only be changed when this all runs. However, by using the callback function over here, we're getting the current value in a single operation, as updated as possible. So whenever you have a situation in `React` where you're updating a state based on its current value, I would use it like this, by accessing the current value like this instead of accessing it through the actual state value. This is really important, and I see a lot of beginners not doing this; I know a lot of people who have been coding in `React` for months without actually knowing this is a thing, so I would definitely recommend researching about it and start implementing this into your code if you are in some application needing to do something like this. So this is basically it for the first mistake that I see a lot of `React` developers committing.
 
 ### Maximizing the Potential of `useEffect`
 
-Okay everyone, so the second mistake that I see a lot of beginners committing is not actually using the `useEffect` hook to its full potential.
-
-I really wanted to point this out because, at least for me in the beginning, I definitely committed this mistake.
-
-I didn't recognize all the different use cases for which the `useEffect` hook could be used.
-
-For that reason, I just wanted to point out some really important use cases for this effect and also mention some mistakes that people make when creating or using a `useEffect` inside of their application.
-
-The first thing I want to talk about really quickly is the fact that some people forget to add a dependency array at the end of their `useEffect`.
-
-We all know that a `useEffect` is a function that, to some extent, will be called after the component is rendered.
-
-What people forget is to add this little array over here at the end, which will basically tell `React` that whenever there's any change in any states in your application, you should call the `useEffect` again.
-
-The issue with that is because, for example, in an application where you have a counter and you alter the value of a state inside of the `useEffect`, then there will be a change in the state, so it will call the `useEffect` again.
-
-So if you don't have this dependency array over here, any change in the state, if you mutate a state inside of the `useEffect`, it will create an infinite loop, which will keep calling the `useEffect` every single time because it will be running every time there's a change in the state, and we're changing state inside of it.
-
-That's a mistake that people commit, and it's actually really important because if you're making some sort of API request inside of the `useEffect`, then you might run into some issues where you make thousands of requests instantly without recognizing it because you just put it inside of an infinite loop.
-
-This is just something I wanted to point out, which I see a lot of people doing, including me when I first started learning `React`.
-
-Now, even if you're the kind of person who already knows this and knows that you need to put this empty array at the end over here, I see a lot of people not actually understanding the use cases of `useEffect` to its full potential.
-
-A lot of people just think that `useEffect` is just a function that is used to be called as an initial function, just something that is called when your website is rendered.
-
-Well, this is one of its use cases, and it's the most common one.
-
-When you put an empty array over here, you can run some sort of logic over here that will be executed right when the website refreshes or when the user enters a certain page.
-
-But there's more to it because this dependency array over here is extremely important in the sense that you can actually trigger events every single time there's a change in a specific state.
-
-That's the main use case for this.
-
-You put the states or functions that, when they are triggered, the `useEffect` over here will be automatically executed again.
-
-As a beginner, you might not recognize a lot of different use cases for this, but I just wanted to point out a couple of them.
-
-For example, if you have a state that is changing when you click on a button and you want to basically check to see if the state changed correctly or just do some sort of check after the state changed, you can put the state over here inside of the dependency array and just write the check or the logic for the check inside of the `useEffect`.
-
-Another use case could be validating inputs.
-
-You can change the values of states based on different inputs in a form and just put those states in the dependency array over here and run some checks to validate the inputs.
-
-So there's thousands of different use cases for this.
-
-The one that I actually find more useful is something like when you have an API and you want to keep checking or fetching data depending on some sort of state.
-
-You just put the state over here, and it will all work because you'll just put the fetching logic inside of here, and the `useEffect` will run again.
-
-I just wanted to point out that this is a mistake a lot of people make, and I feel like it would be important to point out so that you actually spend and set aside some time to learn the `useEffect` hook because of its immense importance in `React`.
+Okay everyone, so the second mistake that I see a lot of beginners committing is not actually using the `useEffect` hook to its full potential. I really wanted to point this out because, at least for me in the beginning, I definitely committed this mistake; I didn't recognize all the different use cases for which the `useEffect` hook could be used. For that reason, I just wanted to point out some really important use cases for this effect and also mention some mistakes that people make when creating or using a `useEffect` inside of their application. The first thing I want to talk about really quickly is the fact that some people forget to add a dependency array at the end of their `useEffect`. We all know that a `useEffect` is a function that, to some extent, will be called after the component is rendered; what people forget is to add this little array over here at the end, which will basically tell `React` that whenever there's any change in any states in your application, you should call the `useEffect` again. The issue with that is because, for example, in an application where you have a counter and you alter the value of a state inside of the `useEffect`, then there will be a change in the state, so it will call the `useEffect` again; so if you don't have this dependency array over here, any change in the state, if you mutate a state inside of the `useEffect`, it will create an infinite loop, which will keep calling the `useEffect` every single time because it will be running every time there's a change in the state, and we're changing state inside of it. That's a mistake that people commit, and it's actually really important because if you're making some sort of API request inside of the `useEffect`, then you might run into some issues where you make thousands of requests instantly without recognizing it because you just put it inside of an infinite loop; this is just something I wanted to point out, which I see a lot of people doing, including me when I first started learning `React`. Now, even if you're the kind of person who already knows this and knows that you need to put this empty array at the end over here, I see a lot of people not actually understanding the use cases of `useEffect` to its full potential; a lot of people just think that `useEffect` is just a function that is used to be called as an initial function, just something that is called when your website is rendered. Well, this is one of its use cases, and it's the most common one; when you put an empty array over here, you can run some sort of logic over here that will be executed right when the website refreshes or when the user enters a certain page. But there's more to it because this dependency array over here is extremely important in the sense that you can actually trigger events every single time there's a change in a specific state; that's the main use case for this. You put the states or functions that, when they are triggered, the `useEffect` over here will be automatically executed again. As a beginner, you might not recognize a lot of different use cases for this, but I just wanted to point out a couple of them; for example, if you have a state that is changing when you click on a button and you want to basically check to see if the state changed correctly or just do some sort of check after the state changed, you can put the state over here inside of the dependency array and just write the check or the logic for the check inside of the `useEffect`. Another use case could be validating inputs; you can change the values of states based on different inputs in a form and just put those states in the dependency array over here and run some checks to validate the inputs. So there's thousands of different use cases for this; the one that I actually find more useful is something like when you have an API and you want to keep checking or fetching data depending on some sort of state; you just put the state over here, and it will all work because you'll just put the fetching logic inside of here, and the `useEffect` will run again. I just wanted to point out that this is a mistake a lot of people make, and I feel like it would be important to point out so that you actually spend and set aside some time to learn the `useEffect` hook because of its immense importance in `React`.
 
 Before we go into the third case, I just want to point out two honorable mentions, which I thought would be nice to quickly mention.
 
 ### Using Ternary Operators
 
-The first one, as I'm showing you on the screen, is an example of using ternary operators instead of just the double ampersand operators when you need them.
-
-A case would be something like this.
-
-You have some sort of state which is a boolean, and you basically just want to show or display some sort of UI based on whether that state is `true` or `false`.
-
-You really don't need an `else` statement.
-
-So using a ternary operator like this by putting `null` as the `else` statement is completely redundant, and I see a lot of people doing this.
-
-I wouldn't do this.
-
-I would just use the double ampersand, which is basically the same thing, but you don't need to put an `else` case.
-
-It's just an `if` statement instead of an `if`-`else` statement.
+The first one, as I'm showing you on the screen, is an example of using ternary operators instead of just the double ampersand operators when you need them. A case would be something like this: you have some sort of state which is a boolean, and you basically just want to show or display some sort of UI based on whether that state is `true` or `false`; you really don't need an `else` statement. So using a ternary operator like this by putting `null` as the `else` statement is completely redundant, and I see a lot of people doing this; I wouldn't do this; I would just use the double ampersand, which is basically the same thing, but you don't need to put an `else` case; it's just an `if` statement instead of an `if`-`else` statement.
 
 ### Multiple Components in a File
 
-The next thing that I want to mention as an honorable mention is basically just having multiple components in the same file.
-
-You might see a lot of tutorials for beginners out there, even documentation out there, where they just put a lot of components in the same file, but that's basically for simplicity reasons.
-
-In your actual code, you should rarely do that because it is very confusing, and it makes it very difficult for you to find the components later if you're working on a big project.
-
-Now, should you never do that?
-
-Well, you should if you really need to and you think it's valuable, but I would stay away from it because it definitely incentivizes some bad habits.
-
-So I would stay away from that.
-
-Those were my two honorable mentions.
-
-So now let's get into the third mistake that I see a lot of beginners making.
+The next thing that I want to mention as an honorable mention is basically just having multiple components in the same file. You might see a lot of tutorials for beginners out there, even documentation out there, where they just put a lot of components in the same file, but that's basically for simplicity reasons; in your actual code, you should rarely do that because it is very confusing, and it makes it very difficult for you to find the components later if you're working on a big project. Now, should you never do that? Well, you should if you really need to and you think it's valuable, but I would stay away from it because it definitely incentivizes some bad habits, so I would stay away from that. Those were my two honorable mentions; so now let's get into the third mistake that I see a lot of beginners making.
 
 ### Prop Drilling
 
-Okay everyone, so the last thing that I really want to talk about is prop drilling.
+Okay everyone, so the last thing that I really want to talk about is prop drilling. Now, I have a whole video on this if you want to see a more in-depth explanation, but I really thought that it would be a really good thing to mention in this video because it is a thing that I didn't even know was that important until way later into my `React` developer journey; now I see a lot of beginners making the same mistake, and introducing them to something like state management using the Context API early on can actually be beneficial because it gives you a better idea of how `React` works. So with that in mind, what exactly is prop drilling? I created this example over here of a very simple use case; by the way, yes, ignore what I mentioned in the honorable mention that you shouldn't create multiple components in the same file; ignore that for this case because this is one of the only cases in which I feel it would be useful; I don't want to keep switching files, so I just created all the components in the same file, and it's just for demonstration purposes. In this example over here, we have a component, the `App` component; it is the highest-level component; below it, there's a `Child` component, which is a child of the `App` because we call the `Child` component inside of the `App`; right below it, there's the `Grandchild` component; it is a grandchild of the `App` component because it is called inside of a child of the `App` component. So the order of these components is: `App`, then `Child`, then `Grandchild`. Now, in this case over here, the example is not that similar to a real-world scenario, but it's good to illustrate; we have a prop, or some sort of value, that exists on the `App` component, and we want to pass it to the `Grandchild` component; but we can't pass it directly through `props` because we don't have access to the `Grandchild` component inside of the `App`; we only have access to the `Child` component, which then calls the `Grandchild` component. In order to do that, we have to pass the text over here, which is the value we want to pass to the `Grandchild`, as a prop to the `Child` component, which then does absolutely nothing with it other than just re-passing it back to the `Grandchild` component so that the `Grandchild` component can use it in whatever way it wants to. Now, the issue with this is because you're drilling this `text` prop through the `Child` component without actually needing to have it passed to it; we're only passing it as a prop because we want to pass it back to the `Grandchild` component right below it. Now, the way we're going to fix this is by using some state management using the Context API; so this is an example of how the Context API would fix this scenario. Over here, I created a context called `AppContext` and I passed it as a provider throughout our `Child` component; if you're not familiar with the Context API, I would recommend just watching my video on it; I have a 12-minute video just explaining exactly what it is. Basically, it allows us to pass values and states inside of this `AppContext.Provider`; then, anywhere inside of this wrapping context provider, any components inside of this will have access to it by using the `useContext` hook, so we don't have to actually pass anything as `props`; we just use the `useContext` hook and grab whatever value exists inside of this `value` property directly from the object. We're now not having to pass any `props` to any of this, but still being able to grab the text passed from the `App` component inside of the `Grandchild` component. Now, this is a very simplistic explanation of what the Context API is, but if you are encountering a situation where you are drilling some `props` through components, I would recommend taking a look at the Context API and learning exactly how to use it because it is a mistake; you shouldn't be drilling `props`, and it will cause you some issues later on inside of your project. So that's basically it for the three different mistakes that I really wanted to mention in this video.
 
-Now, I have a whole video on this if you want to see a more in-depth explanation, but I really thought that it would be a really good thing to mention in this video because it is a thing that I didn't even know was that important until way later into my `React` developer journey.
-
-Now I see a lot of beginners making the same mistake, and introducing them to something like state management using the Context API early on can actually be beneficial because it gives you a better idea of how `React` works.
-
-So with that in mind, what exactly is prop drilling?
-
-I created this example over here of a very simple use case.
-
-By the way, yes, ignore what I mentioned in the honorable mention that you shouldn't create multiple components in the same file.
-
-Ignore that for this case because this is one of the only cases in which I feel it would be useful.
-
-I don't want to keep switching files, so I just created all the components in the same file, and it's just for demonstration purposes.
-
-In this example over here, we have a component, the `App` component.
-
-It is the highest-level component.
-
-Below it, there's a `Child` component, which is a child of the `App` because we call the `Child` component inside of the `App`.
-
-Right below it, there's the `Grandchild` component.
-
-It is a grandchild of the `App` component because it is called inside of a child of the `App` component.
-
-So the order of these components is:
-
-`App`
-
-Then `Child`
-
-Then `Grandchild`
-
-Now, in this case over here, the example is not that similar to a real-world scenario, but it's good to illustrate.
-
-We have a prop, or some sort of value, that exists on the `App` component, and we want to pass it to the `Grandchild` component.
-
-But we can't pass it directly through `props` because we don't have access to the `Grandchild` component inside of the `App`.
-
-We only have access to the `Child` component, which then calls the `Grandchild` component.
-
-In order to do that, we have to pass the text over here, which is the value we want to pass to the `Grandchild`, as a prop to the `Child` component, which then does absolutely nothing with it other than just re-passing it back to the `Grandchild` component so that the `Grandchild` component can use it in whatever way it wants to.
-
-Now, the issue with this is because you're drilling this `text` prop through the `Child` component without actually needing to have it passed to it.
-
-We're only passing it as a prop because we want to pass it back to the `Grandchild` component right below it.
-
-Now, the way we're going to fix this is by using some state management using the Context API.
-
-So this is an example of how the Context API would fix this scenario.
-
-Over here, I created a context called `AppContext` and I passed it as a provider throughout our `Child` component.
-
-If you're not familiar with the Context API, I would recommend just watching my video on it.
-
-I have a 12-minute video just explaining exactly what it is.
-
-Basically, it allows us to pass values and states inside of this `AppContext.Provider`.
-
-Then, anywhere inside of this wrapping context provider, any components inside of this will have access to it by using the `useContext` hook.
-
-So we don't have to actually pass anything as `props`.
-
-We just use the `useContext` hook and grab whatever value exists inside of this `value` property directly from the object.
-
-We're now not having to pass any `props` to any of this, but still being able to grab the text passed from the `App` component inside of the `Grandchild` component.
-
-Now, this is a very simplistic explanation of what the Context API is, but if you are encountering a situation where you are drilling some `props` through components, I would recommend taking a look at the Context API and learning exactly how to use it because it is a mistake.
-
-You shouldn't be drilling `props`, and it will cause you some issues later on inside of your project.
-
-So that's basically it for the three different mistakes that I really wanted to mention in this video.
-
-If you enjoyed the video, please leave a like down below and comment what you want to see next.
-
-Subscribe because I'm posting twice a week, and I would massively appreciate it.
-
-This video—I'm sorry if my voice is kind of different from my other videos. It's because I'm pretty sick and just wanted to let you guys know if my voice sounds different, it is because of this.
-
-But yeah, that's basically it.
-
-If you want to support the channel, leave a like and subscribe, and I'll see you guys next time.
+If you enjoyed the video, please leave a like down below and comment what you want to see next; subscribe because I'm posting twice a week, and I would massively appreciate it. This video—I'm sorry if my voice is kind of different from my other videos; it's because I'm pretty sick and just wanted to let you guys know if my voice sounds different, it is because of this. But yeah, that's basically it; if you want to support the channel, leave a like and subscribe, and I'll see you guys next time.
 
 ---
 

@@ -1093,3 +1093,280 @@ Now, I will say that there is one downside to actually doing your folder structu
 But this is one thing to keep in mind is that certain things are going to be more difficult to write, but the nice thing about it is that even though it's slightly more difficult to write, it makes it so that the code in the future is easier to write, easier to test, and easier to maintain. Cuz this is actually a rather complicated file to test because it has so many different dependencies. While if I were to rewrite this in a more feature-focused way, it would have less dependencies, it'd be easier to test, and easier to extend.
 
 Now, this is a more generic folder structure you can apply to any project, but if you want to see a Next.js specific folder structure that goes over things like caching, database access, and all of these different features, let me know, and if I do end up creating one, I'll link it right over here on the screen for you. And also, the code for this video I'll link down in the description for you as well, so you can check out what that ESLint file looks like. You'll probably have to change it for your own use cases, but again, it'll be down there for your reference. Now, with that said, I really hope you enjoyed this video, and you have a good day.
+
+---
+
+## Some Ways You Can Write Cleaner Code
+
+How many times do you write code one day and then come back to it later just for it to be unmaintainable? Or maybe you're just a beginner or intermediate dev looking to write cleaner code. Programming is a creative art form – that's a hill I will fight and die on. Just like other art forms, there's always ways you can improve your craft. A code base is like a garden; you want to set it up for success and tend to it when it needs. You don't want to dread ever going back into it. Here's some ways you can write cleaner code. The examples to be shown later are from known programming languages. This is just things that help me on my programming journey, but whatever you do to keep your code clean, let me know in the comments – I'd love to know.
+
+### Comments and Naming Conventions
+
+You've probably seen or been a part of debates about commenting your code online. Some say good code is self documenting. You've also probably read code that probably could have skipped on the comment. I think there's a sweet spot between no comments and comments galore. I think it's also important to ask yourself what your intentions with your comments are. This [article](https://medium.com/free-code-camp/code-comments-the-good-the-bad-and-the-ugly-be9cc65fbf83) from freeCodeCamp (now in Medium) makes a really good distinction between two types of comments: documentation comments and clarification comments. Documentation comments are long comments you would write if you intend your users to use your source code at some time. This is usually to help contributors or people consuming your API in some sense. Usually this is long and drawn out, but on purpose. Here is a Python code snippet:
+
+```python
+if opts.order_with_respect_to:
+    cls.get_next_in_order = partialmethod(cls._get_next_or_previous_in_order, is_next=True)
+    cls.get_previous_in_order = partialmethod(cls._get_next_or_previous_in_order, is_next=False)
+
+    # Defer creating accessors on the foreign class until it has been
+    # created and registered. If remote_field is None, we're ordering
+    # with respect to a GenericForeignKey and don't know what the
+    # foreign class is - we'll add those accessors later in
+    # contribute_to_class().
+    if opts.order_with_respect_to.remote_field:
+        wrt = opts.order_with_respect_to
+        remote = wrt.remote_field.model
+        lazy_related_operation(make_foreign_order_accessors, cls, remote)
+
+# Give the class a docstring -- its definition.
+if cls.__doc__ is None:
+    cls.__doc__ = "%s(%s)" % (cls.__name__, ", ".join(f.name for f in opts.fields))
+```
+
+The second type is clarification comments. You're more likely to see or use these types of comments in your own source code when you want to remember something or refactor the code at a later point. Here is a Swift code snippet:
+
+```swift
+//
+//  CodeFileEditor.swift
+//  CodeEdit
+//
+//  Created by Pavel Kasila on 17.03.22.
+//
+
+import SwiftUI
+
+struct CodeFileEditor: View {
+    @ObservedObject var file: CodeFile
+
+    var body: some View {
+        EditorView(text: $file.text)
+    }
+}
+
+struct CodeFileEditor_Previews: PreviewProvider {
+    static var previews: some View {
+        CodeFileEditor(file: .init())
+    }
+}
+```
+
+Here is a PHP code snippet:
+
+```php
+class Todos 
+{
+    private $con = "";
+    private $user = "";
+
+    public function __construct($con, $user)
+    {
+        $this->con = $con;
+        $this->user = $user;
+    }
+
+    public function addTodo($todo_date, $todo_body)
+    {
+        $current_date = date("Y-m-d");
+
+        // Determine completion status based on whether the task date has passed
+        if ($current_date > $todo_date) {
+            $is_done = "yes";
+        } else {
+            $is_done = "no";
+        }
+
+        // Construct the query to store the new todo bound to the current user's account
+        $add_todo_sql = "INSERT INTO `todos` (`id`, `username`, `todo_body`, `todo_date`, `date_added`, `is_done`) VALUES (NULL, '$this->user', '$todo_body', '$todo_date', '$current_date', '$is_done')";
+
+        // Execute the query and handle potential database errors
+        if (!mysqli_query($this->con, $add_todo_sql)) {
+            echo "Error: " . $add_todo_sql . "<br>" . mysqli_error($this->con);
+        } else {
+            return true;
+        }
+    }
+}
+```
+
+What I tend to do is a mix of both. Some code will need clarification for reading sakes, and functions or classes would heavily benefit from a doc string explaining what it does and the parameters it might take in. Here is a JSX code snippet:
+
+```jsx
+/**
+ * Function that creates a React element.
+ * @param {object} config - The configuration object.
+ * @param {...any} children - The children of the element.
+ */
+function createElement(config, ...children) {
+    var props = {};
+    var propName;
+
+    if (config != null && typeof config === 'object') {
+        for (propName in config) {    
+            if (hasOwnProperty.call(config, propName) && !RESERVED_PROPS.hasOwnProperty(propName)) {
+                if (config[propName] === undefined && defaultProps !== undefined) {
+                    // Resolve default props
+                    props[propName] = defaultProps[propName];
+                } else {
+                    props[propName] = config[propName];
+                }
+            }
+        }
+    }
+
+    // Children can be more than one argument, and those are transferred onto
+    // the newly allocated props object.
+    const childrenLength = arguments.length - 2;
+
+    if (childrenLength === 1) {
+        props.children = children;
+    } else if (childrenLength > 1) {
+        const childArray = Array(childrenLength);
+
+        for (let i = 0; i < childrenLength; i++) {
+            childArray[i] = arguments[i + 2];
+        }
+
+        props.children = childArray;
+    }
+
+    return ReactElement(element.type, key, ref, self, source, owner, props);
+}
+
+/**
+ * Verifies the object is a ReactElement.
+ * See https://reactjs.org/docs/react-api.html#isvalidelement
+ * @param {?object} object
+ * @return {boolean} True if `object` is a ReactElement.
+ * @final
+ */
+export function isValidElement(object) {
+    return (
+        typeof object === 'object' &&
+        object !== null &&
+        object.$$typeof === REACT_ELEMENT_TYPE
+    );
+}
+```
+
+Where good code is self documenting is within its naming conventions. Here is another Python code snippet:
+
+```python
+def cfs(s, t):
+    # Calculates final sale of sales and tax.
+    return s * t
+
+# Sale price of $10
+s = 10.00
+
+# Tax is 13% of the sale price.
+t = 1.13
+
+# Final sale is sales times tax.
+fs = s * t
+```
+
+If I had code that had comments with poor naming convention, you can see how it's even harder to read this code than it would be if I did something with how I named everything. Here is the same code snippet but written in a better way:
+
+```python
+def calculate_final_sale(sale_price, tax):
+    return sale_price * tax
+
+sale = 10.00
+tax = 1.13
+
+final_sale = calculate_final_sale(sale, tax)
+```
+
+When naming variables or functions or classes, it's important to be very explicit with what that thing represents or does. This will eliminate your need for writing redundant comments. Here is a Java code snippet:
+
+```java
+/** Example of bad naming */
+int h; // hours of time elapsed
+
+/** Example of good naming */
+int hoursSinceModification;
+int hoursSinceCreation;
+int elapsedHoursInDays;
+```
+
+When it comes to writing good comments, Ellen Spurtus of the Stack Overflow blog has an amazing [article](https://stackoverflow.blog/2021/12/23/best-practices-for-writing-code-comments/) giving a detailed look into the best and worst practices for writing code comments. I recommend you read it, but I think the perfect way to sum it all up is number three, which is: if you can't write a clear comment, there may be a problem with your code. Try and make your code clear using naming conventions that are easy to read without comments, then use comments as a secondary way to add context. Here is another Python code snippet:
+
+```python
+def get_image_dimensions(file_or_path, close=False):
+    """
+    Return the (width, height) of an image, given an open file or a path. Set
+    'close' to True to close the file at the end if it is initially in an open
+    state.
+    """
+    from PIL import ImageFile as PillowImageFile
+
+    p = PillowImageFile.Parser()
+    if hasattr(file_or_path, "read"):
+        file = file_or_path
+        file_pos = file.tell()
+        file.seek(0)
+    else:
+        try:
+            file = open(file_or_path, "rb")
+        except OSError:
+            return (None, None)
+        close = True
+    try:
+        # Most of the time Pillow only needs a small chunk to parse the image
+        # and get the dimensions, but with some TIFF files Pillow needs to
+        # parse the whole file.
+        chunk_size = 1024
+        while 1:
+            data = file.read(chunk_size)
+            if not data:
+                break
+            try:
+                p.feed(data)
+            except zlib.error as e:
+                # ignore zlib complaining on truncated stream, just feed more
+                # data to parser (ticket #19457).
+                if e.args[0].startswith("Error -5"):
+                    pass
+                else:
+                    raise
+            if p.image:
+                return p.image.size
+        img = p.close()
+        if img is None:
+            # image may be truncated
+            return (None, None)
+        return img.size
+    except Exception:
+        # Fallback for any parsing or unexpected errors
+        return (None, None)
+    finally:
+        # Clean up and safely close file stream if required
+        if close:
+            try:
+                file.close()
+            except Exception:
+                pass
+```
+
+If it's still a little bit unclear after that, maybe it's time to tidy your code up a little bit. Here is another Python code snippet:
+
+```python
+# def calculate_final_sale(sale_price, tax):
+#    return sale_price * tax
+
+# sale = 10.00
+# tax = 1.13
+
+# final_sale = calculate_final_sale(sale, tax)
+```
+
+Oh, and don't comment out your code – just delete it. It's in version control anyway.
+
+### Guard Clauses
+
+`if` statements are the bread and butter of making smart code. However, it's never just one simple `if` this then that; it's usually something along the lines of `if` this then that, `else` this then that, then this, `else`... There is nothing inherently wrong with this type of setup, but it causes gigantic headaches when you have to look into a nested condition to add another condition elsewhere – elsewhere, get it? If I had this renew membership code right here, well, you can see how adding a condition onto this at a later point is pretty tough. So, they are subscribed, they are a lifetime member – okay, what if they're not? Okay, what if they're under 18 or over 18? This hurts my head. You have to use your cursor to keep track of what nested `if` statements you're in. This just makes things really really tough – for you game developers out there, I know especially you know the struggle. However, guard clauses make this much easier. Guard clauses allows you to structure your code much easier so you can read it from top to bottom. So when you write your code, you test for conditions first; if they come back negative, you simply `return` or `throw` an exception. The benefit of this is that it allows you to easily come back to your code and update it accordingly. No more using your cursor as some sort of makeshift bookmark. Device has an even more lengthier article about this showing how you can use guard clauses in an even leaner way by making a guard clause its home function – it's pretty impressive actually. As long as you can get this simple concept of using guard clauses to improve your functions, this will really make your code so much easier to come back to.
+
+### Single Responsibility Principle and Long Functions
+
+A jack of all trades is a master of none – who even said that? And I'm pretty sure that's only like half of the quote. There's just been so many times where I just jumped back into an old code base, saw that function name, and just cringed because I knew it was going to be a tough time to deal with – why? Because it's like a thousand lines long. A principle to follow is the single responsibility principle by Robert Martin, which defines that there should never be more than one reason for a class to change; in other words, every class should have only one responsibility – thanks Wikipedia for that little tidbit. This principle thrives when you're in the debugging stage. Errors are going to happen more often when you give a class or function multiple things to work on. However, if you let it only do one thing, then you're more likely to isolate the issue that is happening. Let's say I wanted to build an application where I generate an email and send it off to somebody. Realistically, the scope of this is small, so I could easily put it into one `function`. As the scope of my application changes and grows, like generating cool pictures for my emails, I now am finding unexpected errors and don't really know who to blame for it. There is no way that I will be taking responsibility for my actions. This way of thinking is really important if you have really long functions or classes, which is also where this principle helps with. In this instance, I could reduce the application into two parts: one can be generating the email and the other could be sending the email, by creating a generate email and send email function. It's easier to add on extra functionality at a later date. Also, when things go wrong – they always do – I know who to blame: it is always send email. Keep your functions and classes short; it makes it easier to digest and maintain. These three tips are just some ways you can improve your code – trust me, there's a lot more. Thanks so much for watching this.
