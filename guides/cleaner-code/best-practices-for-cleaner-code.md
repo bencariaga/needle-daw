@@ -1365,8 +1365,449 @@ Oh, and don't comment out your code – just delete it. It's in version control 
 
 ### Guard Clauses
 
-`if` statements are the bread and butter of making smart code. However, it's never just one simple `if` this then that; it's usually something along the lines of `if` this then that, `else` this then that, then this, `else`... There is nothing inherently wrong with this type of setup, but it causes gigantic headaches when you have to look into a nested condition to add another condition elsewhere – elsewhere, get it? If I had this renew membership code right here, well, you can see how adding a condition onto this at a later point is pretty tough. So, they are subscribed, they are a lifetime member – okay, what if they're not? Okay, what if they're under 18 or over 18? This hurts my head. You have to use your cursor to keep track of what nested `if` statements you're in. This just makes things really really tough – for you game developers out there, I know especially you know the struggle. However, guard clauses make this much easier. Guard clauses allows you to structure your code much easier so you can read it from top to bottom. So when you write your code, you test for conditions first; if they come back negative, you simply `return` or `throw` an exception. The benefit of this is that it allows you to easily come back to your code and update it accordingly. No more using your cursor as some sort of makeshift bookmark. Device has an even more lengthier article about this showing how you can use guard clauses in an even leaner way by making a guard clause its home function – it's pretty impressive actually. As long as you can get this simple concept of using guard clauses to improve your functions, this will really make your code so much easier to come back to.
+Here is a C++ code snippet:
+
+```cpp
+if (finalScore >= 90) {
+    cout << "You got A!" << endl;
+} else if (finalScore >= 80 && finalScore < 90) {
+    cout << "You got B!" << endl;
+} else if (finalScore >= 70 && finalScore < 80) {
+    cout << "You got C!" << endl;
+} else if (finalScore >= 60 && finalScore < 70) {
+    cout << "You got D!" << endl;
+} else {
+    cout << "You got F!" << endl;
+}
+```
+
+`if` statements are the bread and butter of making smart code. However, it's never just one simple `if` this then that; it's usually something along the lines of `if` this then that, `else` this then that, then this, `else`. Here is a C# code snippet:
+
+```csharp
+using System;
+
+namespace cSharpNestedStatement {
+    class Program {
+        static void Main() {
+            Console.WriteLine("Enter your Department");
+            string Department = (Console.ReadLine());
+
+            if (Department.ToUpper() == "IT" || Department.ToUpper() == "CSC") {
+                Console.WriteLine("Enter your Percentage");
+                int Percentage = int.Parse(Console.ReadLine());
+
+                if (Percentage >= 60) {
+                    Console.WriteLine("Enter your age");
+                    int Age = int.Parse(Console.ReadLine());
+
+                    if (Age < 50) {
+                        Console.WriteLine("You are eligible for this post");
+                    } else {
+                        Console.WriteLine("Your age is not suitable for the requirement");
+                    }
+                } else {
+                    Console.WriteLine("Your Percentage is not suitable for the requirement");
+                }
+            } else {
+                Console.WriteLine("Your qualification is not suitable for the requirement");
+            }
+        }
+    }
+}
+```
+
+Here is a PHP code snippet:
+
+```php
+function demotheme_add_admin() {
+    global $demotheme_themename, $demotheme_shortname, $demotheme_options;
+
+    if (isset($_GET['page']) && $_GET['page'] == basename(__FILE__)) {
+        if (isset($_REQUEST['action']) && 'save' == $_REQUEST['action']) {
+            foreach ($demotheme_options as $value) {
+                if ($value['type'] != 'image' && isset($value['id']) && isset($_REQUEST[ $value['id'] ])) {
+                    update_option( $value['id'], $_REQUEST[ $value['id'] ] );
+                }
+            }
+
+            foreach ($demotheme_options as $value) {
+                if (isset($value['id']) && isset( $_REQUEST[ $value['id'] ] )) {
+                    if ($value['id'] != SHORTNAME."_sidebar0" && $value['id'] != SHORTNAME."_ggfont0") {
+                        if (is_admin() && $value['type'] == 'sortable') { // if sortable type
+                            $sortable_array = serialize($_REQUEST[ $value['id'] ]);
+
+                            $sortable_data = $_REQUEST[ $value['id'].'_sort_data' ];
+                            $sortable_data_arr = explode(',', $sortable_data);
+                            $new_sortable_data = array();
+
+                            foreach ($sortable_data_arr as $key => $sortable_data_item) {
+                                if ($sortable_data_item != '') {
+                                    $new_sortable_data[] = $sortable_data_item;
+                                }
+                            }
+
+                            update_option( $value['id'], $new_sortable_data );
+                        } else if ($value['type'] == 'checkbox') { // if checkbox
+                            update_option( $value['id'], $new_sortable_data );
+                        } else { // if other
+                            update_option( $value['id'], $_REQUEST[ $value['id'] ] );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+There is nothing inherently wrong with this type of setup, but it causes gigantic headaches when you have to look into a nested condition to add another condition elsewhere – elsewhere, get it?
+
+Here is a JavaScript code snippet:
+
+```javascript
+function renewMembership(member) {
+    if (member.isSubscribed()) {
+        if(member.isLifeTimeMember()) {
+            return;
+        } else {
+            member.sendEmailNotification();
+        }
+    } else {
+        if (member.age < 18) {
+            return;
+        } else {
+            member.renew();
+        }
+    }
+}
+```
+
+If I had this renew membership code right here, well, you can see how adding a condition onto this at a later point is pretty tough. So, they are subscribed, they are a lifetime member – okay, what if they're not? Okay, what if they're under 18 or over 18? This hurts my head. You have to use your cursor to keep track of what nested `if` statements you're in.
+
+Here is another C# code snippet:
+
+```csharp
+#if !(UNITY_DASHBOARD_WIDGET || UNITY_WEBPLAYER || UNITY_WII || UNITY_WIIU || UNITY_NACL || UNITY_FLASH || UNITY_BLACKBERRY) // Disable under unsupported platforms.
+#if !UNITY_2019_1_OR_NEWER
+#define AK_ENABLE_TIMELINE
+#endif
+#if AK_ENABLE_TIMELINE
+
+//////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2020 Audiokinetic Inc. / All Rights Reserved
+//
+//////////////////////////////////////////////////////////////////////
+
+[System.Serializable]
+public class AkTimelineRtpcPlayableBehaviour : UnityEngine.Playables.PlayableBehaviour
+{
+    [UnityEngine.SerializeField]
+    private float value = 0.0f;
+
+    public AK.Wwise.RTPC RTPC { set; get; }
+    public bool setGlobally { set; get; }
+    public UnityEngine.GameObject gameObject { set; get; }
+
+    public override void ProcessFrame(UnityEngine.Playables.Playable playable, UnityEngine.Playables.FrameData frameData, object playerData)
+    {
+        base.ProcessFrame(playable, frameData, playerData);
+        if (RTPC == null)
+            return;
+
+        var obj = playerData as UnityEngine.GameObject;
+        if (obj != null)
+            gameObject = obj;
+
+        if (setGlobally)
+            RTPC.SetGlobalValue(value);
+        else if (gameObject)
+            RTPC.SetValue(gameObject, value);
+    }
+}
+
+public class AkTimelineRtpcPlayable : UnityEngine.Playables.PlayableAsset, UnityEngine.Timeline.ITimelineClipAsset
+{
+    public AK.Wwise.RTPC RTPC = new AK.Wwise.RTPC();
+    public bool setGlobally = false;
+    public AkTimelineRtpcPlayableBehaviour template = new AkTimelineRtpcPlayableBehaviour();
+
+    public void SetupClipDisplay()
+    {
+        #if UNITY_EDITOR
+        if (owningClip != null)
+            owningClip.displayName = RTPC.Name;
+        #endif
+    }
+
+    public UnityEngine.Timeline.TimelineClip owningClip { get; set; }
+
+    UnityEngine.Timeline.ClipCaps UnityEngine.Timeline.ITimelineClipAsset.clipCaps
+    {
+        get { return UnityEngine.Timeline.ClipCaps.Looping & UnityEngine.Timeline.ClipCaps.Extrapolation & UnityEngine.Timeline.ClipCaps.Blending; }
+    }
+
+    public override UnityEngine.Playables.Playable CreatePlayable(UnityEngine.Playables.PlayableGraph graph, UnityEngine.GameObject gameObject)
+    {
+        var playable = UnityEngine.Playables.ScriptPlayable<AkTimelineRtpcPlayableBehaviour>.Create(graph, template);
+        var b = playable.GetBehaviour();
+        b.RTPC = RTPC;
+        b.setGlobally = setGlobally;
+        b.gameObject = gameObject;
+        return playable;
+    }
+
+    #if UNITY_EDITOR
+    [UnityEditor.CustomEditor(typeof(AkTimelineRtpcPlayable))]
+    public class Editor : UnityEditor.Editor
+    {
+        private AkTimelineRtpcPlayable playable;
+        private UnityEditor.SerializedProperty RTPC;
+        private UnityEditor.SerializedProperty setGlobally;
+        private UnityEditor.SerializedProperty Behaviour;
+
+        public void OnEnable()
+        {
+            playable = target as AkTimelineRtpcPlayable;
+            if (playable)
+                playable.SetupClipDisplay();
+
+            RTPC = serializedObject.FindProperty("RTPC");
+            setGlobally = serializedObject.FindProperty("setGlobally");
+            Behaviour = serializedObject.FindProperty("template");
+        }
+
+        public override void OnInspectorGUI()
+        {
+            serializedObject.Update();
+
+            UnityEngine.GUILayout.Space(UnityEditor.EditorGUIUtility.standardVerticalSpacing);
+
+            using (new UnityEditor.EditorGUILayout.VerticalScope("box"))
+            {
+                UnityEditor.EditorGUILayout.PropertyField(RTPC, new UnityEngine.GUIContent("RTPC: "));
+                UnityEditor.EditorGUILayout.PropertyField(setGlobally, new UnityEngine.GUIContent("Set Globally: "));
+            }
+
+            if (Behaviour != null)
+                UnityEditor.EditorGUILayout.PropertyField(Behaviour, new UnityEngine.GUIContent("Animated Value: "), true);
+
+            if (playable)
+                playable.SetupClipDisplay();
+
+            serializedObject.ApplyModifiedProperties();
+        }
+    }
+
+    #endif //#if UNITY_EDITOR
+}
+
+#endif // AK_ENABLE_TIMELINE
+#endif // #if ! (UNITY_DASHBOARD_WIDGET || UNITY_WEBPLAYER || UNITY_WII || UNITY_WIIU || UNITY_NACL || UNITY_FLASH || UNITY_BLACKBERRY) // Disable under unsupported platforms.
+```
+
+This just makes things really really tough – for you game developers out there, I know especially you know the struggle. However, guard clauses make this much easier. Here are some JSX code snippets:
+
+```jsx
+const MyComponent: React.FC = () => {
+    const { loading, error, data } = useData();
+
+    if (loading) {
+        return <Spinner />;
+    }
+
+    if (error) {
+        return <Alert>{error.message}</Alert>;
+    }
+
+    if (isEmpty(data)) {
+        return <div>Data is empty</div>;
+    }
+
+    return <DataDisplay data={data} />;
+};
+```
+
+```jsx
+function getPayAmount() {
+    if (isDead) return deadAmount();
+    if (isSeparated) return separatedAmount();
+    if (isRetired) return retiredAmount();
+    return normalPayAmount();
+}
+```
+
+Guard clauses allows you to structure your code much easier so you can read it from top to bottom. So when you write your code, you test for conditions first; if they come back negative, you simply `return` or `throw` an exception. The benefit of this is that it allows you to easily come back to your code and update it accordingly. Here are the refactored versions of the featured code snippets:
+
+```cpp
+if (finalScore >= 90) {
+    cout << "You got A!" << endl;
+    return;
+}
+
+if (finalScore >= 80) {
+    cout << "You got B!" << endl;
+    return;
+}
+
+if (finalScore >= 70) {
+    cout << "You got C!" << endl;
+    return;
+}
+
+if (finalScore >= 60) {
+    cout << "You got D!" << endl;
+    return;
+}
+
+cout << "You got F!" << endl;
+```
+
+```csharp
+using System;
+
+namespace cSharpNestedStatement {
+    class Program {
+        static void Main() {
+            Console.WriteLine("Enter your Department");
+            string Department = Console.ReadLine();
+
+            if (Department.ToUpper() != "IT" && Department.ToUpper() != "CSC") {
+                Console.WriteLine("Your qualification is not suitable for the requirement");
+                return;
+            }
+
+            Console.WriteLine("Enter your Percentage");
+            int Percentage = int.Parse(Console.ReadLine());
+
+            if (Percentage < 60) {
+                Console.WriteLine("Your Percentage is not suitable for the requirement");
+                return;
+            }
+
+            Console.WriteLine("Enter your age");
+            int Age = int.Parse(Console.ReadLine());
+
+            if (Age >= 50) {
+                Console.WriteLine("Your age is not suitable for the requirement");
+                return;
+            }
+
+            Console.WriteLine("You are eligible for this post");
+        }
+    }
+}
+```
+
+```php
+function demotheme_add_admin() {
+    global $demotheme_themename, $demotheme_shortname, $demotheme_options;
+
+    if (!isset($_GET['page']) || $_GET['page'] != basename(__FILE__)) {
+        return;
+    }
+
+    if (!isset($_REQUEST['action']) || $_REQUEST['action'] != 'save') {
+        return;
+    }
+
+    foreach ($demotheme_options as $value) {
+        if (($value['type'] ?? null) == 'image' || !isset($value['id']) || !isset($_REQUEST[$value['id']])) {
+            continue;
+        }
+
+        update_option($value['id'], $_REQUEST[$value['id']]);
+    }
+
+    foreach ($demotheme_options as $value) {
+        if (!isset($value['id']) || !isset($_REQUEST[$value['id']])) {
+            continue;
+        }
+
+        if ($value['id'] == SHORTNAME . "_sidebar0" || $value['id'] == SHORTNAME . "_ggfont0") {
+            continue;
+        }
+
+        if (is_admin() && ($value['type'] ?? null) == 'sortable') {
+            $sortable_array = serialize($_REQUEST[$value['id']]);
+
+            $sortable_data = $_REQUEST[$value['id'] . '_sort_data'] ?? '';
+            $sortable_data_arr = explode(',', $sortable_data);
+            $new_sortable_data = array();
+
+            foreach ($sortable_data_arr as $sortable_data_item) {
+                if ($sortable_data_item === '') {
+                    continue;
+                }
+
+                $new_sortable_data[] = $sortable_data_item;
+            }
+
+            update_option($value['id'], $new_sortable_data);
+            continue;
+        }
+
+        if (($value['type'] ?? null) == 'checkbox') {
+            update_option($value['id'], $new_sortable_data ?? null);
+            continue;
+        }
+
+        update_option($value['id'], $_REQUEST[$value['id']]);
+    }
+}
+```
+
+```javascript
+function renewMembership(member) {
+    if (member.isSubscribed()) return;
+    if (member.isLifeTimeMember()) return;
+    if (member.age < 18) return;
+    member.renew();
+}
+```
+
+No more using your cursor as some sort of makeshift bookmark. There is an even more lengthier [article](https://deviq.com/design-patterns/guard-clause/) about this showing how you can use guard clauses in an even leaner way by making a guard clause its home function – it's pretty impressive actually. As long as you can get this simple concept of using guard clauses to improve your functions, this will really make your code so much easier to come back to.
 
 ### Single Responsibility Principle and Long Functions
 
-A jack of all trades is a master of none – who even said that? And I'm pretty sure that's only like half of the quote. There's just been so many times where I just jumped back into an old code base, saw that function name, and just cringed because I knew it was going to be a tough time to deal with – why? Because it's like a thousand lines long. A principle to follow is the single responsibility principle by Robert Martin, which defines that there should never be more than one reason for a class to change; in other words, every class should have only one responsibility – thanks Wikipedia for that little tidbit. This principle thrives when you're in the debugging stage. Errors are going to happen more often when you give a class or function multiple things to work on. However, if you let it only do one thing, then you're more likely to isolate the issue that is happening. Let's say I wanted to build an application where I generate an email and send it off to somebody. Realistically, the scope of this is small, so I could easily put it into one `function`. As the scope of my application changes and grows, like generating cool pictures for my emails, I now am finding unexpected errors and don't really know who to blame for it. There is no way that I will be taking responsibility for my actions. This way of thinking is really important if you have really long functions or classes, which is also where this principle helps with. In this instance, I could reduce the application into two parts: one can be generating the email and the other could be sending the email, by creating a generate email and send email function. It's easier to add on extra functionality at a later date. Also, when things go wrong – they always do – I know who to blame: it is always send email. Keep your functions and classes short; it makes it easier to digest and maintain. These three tips are just some ways you can improve your code – trust me, there's a lot more. Thanks so much for watching this.
+A jack of all trades is a master of none – who even said that? And I'm pretty sure that's only like half of the quote. There's just been so many times where I just jumped back into an old code base, saw that function name, and just cringed because I knew it was going to be a tough time to deal with – why? Because it's like a thousand lines long. A principle to follow is the single responsibility principle by Robert Martin, which defines that there should never be more than one reason for a class to change; in other words, every class should have only one responsibility – thanks Wikipedia for that little tidbit. This principle thrives when you're in the debugging stage. Errors are going to happen more often when you give a class or function multiple things to work on. However, if you let it only do one thing, then you're more likely to isolate the issue that is happening. Let's say I wanted to build an application where I generate an email and send it off to somebody.
+
+Here is a Python code snippet:
+
+```python
+def generate_and_send_email(subject, body, to_address):
+    import smtplib
+    from email.mime.text import MIMEText
+
+    msg = MIMEText(body)
+    msg['Subject'] = subject
+    msg['To'] = to_address
+    msg['From'] = 'cool@gmail.com'
+
+    s = smtplib.SMTP('smtp.gmail.com', 587)
+
+    s.ehlo()
+    s.send()
+
+generate_and_send_email('Hello', 'Hello World', 'coolio@gmail.com')
+```
+
+Realistically, the scope of this is small, so I could easily put it into one `function`. As the scope of my application changes and grows, like generating cool pictures for my emails, I now am finding unexpected errors and don't really know who to blame for it. There is no way that I will be taking responsibility for my actions. This way of thinking is really important if you have really long functions or classes, which is also where this principle helps with. In this instance, I could reduce the application into two parts: one can be generating the email and the other could be sending the email, by creating a generate email and send email function.
+
+Here is the refactored version of the same Python code snippet:
+
+```python
+def generate_email(subject, body):
+    return {
+        'subject': subject,
+        'body': body
+    }
+
+def send_email(to_email, email):
+    email.send(to_email)
+
+generate_email('Hello', 'World')
+send_email('lewis@coolio.com', generate_email('Hello', 'World'))
+```
+
+It's easier to add on extra functionality at a later date. Also, when things go wrong – they always do – I know who to blame: it is always send email. Keep your functions and classes short; it makes it easier to digest and maintain. These three tips are just some ways you can improve your code – trust me, there's a lot more. Thanks so much for watching this.
