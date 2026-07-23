@@ -1784,10 +1784,11 @@ def generate_and_send_email(subject, body, to_address):
     msg['To'] = to_address
     msg['From'] = 'cool@gmail.com'
 
-    s = smtplib.SMTP('smtp.gmail.com', 587)
-
-    s.ehlo()
-    s.send()
+    with smtplib.SMTP('smtp.gmail.com', 587) as s:
+        s.ehlo()
+        s.starttls()
+        s.login('cool@gmail.com', 'your_app_password')
+        s.send_message(msg)
 
 generate_and_send_email('Hello', 'Hello World', 'coolio@gmail.com')
 ```
@@ -1797,17 +1798,550 @@ Realistically, the scope of this is small, so I could easily put it into one `fu
 Here is the refactored version of the same Python code snippet:
 
 ```python
-def generate_email(subject, body):
-    return {
-        'subject': subject,
-        'body': body
-    }
+import smtplib
+from email.mime.text import MIMEText
 
-def send_email(to_email, email):
-    email.send(to_email)
+def generate_email(subject, body, from_address, to_address):
+    msg = MIMEText(body)
+    msg['Subject'] = subject
+    msg['From'] = from_address
+    msg['To'] = to_address
+    return msg
 
-generate_email('Hello', 'World')
-send_email('lewis@coolio.com', generate_email('Hello', 'World'))
+def send_email(email_message, smtp_user, app_password):
+    with smtplib.SMTP('smtp.gmail.com', 587) as server:
+        server.ehlo()
+        server.starttls()
+        server.login(smtp_user, app_password)
+        server.send_message(email_message)
+
+sender = 'cool@gmail.com'
+recipient = 'lewis@coolio.com'
+
+email = generate_email('Hello', 'World', sender, recipient)
+send_email(email, sender, 'your_app_password')
 ```
 
 It's easier to add on extra functionality at a later date. Also, when things go wrong – they always do – I know who to blame: it is always send email. Keep your functions and classes short; it makes it easier to digest and maintain. These three tips are just some ways you can improve your code – trust me, there's a lot more. Thanks so much for watching this.
+
+---
+
+## Best Practices For Writing Code Comments
+
+While there are many resources to help programmers write better code—such as books and static analyzers—there are few for writing better comments. While it's easy to measure the quantity of comments in a program, it's hard to measure the quality, and the two are not necessarily correlated. A bad comment is worse than no comment at all. Here are some rules to help you achieve a happy medium.
+
+> [Ed. note: While we take some time to rest up over the holidays and prepare for next year, we are re-publishing our top ten posts for the year. Please enjoy our favorite work this year and we’ll see you in 2022.]
+
+Famed MIT professor Hal Abelson said: "Programs must be written for people to read and only incidentally for machines to execute." While he may have purposely understated the importance of running code, he is spot on that programs have two very different audiences. Compilers and interpreters ignore comments and find all syntactically correct programs equally easy to understand. Human readers are very different. We find some programs harder to understand than others, and we look to comments to help us make sense of them.
+
+While there are many resources to help programmers write better code—such as books and static analyzers—there are few for writing better comments. While it's easy to measure the quantity of comments in a program, it's hard to measure the quality, and the two are not necessarily correlated. A bad comment is worse than no comment at all. As Peter Vogel has written:
+
+> Writing and then maintaining comments is an expense.
+> Your compiler doesn't check your comments so there is no way to determine that comments are correct.
+> You are, on the other hand, guaranteed that the computer is doing exactly what your code is telling it to.
+
+While all of these points are true, it would be a mistake to go to the other extreme and never write comments. Here are some rules to help you achieve a happy medium:
+
+1. Comments should not duplicate the code.
+2. Good comments do not excuse unclear code.
+3. If you can't write a clear comment, there may be a problem with the code.
+4. Comments should dispel confusion, not cause it.
+5. Explain unidiomatic code in comments.
+6. Provide links to the original source of copied code.
+7. Include links to external references where they will be most helpful.
+8. Add comments when fixing bugs.
+9. Use comments to mark incomplete implementations.
+
+The rest of this article explains each of these rules, providing examples and explaining how and when to apply them.
+
+### Rule 1: Comments should not duplicate the code
+
+Many junior programmers write too many comments because they were trained to do so by their introductory instructors. I've seen students in upper-division computer science classes add a comment to each closed brace to indicate what block is ending:
+
+```java
+if (x > 3) {
+   …
+} // if
+```
+
+I've also heard of instructors requiring students to comment every line of code. While this may be a reasonable policy for extreme beginners, such comments are like training wheels and should be removed when bicycling with the big kids.
+
+Comments that add no information have negative value because they:
+
+* add visual clutter
+* take time to write and read
+* can become out-of-date
+
+The canonical bad example is:
+
+```c
+i = i + 1;         // Add one to i
+```
+
+It adds no information whatsoever and incurs a maintenance cost.
+
+Policies requiring comments for every line of code have been rightly ridiculed on Reddit:
+
+```java
+// create a for loop // <-- comment
+for // start for loop
+(   // round bracket
+    // newline
+int // type for declaration
+i    // name for declaration
+=   // assignment operator for declaration
+0   // start value for i
+```
+
+### Rule 2: Good comments do not excuse unclear code
+
+Another misuse of comments is to provide information that should have been in the code. A simple example is when someone names a variable with a single letter and then adds a comment describing its purpose:
+
+```java
+private static Node getBestChildNode(Node node) {
+    Node n; // best child node candidate
+    for (Node node: node.getChildren()) {
+        // update n if the current state is better
+        if (n == null || utility(node) > utility(n)) {
+            n = node;
+        }
+    }
+    return n;
+} 
+```
+
+The need for comments could be eliminated with better variable naming:
+
+```java
+private static Node getBestChildNode(Node node) {
+    Node bestNode;
+    for (Node currentNode: node.getChildren()) {
+        if (bestNode == null || utility(currentNode) > utility(bestNode)) {
+            bestNode = currentNode;
+        }
+    }
+    return bestNode;
+} 
+```
+
+As Kernighan and Plauger wrote in *The Elements of Programming Style*, "Don't comment bad code — rewrite it."
+
+### Rule 3: If you can't write a clear comment, there may be a problem with the code
+
+The most infamous comment in the Unix source code is "You are not expected to understand this," which appeared before some hairy context-switching code. Dennis Ritchie later explained that it was intended "in the spirit of 'This won't be on the exam,' rather than as an impudent challenge." Unfortunately, it turned out that he and co-author Ken Thompson didn't understand it themselves and later had to rewrite it.
+
+This brings to mind Kernighan's Law:
+
+> Debugging is twice as hard as writing the code in the first place. Therefore, if you write the code as cleverly as possible, you are, by definition, not smart enough to debug it.
+
+Warning readers away from your code is like turning on your car's hazard lights: an admission that you're doing something you know is illegal. Instead, rewrite the code to something you understand well enough to explain or, better yet, that is straightforward.
+
+### Rule 4: Comments should dispel confusion, not cause it
+
+No discussion of bad comments would be complete without this story from Steven Levy's *Hackers: Heroes of the Computer Revolution*:
+
+> [Peter Samson] was particularly obscure in refusing to add comments to his source code explaining what he was doing at a given time. One well-distributed program Samson wrote went on for hundreds of assembly-language instructions, with only one comment beside an instruction that contained the number 1750. The comment was RIPJSB, and people racked their brains about its meaning until someone figured out that 1750 was the year Bach died, and that Samson had written an abbreviation for Rest In Peace Johann Sebastian Bach.
+
+While I appreciate a good hack as much as the next person, this is not exemplary. If your comment causes confusion instead of dispelling it, remove it.
+
+### Rule 5: Explain unidiomatic code in comments
+
+It's a good idea to comment code that someone else might consider unneeded or redundant, such as this code from App Inventor (the source of all of my positive examples):
+
+```java
+final Object value = (new JSONTokener(jsonString)).nextValue();
+// Note that JSONTokener.nextValue() may return
+// a value equals() to null.
+if (value == null || value.equals(null)) {
+    return null;
+}
+```
+
+Without the comment, someone might "simplify" the code or view it as a mysterious but essential incantation. Save future readers time and anxiety by writing down why the code is needed.
+
+A judgment call needs to be made as to whether code requires explanation. When learning Kotlin, I encountered code in an Android tutorial of the form:
+
+```kotlin
+if (b == true)
+```
+
+I immediately wondered whether it could be replaced with:
+
+```kotlin
+if (b)
+```
+
+as one would do in Java. After a little research, I learned that nullable Boolean variables are explicitly compared to true in order to avoid an ugly null check:
+
+```kotlin
+if (b != null && b)
+```
+
+I recommend not including comments for common idioms unless writing a tutorial specifically for novices.
+
+### Rule 6: Provide links to the original source of copied code
+
+If you're like most programmers, you sometimes use code that you find online. Including a reference to the source enables future readers to get the full context, such as:
+
+* what problem was being solved
+* who provided the code
+* why the solution is recommended
+* what commenters thought of it
+* whether it still works
+* how it can be improved
+
+For example, consider this comment:
+
+```java
+/** Converts a Drawable to Bitmap. via https://stackoverflow.com/a/46018816/2219998. */
+```
+
+Following the link to the answer reveals:
+
+* The author of the code is Tomáš Procházka, who is in the top 3% on Stack Overflow.
+* One commenter provides an optimization, already incorporated into the repo.
+* Another commenter suggests a way to avoid an edge case.
+
+Contrast it with this comment (slightly altered to protect the guilty):
+
+```java
+// Magical formula taken from a stackoverflow post, reputedly related to
+// human vision perception.
+return (int) (0.3 * red + 0.59 * green + 0.11 * blue);
+```
+
+Anyone looking to understand this code is going to have to search for the formula. Pasting in the URL is much quicker than later finding the reference.
+
+Some programmers may be reluctant to indicate that they did not write code themselves, but reusing code can be a smart move, saving time and giving you the benefit of more eyeballs. Of course, you should never paste in code that you don't understand.
+
+People copy a lot of code from Stack Overflow questions and answers. That code falls under Creative Commons licenses requiring attribution. A reference comment satisfies that requirement.
+
+Similarly, you should reference tutorials that were helpful, so they can be found again and as thanks to their author:
+
+```java
+// Many thanks to Chris Veness at http://www.movable-type.co.uk/scripts/latlong.html
+// for a great reference and examples.
+```
+
+### Rule 7: Include links to external references where they will be most helpful
+
+Of course, not all references are to Stack Overflow. Consider:
+
+```java
+// http://tools.ietf.org/html/rfc4180 suggests that CSV lines
+// should be terminated by CRLF, hence the \r\n.
+csvStringBuilder.append("\r\n");
+```
+
+Links to standards and other documentation can help readers understand the problem your code is solving. While this information may be somewhere in a design document, a well-placed comment gives readers the pointer when and where it is most needed. In this case, following the link indicates that RFC 4180 has been updated by RFC 7111—useful information.
+
+### Rule 8: Add comments when fixing bugs
+
+Comments should be added not just when initially writing code but also when modifying it, especially fixing bugs. Consider this comment:
+
+```java
+  // NOTE: At least in Firefox 2, if the user drags outside of the browser window,
+  // mouse-move (and even mouse-down) events will not be received until
+  // the user drags back inside the window. A workaround for this issue
+  // exists in the implementation for onMouseLeave().
+  @Override
+  public void onMouseMove(Widget sender, int x, int y) { .. }
+```
+
+Not only does the comment help the reader understand the code in the current and referenced methods, it is helpful for determining whether the code is still needed and how to test it.
+
+It can also be helpful to reference issue trackers:
+
+```java
+// Use the name as the title if the properties did not include one (issue #1425)
+```
+
+While git blame can be used to find the commit in which a line was added or modified, commit messages tend to be brief, and the most important change (e.g., fixing issue #1425) may not be part of the most recent commit (e.g., moving a method from one file to another).
+
+### Rule 9: Use comments to mark incomplete implementations
+
+Sometimes it's necessary to check in code even though it has known limitations. While it can be tempting not to share known deficiencies in one's code, it is better to make these explicit, such as with a TODO comment:
+
+```java
+// TODO(hal): We are making the decimal separator be a period, 
+// regardless of the locale of the phone. We need to think about 
+// how to allow comma as decimal separator, which will require 
+// updating number parsing and other places that transform numbers 
+// to strings, such as FormatAsDecimal
+```
+
+Using a standard format for such comments helps with measuring and addressing technical debt. Better yet, add an issue to your tracker, and reference the issue in your comment.
+
+I hope the above examples have shown that comments don't excuse or fix bad code; they complement good code by providing a different type of information. As Stack Overflow co-founder Jeff Atwood has written, "Code Tells You How, Comments Tell You Why."
+
+Following these rules should save you and your teammates time and frustration.
+
+That said, I'm sure these rules aren't exhaustive and look forward to seeing suggested additions in (where else?) the comments.
+
+---
+
+## Putting Comments In Code: The Good, The Bad, And The Ugly
+
+**Bill Sourour**  
+
+---
+
+> Clint Eastwood in …
+
+Stop me if you’ve heard this one before…
+
+> “Good code is self-documenting.”
+
+In 20+ years of writing code for a living, this is the one phrase I’ve heard the most.
+
+It’s cliché.
+
+And like many clichés, it has a kernel of truth to it. But this truth has been so abused that most people who utter the phrase have no idea what it really means.
+
+Is it true? Yes.
+
+Does it mean you should never comment your code? No.
+
+In this article we’ll look at the good, the bad, and the ugly when it comes to commenting your code.
+
+For starters, there are really two different types of code comments. I call them **documentation comments** and **clarification comments**.
+
+## Documentation Comments
+
+Documentation comments are intended for anyone who is likely to consume your source code, but not likely to read through it. If you are building a library or framework that other developers will use, you need some form of API documentation.
+
+The further removed from the source code your API documentation is, the more likely it is to become outdated or inaccurate over time. A good strategy to mitigate this is to embed the documentation directly into the code and then use a tool to extract it.
+
+Here’s an example of a documentation comment from a popular JavaScript library called Lodash.
+
+If you compare these comments to their online documentation, you’ll see it’s an exact match.
+
+If you write documentation comments you should ensure that they follow a consistent standard and that they are easily distinguishable from any inline clarification comments you may also want to add. Some popular and well supported standards and tools include JSDoc for JavaScript, DocFx for dotNet, and JavaDoc for Java.
+
+The downside of these kinds of comments is that they can make your code very “noisy” and harder to read for anyone who is actively involved in maintaining it. The good news is that most code editors support “code folding” which allows us to collapse the comments so we can focus on the code.
+
+## Clarification Comments
+
+Clarification comments are intended for anyone (including your future self) who may need to maintain, refactor, or extend your code.
+
+Often, a clarification comment is a code smell. It tells you that your code is too complex. You should strive to remove clarification comments and simplify the code instead because, “good code is self-documenting.”
+
+Here’s an example of a bad — though very entertaining — clarification comment.
+
+```php
+/* 
+ * Replaces with spaces 
+ * the braces in cases 
+ * where braces in places 
+ * cause stasis.
+**/ 
+$str = str_replace(array("\{","\}")," ",$str);
+```
+
+Rather than decorating a slightly confusing statement with a clever rhyme — in amphibrach dimeter, no less — the author would have been far better off spending time on a function that makes the code itself easier to read and understand. Maybe a function named, `removeCurlyBraces` called from another function named `sanitizeInput`?
+
+Don’t get me wrong, there are times — especially when you are slogging through a crushing workload — where injecting a bit of humor can be good for the soul. But when you write a funny comment to make up for bad code, it actually makes people less likely to refactor and fix the code later.
+
+Do you really want to be the one responsible for robbing all future coders of the joy of reading that clever little rhyme? Most coders would chuckle and move on, ignoring the code smell.
+
+There are also times when you come across a comment that is redundant. If the code is already simple and obvious, there’s no need to add a comment.
+
+Like, don’t do this nonsense:
+
+```c
+/*
+set the value of the age integer to 32
+*/
+int age = 32;
+```
+
+Still, there are times when no matter what you do to the code itself, a clarification comment is still warranted.
+
+Usually this happens when you need to add some context to a non-intuitive solution.
+
+Here’s a good example from Lodash:
+
+```js
+function addSetEntry(set, value) {   
+  /* 
+   Don't return `set.add` because it's not chainable in IE 11.
+  */  
+  set.add(value);    
+  return set;  
+}
+```
+
+There are also times when — after a lot of thought and experimentation — it turns out that the seemingly naive solution to a problem is actually the best. In those scenarios it is almost inevitable that some other coder will come around thinking they are much smarter than you are and start messing with the code, only to discover that your way was the best way all along.
+
+Sometimes that other coder is your future self.
+
+In those cases, it’s best to save everyone the time and embarrassment and leave a comment.
+
+The following mock-comment captures this scenario perfectly:
+
+```java
+/**
+Dear maintainer:
+ 
+Once you are done trying to 'optimize' this routine,
+and have realized what a terrible mistake that was,
+please increment the following counter as a warning
+to the next guy:
+ 
+total_hours_wasted_here = 42
+**/
+```
+
+Again, the above is more about being funny than being helpful. But you SHOULD leave a comment warning others not to pursue some seemingly obvious “better solution,” if you’ve already tried and rejected it. And when you do, the comment should specify what solution you tried and why you decided against it.
+
+Here’s a simple example in JavaScript:
+
+```js
+/* 
+don't use the global isFinite() because it returns true for null values
+*/
+Number.isFinite(value)
+```
+
+## The Ugly
+
+So, we’ve looked at the good and the bad, but what about the ugly?
+
+Unfortunately, there are times in any job where you’ll find yourself frustrated and when you write code for a living, it can be tempting to vent that frustration in code comments.
+
+Work with enough code bases and you’ll come across comments that range from cynical and depressing to dark and mean spirited.
+
+Things like the seemingly harmless…
+
+```c
+/*
+This code sucks, you know it and I know it.  
+Move on and call me an idiot later.
+*/
+```
+
+…to the downright mean
+
+```java
+/* 
+Class used to workaround Richard being a f***ing idiot
+*/
+```
+
+These things may seem funny or may help release a bit of frustration in the moment, but when they make it into production code they end up making the coder who wrote them and their employer look unprofessional and bitter.
+
+---
+
+## Guard Clause Design Pattern
+
+Complexity in code makes it harder to understand what the code is doing. The smallest unit of our code tends to be the function or method. You should be able to look at a given function and quickly determine what it's doing. This tends to be much easier if the function is small, well-named, and focused. One factor that's constantly working against simplicity is conditional complexity, most often taking the form of `if` and `switch` statements. When not properly managed, these two constructs can quickly cause functions to shift from simple and easily understood to long, obtuse, and scary. One way to reduce some of the complexity is through the use of guard clauses.
+
+A guard clause is simply a check that immediately exits the function, either with a return statement or an exception. If you're used to writing functions that check to ensure everything is valid for the function to run, then you write the main function code, and then you write `else` statements to deal with error cases, this involves inverting your current workflow. The benefit is that your code will tend to be shorter and simpler, and less deeply indented.
+
+An example of a function that does not use guard clauses:
+
+```csharp
+public void Subscribe(User user, Subscription subscription, Term term)
+{
+    if (user != null)
+    {
+        if (subscription != null)
+        {
+            if (term == Term.Annually)
+            {
+                // subscribe annually
+            }
+            else if (term == Term.Monthly)
+            {
+                // subscribe monthly
+            }
+            else
+            {
+                throw new InvalidEnumArgumentException(nameof(term));
+            }
+        }
+        else
+        {
+            throw new ArgumentNullException(nameof(subscription));
+        }
+    }
+    else
+    {
+        throw new ArgumentNullException(nameof(user));
+    }
+}
+```
+
+This code can be refactored to eliminate the need for the `else` clauses. This is accomplished by simply inverting the logic of the `if` statements and putting the exception throwing statements inside of these `if` statements. The result looks like this:
+
+```csharp
+public void Subscribe2(User user, Subscription subscription, Term term)
+{
+    if (user == null)
+    {
+        throw new ArgumentNullException(nameof(user));
+    }
+    if (subscription == null)
+    {
+        throw new ArgumentNullException(nameof(subscription));
+    }
+    if (term == Term.Annually)
+    {
+        // subscribe annually
+    }
+    else if (term == Term.Monthly)
+    {
+        // subscribe monthly
+    }
+    else
+    {
+        throw new InvalidEnumArgumentException(nameof(term));
+    }
+}
+```
+
+The checks for `null` and common behavior of throwing a particular type of exception are clearly a violation of the DRY principle. This code can be pulled out into a helper method:
+
+```csharp
+public static class Guard
+{
+    public static void AgainstNull(object argument, string argumentName)
+    {
+        if (argument == null)
+        {
+            throw new ArgumentNullException(argumentName);
+        }
+    }
+    public static void AgainstInvalidTerms(Term term, string argumentName)
+    {
+        // note: currently there are only two enum options
+        if (term != Term.Annually &&
+            term != Term.Monthly)
+        {
+            throw new InvalidEnumArgumentException(argumentName);
+        }
+    }
+}
+```
+
+These helper guard methods can then be called without the need to even include any `if` statements in the calling function, since if an exception occurs it will bubble up and out of the original function. Now the original function can be updated to look like this:
+
+```csharp
+public void Subscribe3(User user, Subscription subscription, Term term)
+{
+    Guard.AgainstNull(user, nameof(user));
+    Guard.AgainstNull(subscription, nameof(subscription));
+    Guard.AgainstInvalidTerms(term, nameof(term));
+
+    if (term == Term.Annually)
+    {
+        // subscribe annually
+        return;
+    }
+    // subscribe monthly
+}
+```
+
+Over time you can continue to add additional `Guard` helper methods for any other common cases you need to check for, such as empty strings, negative numbers, invalid enum values, etc.
+
+---
