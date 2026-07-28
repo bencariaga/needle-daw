@@ -6,22 +6,6 @@ This guide covers TypeScript compiler performance, V8 engine optimizations, obje
 
 ---
 
-## Making JavaScript Blazingly Fast
-
-We've all probably seen code that looks something like this, in which an `object` is created if `Ops` is not provided, and then we create this `config` option as a series of merges between a brand new empty `object`, the `default` values, and the `options` passed in. There's also other variations of this exact same thing; you can think of `prop` spreading and `React` and all that. There's always some form of `object` creation or spreading or copying that goes on in JavaScript. It's very frequent. I don't know what it is, but I emotionally can't handle seeing `objects` ever being created, even in like the medium path—not even the hot path—and let's do an entire video why that hurts me. Okay, why that hurts me deep down. And yes, you'll notice that there's some crap all over my hoodie. I was making some dough with my kids for their volcano project, okay, so this is called being a dad. Okay, this is a dad bod dad life. Just between me and you, I even get a little bit like whenever I use a `Array.map` or `filter`, because I know I'm creating a `closure`, I know I'm creating a new `array`, okay, and it does hurt me a little bit. I know it's silly, but it does; for me, it hurts.
-
-All right, so let's actually look at this code for a quick second. So what is going on here? Well, what's actually happening is we're creating an empty `object`, then we're going to merge all the keys of our `default` values into this `object`. Now this is done obviously in C++ so it's pretty fast, but nonetheless key references and value references have to be stored now in this new `object` container, and after that all the `options` from the past and option then have to be stored in there as well and overwritten. Now this `object` has to live, but how long does it have to live? Well, V8 has this algorithm called `Mark` and `sweep`; if you want to know more about `Mark` and `sweep` and how it exactly works, you can check the description down below. And as you scroll down to that link, why aren't you hitting the like button on the way down? It's so convenient, it's there, it's like literally it's right there, so just press it, okay. Back to code—obviously we also create a `closure` here in which closes over the convict value and any other values that are above this `function` that you refer to inside of this `closure`. So that means we probably have some sort of `function` or `Arrow function` `object` that gets created; we get some sort of `closure` that's wrapping the values that is the container of the things that are created. We also get this many `objects` being created right here; all of these have to be held onto V8 and their life cycles have to be determined when they can be cleaned up. It's a lot of stuff. Now you hopefully see why `objects` and copying emotionally hurts me. But seriously, man, it's functional, you and you're functional—okay, that's what I have to say. That's not too much, is that the part that I just finally crossed the line? "I will unsubscribe from this Channel right now." Okay, do it then, re-hit that button, and you can too. Who's not even subscribed? Go ahead, press it right now.
-
-Let's make an experiment in which we test the performance of garbage collection and creation. It's pretty darn simple. First off, this `function` just creates new `objects` either with five properties or ten properties, depending on what value I pass in up here. The fourth argument we'll tackling the fifth, given the fourth intercede argument into this program. After that, I have this little copying `function` that goes on right here that actually just passes the `props` from one of these `objects` to another `object`. So instead of just explicitly copying, I'm moving over properties one at a time. Obviously this looks way less efficient than three dots `spread`—it ship it. Lastly, I created this very simple `Object` `Store` in which if you try to `get` and there's some items left, we'll grab and use an item out of the pool, and when you're done using it, `call` this `function` and it will `return` those items one at a time back into the pool, increasing of course the length right there.
-
-Based on Prop count, we either create an `object` `store` with the factory `function` of `object` prop 10 and we have a copying `function` `copy` 10 or `copy` five, okay, so you kind of see what's happening here. And lastly, the kind of the Crux of this experiment—even though I think lastly I set it up there but anyways—this is kind of like the Crux of the experiment: either we `spread` the prop or we cache this `object` and we keep track of its life cycle and we move the `props` over one at a time and `copy` them into new places. After that we just do something pretty dang simple: every 100 milliseconds I'm gonna go and I'm going to release all the `objects` I have created up to this point and either release them back into the `object` pool or just simply erase references to them and let garbage collection handle them later. And then right here I create about a hundred `objects` at a time and I increment my total count by 100 `objects`, and if 100 milliseconds gone by we do the thing you've already heard about that, and then we just run—we run until `collect` has been called a certain amount of times and then it will stop. Hopefully that all makes sense. I know that was quick, but there's a point to this experiment, right? Either A, I create a new `object` and then `spread` it into new `objects` over and over again, or B, I create a new `object` whenever I don't have any more inside my `object` `store` and then `spread` `props` into it one at a time via a `function` I `call` `copy` five or ten. All right, let's get to the results. Let's get to the results. I know you want to see them, so what I'm going to run here of course is going to be style zero, that means just use prop spreading. Uh, we're gonna do 200 runs through that 100 millisecond and we're going to use 10 prop `objects`. All right, so let's look at the results right here. We ran for effectively 20 seconds, we created this many `objects` and we had about 4,600 `objects` per millisecond created—that's pretty damn fast, or could be fast. All right, let's do it again except for this time let's use style one. Again we ran for an extra couple milliseconds right there, we literally created almost 10 times the amount of `objects`, or in other words reused those `objects`, which ended up meaning that we were doing about 24.6 thousand `objects` per millisecond. Yes, I do know that was a micro Benchmark ran on my computer and right now I'm listening to weed music in my headset while we were running those, but when it comes to these type of benchmarks if they were close at all I would have been a lot more worried and I would have probably re-ran them or did something, but it really shows that it doesn't matter that much. But we're talking six, seven, eight X faster, so directionally it is significantly faster to not let V8 use the garbage collection mechanism if you do not have to. So I'm actually going to rerun this again but this time with the inspector attached and we're going to do 2000 so runs for a long time—approximately 200 seconds. All right, so let's just start recording. Obviously we're on the profiler tab so we can kind of see what's happening within our program. All right, when we stop it, what you're going to see is all these little gray lines here and each one of those gray lines represent garbage collection. While garbage collection is running, your program cannot do anything. Yes, there are some scavenged and some various things that V8 can do off thread, but this part is just like "sorry, you're done, you're stopped, you can't do anything." And when you highlight over it you'll notice something that the self time of this one `function` is 19 milliseconds, but the aggregated total time of all these `functions` is almost seven seconds, and we let this thing run for like what, nine and a half seconds? That means we're only running about 22% of the time; the rest of time is garbage collection. All right, let's rerun it but this time with our little `object` pooling strategy. Jump back over here, re-record this sweetness. Yes, I'm using a mouse, don't tell my mother, okay, I don't think she would like that. Boom. What do you see here? You don't see very much garbage time. Who knows what happened right here, obviously something went wrong there, but nonetheless like very little anything is going on within the program. And look at this: a huge amount of time is spent within this right here—we spent a lot of time 500 milliseconds recollecting these `objects`, but that is certainly better than the seven seconds spent garbage collecting in the other program.
-
-All right, so before you just run out there and start implementing these things, okay, I want you to hold on. Okay, I want you to hold on. I want you to listen to me for a second. Okay, listen to me. Do you see how crispy that Camel looks right here? Why do I look so blurry? Nobody even knows. I suck at AV, okay, I suck at it. So first thing you need to know is that obviously it is a lot faster, but you've got to put it in terms of something that makes more sense, right? If your program is doing a lot of stuff, is garbage collection really affecting it? So profiling it would be a very first good step. How much time proportionally are you spending in garbage collection? Is a 10% win worth some complication? It very well could be if you have hundreds of servers running in production; a 10% win is real money. But personally I would not probably do anything like this if it's not on the server or in a library, because the library you tend to know the life cycle of your `objects`; you're kind of guaranteeing that no one on the outside has access to them, you know what you're doing. Also on the server you could imagine something like `fastify`—it has these request response bodies that it's constantly dishing out; a simple caching of those `objects` could be a really good performance win for `fastify`. Somebody tweet Mateo right now, don't say it's from me—you can take credit, okay, you can take credit and give them this great idea. But again, I do want to say that this strategy is very complicated and should not be your first reach for Server performance. It should be one of your later reaches. Profile your server, find out what's slow, fix the slow; if that's not working, start looking at memory. So I actually have used this strategy more than once at Netflix. I recently improved the performance of a tool by about 50% by ditching `Promise`s which create tons of memory and instead having a series of defined `function`s as like a kind of like this step that you'd walk through, and it's because with `Promise`s I was spending about 20% of the time in garbage collection, and so by just removing that the program flew so dang fast. And of course `Promise`s there's also other problems with it and performance, but you get the idea.
-
-I hope that you enjoyed this. I know this was a fairly technical one. Tell me what you think about it, because I often don't show that much code—do you like it? Did you hit the Subscribe button? Have you pressed the like button? Are you sending me those algorithmic signs yes or no? And have you joined the Discord? If you haven't joined the Discord, you're weak. Probably even see you on Twitch; you probably are off there flapping your gums telling me all about why Go is the greatest language. I mean it's a pretty good language, it's pretty good, I'd give it two thumbs up. The name is ThePrimeagen.
-
----
-
 ## Avoid This TypeScript Performance Killer
 
 If your TypeScript suddenly is building really slow, then watch this video.
@@ -73,6 +57,98 @@ And if you find it helpful, then follow me for more TypeScript tips.
 
 ---
 
+## Nameless HTML Tags in React.js (React Fragments)
+
+Just like any well-maintained library, React has evolved over time, and one great feature that it got is the support for fragments. So in this lesson, we will look at what is the motivation for this feature and how it works in React. So let's go.
+
+### Without React Fragments
+
+Here is the JSX code:
+
+```jsx
+export default function App() {
+    return (
+        <>
+            <div>
+                Hello Fam!
+            </div>
+            <div>
+                How are you today?
+            </div>
+        </>
+    );
+}
+```
+
+Because what our component wants to render is a return value within JavaScript, conventionally it must be a single value. For example, it can be a single `div` containing some simple text. However, if you want two `div`s side by side for this particular component, we cannot do that because then we would be returning two values. You could return an array, but two values by themselves are not something that makes sense and therefore are a compile error.
+
+Now, a simple solution can be to wrap it in another container, and that's what people used to do before fragments. So we could contain these two `div`s within another `div`, and now we are back to returning a single element. Now, of course, if we were to inspect the running application right now, you can see that the two `div`s "hello fam" and "how are you today" are being wrapped by this new container `div`. This wrapping in other containers is not ideal because this can break existing CSS selectors, and that is why fragments were introduced.
+
+### With React Fragments
+
+This JSX code can be refactored in 3 ways:
+
+#### 1. Using React.Fragment
+
+```jsx
+import React from 'react';
+
+export default function App() {
+    return (
+        <React.Fragment>
+            <div>
+                Hello Fam!
+            </div>
+            <div>
+                How are you today?
+            </div>
+        </React.Fragment>
+    );
+}
+```
+
+#### 2. Using Fragment
+
+```jsx
+import { Fragment } from 'react';
+
+export default function App() {
+    return (
+        <Fragment>
+            <div>
+                Hello Fam!
+            </div>
+            <div>
+                How are you today?
+            </div>
+        </Fragment>
+    );
+}
+```
+
+#### 3. Using Nameless HTML Tags (Recommended)
+
+```jsx
+export default function App() {
+    return (
+        <>
+            <div>
+                Hello Fam!
+            </div>
+            <div>
+                How are you today?
+            </div>
+        </>
+    );
+}
+```
+
+The fragment is a special component provided by React which we can bring in from the `react` module. Then, instead of wrapping the two `div`s with another `div`, we can wrap them in this `Fragment` component. Now within the DevTools, you can see that that annoying container `div` goes away, and our component is rendering two simple `div`s as we wanted to do initially.
+
+Now, this is actually such a useful and powerful feature that there is a special syntax in JSX for this purpose. We can actually get rid of the `Fragment` component that we just imported and create JSX tags without any element names (`<>` and `</>`). This is an implicit import to the `Fragment` component that we saw previously. So this is exactly the same at runtime as the code before, but this is just the more conventional, neat shorthand syntax for creating fragments.
+
+---
+
 ## Memory Leaks in JavaScript
 
 A memory leak is a programming language term used when a program holds on to memory that it doesn't intend to use anymore. Just like a water leak wastes water, a memory leak wastes memory. A memory leak can slow down a program as it continues to request more and more system resources, and over time it can lead to an out of memory error, causing the program to crash. To demonstrate a memory leak, consider a simple `function` that allocates a lot of memory. It creates an `array` of 2500 items, where each item is a heavy item, which itself is an `array` of a hundred thousand items filled with the bank Emoji. Allocating memory by itself is not going to be a memory leak, but holding on to a value after you are done with it is a memory leak. For example, if all that we cared about was to read the `length` of the result, after we are done with that reading, we should get rid of the result as we no longer need that value anymore. If we don't do that and just keep creating more variables for more local locations and not getting rid of those variables, then we will eventually run out of memory. Let's demonstrate that by executing this code. You can see that we can allocate memory and we can read the `length` of the results. However, now you can see that the JavaScript runtime is struggling and in fact it will exit with an out of memory error. If we scroll up a bit, you can see the error that we crashed with: it is JavaScript heap out of memory.
@@ -112,8 +188,6 @@ Based on Prop count, we either create an `object` `store` with the factory `func
 All right, so before you just run out there and start implementing these things, okay, I want you to hold on. Okay, I want you to hold on. I want you to listen to me for a second. Okay, listen to me. Do you see how crispy that Camel looks right here? Why do I look so blurry? Nobody even knows. I suck at AV, okay, I suck at it. So first thing you need to know is that obviously it is a lot faster, but you've got to put it in terms of something that makes more sense, right? If your program is doing a lot of stuff, is garbage collection really affecting it? So profiling it would be a very first good step. How much time proportionally are you spending in garbage collection? Is a 10% win worth some complication? It very well could be if you have hundreds of servers running in production; a 10% win is real money. But personally I would not probably do anything like this if it's not on the server or in a library, because the library you tend to know the life cycle of your `objects`; you're kind of guaranteeing that no one on the outside has access to them, you know what you're doing. Also on the server you could imagine something like `fastify`—it has these request response bodies that it's constantly dishing out; a simple caching of those `objects` could be a really good performance win for `fastify`. Somebody tweet Mateo right now, don't say it's from me—you can take credit, okay, you can take credit and give them this great idea. But again, I do want to say that this strategy is very complicated and should not be your first reach for Server performance. It should be one of your later reaches. Profile your server, find out what's slow, fix the slow; if that's not working, start looking at memory. So I actually have used this strategy more than once at Netflix. I recently improved the performance of a tool by about 50% by ditching `Promise`s which create tons of memory and instead having a series of defined `function`s as like a kind of like this step that you'd walk through, and it's because with `Promise`s I was spending about 20% of the time in garbage collection, and so by just removing that the program flew so dang fast. And of course `Promise`s there's also other problems with it and performance, but you get the idea.
 
 I hope that you enjoyed this. I know this was a fairly technical one. Tell me what you think about it, because I often don't show that much code—do you like it? Did you hit the Subscribe button? Have you pressed the like button? Are you sending me those algorithmic signs yes or no? And have you joined the Discord? If you haven't joined the Discord, you're weak. Probably even see you on Twitch; you probably are off there flapping your gums telling me all about why Go is the greatest language. I mean it's a pretty good language, it's pretty good, I'd give it two thumbs up. The name is ThePrimeagen.
-
----
 
 ---
 
