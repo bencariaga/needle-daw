@@ -151,23 +151,304 @@ Now, this is actually such a useful and powerful feature that there is a special
 
 ## Memory Leaks in JavaScript
 
-A memory leak is a programming language term used when a program holds on to memory that it doesn't intend to use anymore. Just like a water leak wastes water, a memory leak wastes memory. A memory leak can slow down a program as it continues to request more and more system resources, and over time it can lead to an out of memory error, causing the program to crash. To demonstrate a memory leak, consider a simple `function` that allocates a lot of memory. It creates an `array` of 2500 items, where each item is a heavy item, which itself is an `array` of a hundred thousand items filled with the bank Emoji. Allocating memory by itself is not going to be a memory leak, but holding on to a value after you are done with it is a memory leak. For example, if all that we cared about was to read the `length` of the result, after we are done with that reading, we should get rid of the result as we no longer need that value anymore. If we don't do that and just keep creating more variables for more local locations and not getting rid of those variables, then we will eventually run out of memory. Let's demonstrate that by executing this code. You can see that we can allocate memory and we can read the `length` of the results. However, now you can see that the JavaScript runtime is struggling and in fact it will exit with an out of memory error. If we scroll up a bit, you can see the error that we crashed with: it is JavaScript heap out of memory.
+A memory leak is a programming language term used when a program holds on to memory that it doesn't intend to use anymore. Just like a water leak wastes water, a memory leak wastes memory. A memory leak can slow down a program as it continues to request more and more system resources, and over time it can lead to an out of memory error, causing the program to crash. To demonstrate a memory leak, consider a simple `function` that allocates a lot of memory.
+
+```javascript
+function allocate() {
+    const result = [];
+    for (let i = 0; i < 2500; i++) result.push({heavy: new Array(100_000).fill('💥')});
+    return result;
+}
+```
+
+It creates an `array` of 2500 items, where each item is a heavy item, which itself is an `array` of a hundred thousand items filled with the bank Emoji. Allocating memory by itself is not going to be a memory leak, but holding on to a value after you are done with it is a memory leak. For example, if all that we cared about was to read the `length` of the result, after we are done with that reading, we should get rid of the result as we no longer need that value anymore. If we don't do that and just keep creating more variables for more local locations and not getting rid of those variables, then we will eventually run out of memory. Let's demonstrate that by executing this code.
+
+```javascript
+function allocate() {
+    const result = [];
+    for (let i = 0; i < 2500; i++) result.push({heavy: new Array(100_000).fill('💥')});
+    return result;
+}
+
+let result = allocate();
+console.log(result.length);
+
+let another1 = allocate();
+console.log(another1.length);
+
+let another2 = allocate();
+console.log(another2.length);
+
+let another3 = allocate();
+console.log(another3.length);
+
+let another4 = allocate();
+console.log(another4.length);
+```
+
+You can see that we can allocate memory and we can read the `length` of the results.
+
+```bash
+[Running] "index.js"
+2500
+2500
+2500
+
+<--- Last few GCs --->
+[92155:0x140008000]      9370 ms: Mark-sweep (reduce) 3133.3 (3211.1) -> 3133.3 (3210.1) MB, 447.1 / 0.0 ms  (average mu = 0.009, current mu = 0.005) last resort; GC in old space requested
+[92155:0x140008000]      9817 ms: Mark-sweep (reduce) 3133.3 (3210.1) -> 3133.3 (3210.1) MB, 447.2 / 0.0 ms  (average mu = 0.005, current mu = 0.000) last resort; GC in old space requested
+
+<--- JS stacktrace --->
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+FATAL ERROR: CALL_AND_RETRY_LAST Allocation failed - JavaScript heap out of memory
+
+----- Native stack trace -----
+ 1: 0xe15218 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]
+ 2: 0x11ab5cc v8::Utils::ReportOOMFailure(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [node]
+ 3: 0x11ab77c v8::internal::V8::FatalProcessOutOfMemory(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [node]
+ 4: 0x13d137c  [node]
+ 5: 0x13d13ac  [node]
+ 6: 0x13e8d90  [node]
+ 7: 0x13eb97c  [node]
+ 8: 0x1bd2844  [node]
+16: 0x108070eb8
+17: 0x10fe8c918
+18: 0x10fe8c918
+19: 0x10fe8c918
+20: 0x10806cc78
+21: 0x1080678d0
+22: 0x10805f85c
+23: 0x10fe8c918
+24: 0x10fe8c918
+25: 0x10fe8c918
+26: 0x10fe8c918
+27: 0x10fe8c918
+28: 0x10fe8c918
+29: 0x10fe8c918
+30: 0x10fe8c918
+31: 0x10fe8c918
+32: 0x10fe8c918
+33: 0x10fe8c918
+34: 0x10fe8a7e8
+35: 0x10fe8ab4c
+36: 0x10fe8a7e8
+37: 0x1134fe8f4 v8::internal::Execution::Call(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Object>, v8::internal::Handle<v8::internal::Object>, int, v8::internal::Handle<v8::internal::Object>*) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+38: 0x1134fe160 v8::internal::Execution::Call(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Object>, v8::internal::Handle<v8::internal::Object>, int, v8::internal::Handle<v8::internal::Object>*) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+39: 0x113400ec8 v8::Function::Call(v8::Local<v8::Context>, v8::Local<v8::Value>, int, v8::Local<v8::Value>*) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+40: 0x117622398 node::EmitAsyncDestroy(node::Environment*, node::async_context) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+41: 0x117623384 node::EmitAsyncDestroy(node::Environment*, node::async_context) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+42: 0x117623254 node::EmitAsyncDestroy(node::Environment*, node::async_context) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+43: 0x1175e2cc4 node::LoadEnvironment(node::Environment*, std::__1::function<v8::MaybeLocal<v8::Value>(node::StartExecutionCallbackInfo const&)>) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+44: 0x112092e50 node::FreeArrayBufferAllocator(node::ArrayBufferAllocator*) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+45: 0x111eff2e0 ElectronInitializeICUAndStartNode [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+46: 0x1a9073e50 start [/usr/lib/dyld]
+[Done] exited with code=null
+```
+
+However, now you can see that the JavaScript runtime is struggling and in fact it will exit with an out of memory error. If we scroll up a bit, you can see the error that we crashed with: it is JavaScript heap out of memory.
 
 ### Fixing Simple Leaks
 
-As we saw in our garbage collection tutorial, JavaScript manages memory for us, so fixing a memory leak is a simple mirror of letting go of resources that you no longer intend to use. For example, scoping your variables only to functions where you use them, or even setting a variable to `null` when you are done with its value. In this simple example, as soon as we assign `results` to a different value, the previous value is available for garbage collection. So we can allocate as much memory as we want and store that into different `results`, and once we are done reading its `length`, we can reuse that variable for something else. And now if we execute this code, even though it is allocating a lot more memory than it was before, all that memory that we do not use anymore can be garbage collected and the program runs to completion successfully.
+As we saw in our garbage collection tutorial, JavaScript manages memory for us, so fixing a memory leak is a simple mirror of letting go of resources that you no longer intend to use. For example, scoping your variables only to functions where you use them, or even setting a variable to `null` when you are done with its value.
+
+```javascript
+function allocate() {
+    const result = [];
+    for (let i = 0; i < 2500; i++) result.push({heavy: new Array(100_000).fill('💥')});
+    return result;
+}
+
+let result = allocate();
+console.log(result.length);
+
+result = allocate();
+console.log(result.length);
+
+result = allocate();
+console.log(result.length);
+
+result = allocate();
+console.log(result.length);
+
+result = allocate();
+console.log(result.length);
+
+result = allocate();
+console.log(result.length);
+
+result = allocate();
+console.log(result.length);
+
+result = allocate();
+console.log(result.length);
+```
+
+In this simple example, as soon as we assign `results` to a different value, the previous value is available for garbage collection. So we can allocate as much memory as we want and store that into different `results`, and once we are done reading its `length`, we can reuse that variable for something else. And now if we execute this code, even though it is allocating a lot more memory than it was before, all that memory that we do not use anymore can be garbage collected.
+
+```bash
+[Running] "index.js"
+2500
+2500
+2500
+2500
+2500
+2500
+2500
+2500
+[Done] exited with code=0
+```
+
+The program runs to completion successfully.
 
 ### Closures Cause Memory Leaks
 
-It can be argued that the key reason for the success of JavaScript is its support for closures, but sadly it's also the number one reason for a memory leak in JavaScript. This is because functions can have implicit strong references to variables outside of the scope, which prevents the garbage collection. Here's an example of a simple `function` that takes a value and then wants to keep a strong reference to it because it intends to use it in a local `function`. We `return` the `getLength` `function` from our closure, and as long as this `getLength` `function` is in scope, the original value is also going to stay in scope. So we invoke `closure` with some memory allocated for the value, and as long as the `return` `function` `fn1` is going to be in scope, the original value is going to be in scope. We can see that because we can use `fn1` to read the `length` of the original value. So every single time we invoke the `closure` `function` with a value, the `return` `function` is going to hold on to that value. If we do it a few too many times and execute this code, it will eventually really run out of memory and the program will crash with an out of memory error. Now of course our particular functions are holding on to very big values, but I wanted to make clear the fact that a `function` can increase the lifetime of a value. So essentially until we get rid of the `function`, that value is going to stay around in memory.
+It can be argued that the key reason for the success of JavaScript is its support for closures, but sadly it's also the number one reason for a memory leak in JavaScript. This is because functions can have implicit strong references to variables outside of the scope, which prevents the garbage collection. Here's an example of a simple `function` that takes a value and then wants to keep a strong reference to it because it intends to use it in a local `function`.
+
+```javascript
+function closure(value) {
+    const getLength = () => value.length;
+    return getLength;
+}
+
+const fn1 = closure(allocate());
+console.log(fn1()); // 2500
+
+const fn2 = closure(allocate());
+console.log(fn2()); // 2500
+
+const fn3 = closure(allocate());
+console.log(fn3()); // 2500
+
+const fn4 = closure(allocate());
+console.log(fn4()); // 2500
+```
+
+We `return` the `getLength` `function` from our closure, and as long as this `getLength` `function` is in scope, the original value is also going to stay in scope. So we invoke `closure` with some memory allocated for the value, and as long as the `return` `function` `fn1` is going to be in scope, the original value is going to be in scope. We can see that because we can use `fn1` to read the `length` of the original value. So every single time we invoke the `closure` `function` with a value, the `return` `function` is going to hold on to that value. If we do it a few too many times and execute this code, it will eventually really run out of memory and the program will crash with an out of memory error.
+
+```bash
+[Running] "index.js"
+2500
+2500
+2500
+...
+41: 0x116f23384 node::EmitAsyncDestroy(node::Environment*, node::async_context) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+42: 0x116f23254 node::EmitAsyncDestroy(node::Environment*, node::async_context) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+43: 0x116ee2cc4 node::LoadEnvironment(node::Environment*, std::__1::function<v8::MaybeLocal<v8::Value> (node::StartExecutionCallbackInfo const&)>) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+44: 0x111992e50 node::FreeArrayBufferAllocator(node::ArrayBufferAllocator*) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+45: 0x1117ff2e0 ElectronInitializeICUAndStartNode [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+46: 0x1a9073e50 start [/usr/lib/dyld]
+[Done] exited with code=null
+```
+
+Now, of course, our particular functions are holding on to very big values, but I wanted to make clear the fact that a `function` can increase the lifetime of a value. So essentially until we get rid of the `function`, that value is going to stay around in memory.
 
 ### Fixing Function Memory Leaks
 
-The solution for values being held by closures is the same as any other memory leak: you need to think about which values you don't need anymore. For example, you can discard the `function` or discard the references to the data within the `function`. As an example, instead of keeping a reference to the value, what we could do is we could note down the `length` of the value by itself, and then within the `function` that we are `return`ing, we only reference a `length` and there are no more references to `value`. Once this particular `function` returns, so now if we run this code again, even though we are holding on to the `function` `getLength`, it is not referencing `value`; it's referencing a simple number. Therefore the `value` itself can be garbage collected and our program executes without any issues.
+The solution for values being held by closures is the same as any other memory leak: you need to think about which values you don't need anymore. For example, you can discard the `function` or discard the references to the data within the `function`. As an example, instead of keeping a reference to the value, what we could do is we could note down the `length` of the value by itself, and then within the `function` that we are `return`ing, we only reference a `length` and there are no more references to `value`.
+
+```javascript
+function closure(value) {
+    const length = value.length;
+    const getLength = () => length;
+    return getLength;
+}
+
+const fn1 = closure(allocate());
+console.log(fn1()); // 2500
+
+const fn2 = closure(allocate());
+console.log(fn2()); // 2500
+
+const fn3 = closure(allocate());
+console.log(fn3()); // 2500
+
+const fn4 = closure(allocate());
+console.log(fn4()); // 2500
+```
+
+Once this particular `function` returns, so now if we run this code again, even though we are holding on to the `function` `getLength`, it is not referencing `value`; it's referencing a simple number.
+
+```bash
+[Running] "index.js"
+2500
+2500
+2500
+2500
+[Done] exited with code=0
+```
+
+Therefore the `value` itself can be garbage collected and our program executes without any issues.
 
 ### Event Handlers and Memory Leaks
 
-We've seen that functions hold on to memory for external variables they reference due to closures, but it will not make your program crash as long as you don't store too many functions. But we can end up in this illustration by mistake when we are adding event listeners on some interaction but not removing the event listeners that are no longer relevant. Consider the simple example of a Photoshop style application: when the user clicks on the page tool, we want to add an event listener that handles all cursor moves. If we add an event listener every single time the user clicks on the pinch tool, then we will end up with lots of event listeners, each with their own memory preventing garbage collection. So the memory consumption of our application will continue to go up and up, and if you have enough event listeners referencing enough values, then our program will eventually run out of memory and crash. The solution to this problem is pretty simple: whenever we are passing around functions for event handlers, we want to make sure that we unsubscribe if it is no longer relevant. This particular event listener gives us back a `function` which we can use to unsubscribe. So every single time we make a new subscription, we make sure if you already have a subscription present, we remove that using `removeEventListener`. This will ensure that `addEventListener` is not referencing functions that it no longer needs and they can be garbage collected. And now if you run this code again, every single time a new subscription is added, the previous subscription is removed, which means that the previous `function` can be garbage collected and we don't have a memory leak in our code anymore.
+We've seen that functions hold on to memory for external variables they reference due to closures, but it will not make your program crash as long as you don't store too many functions. But we can end up in this illustration by mistake when we are adding event listeners on some interaction but not removing the event listeners that are no longer relevant. Consider the simple example of a Photoshop style application: when the user clicks on the page tool, we want to add an event listener that handles all cursor moves.
+
+```javascript
+// onPaintClick
+addEventListener(handlers.onMove);
+
+// onPaintClick
+addEventListener(handlers.onMove);
+
+// onPaintClick
+addEventListener(handlers.onMove);
+
+// onPaintClick
+addEventListener(handlers.onMove);
+```
+
+If we add an event listener every single time the user clicks on the pinch tool, then we will end up with lots of event listeners, each with their own memory preventing garbage collection.
+
+```bash
+[Running] "index.js"
+listener added
+listener added
+listener added
+...
+44: 0x11904f384 node::EmitAsyncDestroy(node::Environment*, node::async_context) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+45: 0x11904f254 node::EmitAsyncDestroy(node::Environment*, node::async_context) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+46: 0x11900ecc4 node::LoadEnvironment(node::Environment*, std::__1::function<v8::MaybeLocal<v8::Value> (node::StartExecutionCallbackInfo const&)>) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+47: 0x113abee50 node::FreeArrayBufferAllocator(node::ArrayBufferAllocator*) [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+48: 0x11392b2e0 ElectronInitializeICUAndStartNode [/Applications/Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework]
+49: 0x1a9073e50 start [/usr/lib/dyld]
+[Done] exited with code=null
+```
+
+So the memory consumption of our application will continue to go up and up, and if you have enough event listeners referencing enough values, then our program will eventually run out of memory and crash. The solution to this problem is pretty simple: whenever we are passing around functions for event handlers, we want to make sure that we unsubscribe if it is no longer relevant.
+
+```javascript
+// onPaintClick
+if (fn) removeEventListener(fn);
+fn = addEventListener(handlers.onMove);
+
+// onPaintClick
+if (fn) removeEventListener(fn);
+fn = addEventListener(handlers.onMove);
+
+// onPaintClick
+if (fn) removeEventListener(fn);
+fn = addEventListener(handlers.onMove);
+
+// onPaintClick
+if (fn) removeEventListener(fn);
+fn = addEventListener(handlers.onMove);
+```
+
+This particular event listener gives us back a `function` which we can use to unsubscribe. So every single time we make a new subscription, we make sure if you already have a subscription present, we remove that using `removeEventListener`. This will ensure that `addEventListener` is not referencing functions that it no longer needs and they can be garbage collected.
+
+```bash
+[Running] "index.js"
+listener added
+listener removed
+listener added
+listener removed
+listener added
+listener removed
+listener added
+[Done] exited with code=0
+```
+
+And now if you run this code again, every single time a new subscription is added, the previous subscription is removed, which means that the previous `function` can be garbage collected and we don't have a memory leak in our code anymore.
 
 ### Final Thoughts
 
