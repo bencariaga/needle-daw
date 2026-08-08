@@ -1,8 +1,8 @@
-# Meeting the Middle Between Being a Visual Audio Editor and Being a Featural Digital Audio Workstation
+# Meeting in the Middle Between Being a Visual Audio Editor and Being a Featural Digital Audio Workstation
 
 January 01, 2027
 
-I've been obsessed with music since my days in high school, in the late 2010s, largely because of the single song I play on repeat often: [`Shooting Stars` by `Bag Raiders`](https://www.youtube.com/watch?v=BAdLRRbzOv4). I am a neurodivergent person and this song has been my favorite guilty pleasure earworm song since its meme days on the Internet. It itches my brain with its instruments, especially the stylophone and the guitar. My obsession for this song is beyond its essence of being meme for over a decade. I play on YouTube the original, the remixes, and the covers of this song, including some of the live concerts of `Bag Raiders` playing `Shooting Stars`. It has helped me being a comfort song and get me through the hardships and darkest moments in my life. I wanted to reverse-engineer the song, the sound of the song, and make at least one remix of this song. It inspired me to start pursuing things about audio editing and music production. I have always wanted to produce original songs and remix existing songs, but I never had the needed knowledge nor the right resources to do so.
+I've been obsessed with music since my days in high school, in the late 2010s, largely because of the single song I play on repeat often: [`Shooting Stars` by `Bag Raiders`](https://www.youtube.com/watch?v=BAdLRRbzOv4). I am a neurodivergent person and this song has been my favorite guilty pleasure earworm song since its meme days on the Internet. It itches my brain with its instruments, especially the stylophone and the guitar. My obsession for this song is beyond its essence of being meme for over a decade. I play on YouTube the original, the remixes, and the covers of this song, including some of the live concerts of `Bag Raiders` playing `Shooting Stars`. It has helped me being a comfort song and get me through the hardships and darkest moments in my life. It has been more than 10 years since it has become a meme song, and I wanted to reverse-engineer the song, the sound of the song, and make at least one remix of this song. It inspired me to start pursuing things about audio editing and music production. I have always wanted to produce original songs and remix existing songs, but I never had the needed knowledge nor the right resources to do so.
 
 [Audacity](https://www.audacityteam.org/) is the only audio editor I know how to use to a significant extent. It has helped me on multiple occasions, from editing my voiceovers to attempting to use it like a digital audio workstation. I have been in love with its visual simplicity, including its microscopic zooming for the waveform of the audio files I worked with. Because of the obsession of the sound of the song `Shooting Stars`, I have been trying to treat Audacity like a digital audio workstation (DAW), even though it is not designed for it. I would spend hours trying to work around Audacity's limitations, using it in ways that the developers never intended for it to be used. Based on my experience using it, Audacity does not have built-in features to visualize the layers of the volume of the individual audio frequencies of the audio file, to horizontally warp the length of the audio file (speed warping without changing the pitch), to have a dynamic tape stop sound effect, to have a dynamic range (sidechain) compression effect, and to have markers that define the starting and ending points of smooth transitions in non-volume manipulation effects (such as gradual speed and pitch changing and frequency pass filtering in the passage of time).
 
@@ -16,6 +16,14 @@ Needle is a digital audio workstation (DAW) desktop application built with web t
 
 ## What Makes Needle Different from Others?
 
-## Tech Stack
+### You Only Get What You Need
 
-## Future of Needle
+Needle, in its fresh installation, vanilla form, is designed to be simple and easy to use for producing high-quality songs, without overwhelming users with too many features. It can also be used for audio editing, ranging from voiceovers and vlogs to commentaries and podcasts. This makes it a great choice for beginners who are just starting out with music production. This also level the playing field between the beginners and the professionals.
+
+### Rich in Built-in Effects but with Extensible Plugin System and Decluttered GUI
+
+Needle has many built-in audio effects that are designed to be easy to use and understand, with a focus on features that are essential for music production. These effects are also designed to be extensible with plugins. It has a built-in plugin manager that allows users to easily install, manage, and use plugins, designed not to be a confused disordered jumble of things, so users can add the features they need without feeling overwhelmed. This is crucial for punctual music production without thinking too much about the software and being lost in the process.
+
+### Features Powered by Artificial Intelligence
+
+Needle does not support generative AI but it does support non-generative AI features that can actually help users, such as audio stem separation, audio remastering, and audio mixing assistance. These features are not intended to replace human creativity but to enhance it, helping users overcome creative blocks and tedious tasks so they can focus on what matters most, which is making music.
