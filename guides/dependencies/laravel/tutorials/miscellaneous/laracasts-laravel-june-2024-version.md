@@ -1,4 +1,4 @@
-# By Laracasts
+# By Laracasts (June 2024 Version)
 
 ## Introduction
 
