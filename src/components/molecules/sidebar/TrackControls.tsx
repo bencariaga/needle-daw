@@ -1,17 +1,53 @@
 import { SidebarSlider } from '@/components/molecules/sidebar';
 import { chevronDownIcon, chevronUpIcon, ellipsisIcon, xmarkIcon } from '@/ts/icons';
+import { applyMute, setTrackGainDb, setTrackPan } from '@/ts/main-page/track-waveform/state';
+import * as state from '@/ts/main-page/track-waveform/state';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function TrackControls() {
-    const [volumeSliderValue, setVolumeSliderValue] = useState<number>(0);
-    const [panningSliderValue, setPanningSliderValue] = useState<number>(0);
+    const [gainDb, setGainDb] = useState(state.trackGainDb);
+    const [pan, setPan] = useState(state.trackPan * 100); // UI uses -100..100
+    const [muted, setMuted] = useState(state.isMuted);
+    const [soloed, setSoloed] = useState(state.isSoloed);
 
-    const trackStateButtons = [
-        ['mute', 'Mute'],
-        ['solo', 'Solo'],
-        ['effects', 'Effects'],
-    ] as [string, string][];
+    // Sync with external waveform-update events (e.g. file load resets mute)
+    useEffect(() => {
+        const handler = () => {
+            setMuted(state.isMuted);
+            setSoloed(state.isSoloed);
+        };
+        window.addEventListener('waveform-update', handler);
+        return () => window.removeEventListener('waveform-update', handler);
+    }, []);
+
+    const handleGainChange = (val: number | ((prev: number) => number)) => {
+        const newVal = typeof val === 'function' ? val(gainDb) : val;
+        setGainDb(newVal);
+        setTrackGainDb(newVal);
+    };
+
+    const handlePanChange = (val: number | ((prev: number) => number)) => {
+        const newVal = typeof val === 'function' ? val(pan) : val;
+        setPan(newVal);
+        // Convert UI range -100..100 to -1..1 for Web Audio StereoPannerNode
+        setTrackPan(newVal / 100);
+    };
+
+    const handleMute = () => {
+        const next = !muted;
+        setMuted(next);
+        applyMute(next);
+    };
+
+    const handleSolo = () => {
+        const next = !soloed;
+        setSoloed(next);
+        state.setIsSoloed(next);
+        // When solo is on, all OTHER tracks should mute. Since this is a
+        // single-track architecture, solo has no additional effect here.
+        // This wires the visual state; multi-track will extend this later.
+    };
 
     const trackUtilityIcons = [
         [chevronDownIcon, '', 'Expand Track', true],
@@ -44,16 +80,28 @@ export default function TrackControls() {
                 </div>
 
                 <div className="track-state-grid">
-                    {trackStateButtons.map(([id, label], index) => (
-                        <button key={id} title={label} className={`track-state-btn ${index === 2 ? 'track-effects-btn' : ''}`}>
-                            {label}
-                        </button>
-                    ))}
+                    <button
+                        title="Mute"
+                        className={`track-state-btn${muted ? ' track-state-btn-active' : ''}`}
+                        onClick={handleMute}
+                    >
+                        Mute
+                    </button>
+                    <button
+                        title="Solo"
+                        className={`track-state-btn${soloed ? ' track-state-btn-active' : ''}`}
+                        onClick={handleSolo}
+                    >
+                        Solo
+                    </button>
+                    <button title="Effects" className="track-state-btn track-effects-btn">
+                        Effects
+                    </button>
                 </div>
 
                 <div className="track-sliders-container">
-                    <SidebarSlider value={volumeSliderValue} onChange={setVolumeSliderValue} type="volume" />
-                    <SidebarSlider value={panningSliderValue} onChange={setPanningSliderValue} type="panning" />
+                    <SidebarSlider value={gainDb} onChange={handleGainChange} type="volume" />
+                    <SidebarSlider value={pan} onChange={handlePanChange} type="panning" />
                 </div>
             </div>
         </div>

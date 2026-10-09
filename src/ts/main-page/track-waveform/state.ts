@@ -5,6 +5,21 @@ export let audioCtx: AudioContext | null = null;
 export let audioBuffer: AudioBuffer | null = null;
 export let audioSource: AudioBufferSourceNode | null = null;
 export let gainNode: GainNode | null = null;
+export let pannerNode: StereoPannerNode | null = null;
+
+// Undo/Redo history (AudioBuffer snapshots)
+// Each entry is a { buffer, selectionStart, selectionEnd } snapshot.
+export interface HistoryEntry {
+    buffer: AudioBuffer;
+    selectionStart: number;
+    selectionEnd: number;
+}
+export let undoHistory: HistoryEntry[] = [];
+export let redoHistory: HistoryEntry[] = [];
+
+// Mute / Solo state (per-track, but currently single track)
+export let isMuted = false;
+export let isSoloed = false;
 
 // Playback timing
 export let startTime = 0;
@@ -76,6 +91,11 @@ export const setAudioBuffer = (val: AudioBuffer | null) => {
 };
 export const setAudioSource = (val: AudioBufferSourceNode | null) => (audioSource = val);
 export const setGainNode = (val: GainNode | null) => (gainNode = val);
+export const setPannerNode = (val: StereoPannerNode | null) => (pannerNode = val);
+export const setUndoHistory = (val: HistoryEntry[]) => (undoHistory = val);
+export const setRedoHistory = (val: HistoryEntry[]) => (redoHistory = val);
+export const setIsMuted = (val: boolean) => (isMuted = val);
+export const setIsSoloed = (val: boolean) => (isSoloed = val);
 export const setStartTime = (val: number) => (startTime = val);
 export const setPauseTime = (val: number) => (pauseTime = val);
 export const setIsPlaying = (val: boolean) => (isPlaying = val);
@@ -155,3 +175,33 @@ export const setPlaybackStatus = (val: PlaybackStatus) => {
     }
 };
 
+// Track-level gain (dB) and stereo pan (-1 to +1).
+// These are separate from outputVolumeDb which is the master output level.
+export let trackGainDb = 0; // 0 dB = unity gain
+export let trackPan = 0;    // 0 = centre, -1 = full left, +1 = full right
+
+/** Compute the effective linear gain: 0 if muted, else trackGainDb → linear */
+function applyEffectiveGain() {
+    if (!gainNode || !audioCtx) return;
+    const linear = isMuted ? 0 : Math.pow(10, trackGainDb / 20);
+    gainNode.gain.setValueAtTime(linear, audioCtx.currentTime);
+}
+
+export const setTrackGainDb = (val: number) => {
+    trackGainDb = val;
+    applyEffectiveGain();
+};
+
+export const setTrackPan = (val: number) => {
+    trackPan = Math.max(-1, Math.min(1, val));
+    if (pannerNode && audioCtx) {
+        pannerNode.pan.setValueAtTime(trackPan, audioCtx.currentTime);
+    }
+};
+
+/** Apply mute state immediately to the gain node. */
+export const applyMute = (muted: boolean) => {
+    isMuted = muted;
+    applyEffectiveGain();
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+};

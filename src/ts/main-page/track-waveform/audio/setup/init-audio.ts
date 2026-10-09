@@ -6,6 +6,10 @@ export function initAudio() {
 
     state.setAudioCtx(new (Win.AudioContext || Win.webkitAudioContext)());
     state.setGainNode(state.audioCtx!.createGain());
-    state.gainNode!.connect(state.audioCtx!.destination);
+    state.setPannerNode(state.audioCtx!.createStereoPanner());
+
+    // Chain: gainNode → pannerNode → destination
+    state.gainNode!.connect(state.pannerNode!);
+    state.pannerNode!.connect(state.audioCtx!.destination);
     state.gainNode!.gain.setValueAtTime(1.0, state.audioCtx!.currentTime);
 }
