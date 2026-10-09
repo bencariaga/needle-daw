@@ -60,7 +60,7 @@ function ensureCache(numChannels: number): void {
     state.setCacheDirty(false);
 }
 
-export function drawMacroDetailWaveform({ width, yOffset, amp, samplesPerPixel, totalSamples, displayPixel }: WaveformDrawParams) {
+export function drawMacroDetailWaveform({ width, yOffset, channelHeight, amp, samplesPerPixel, totalSamples, displayPixel, channelIndex }: WaveformDrawParams) {
     if (!state.audioBuffer || !state.ctx) return;
 
     const barW = 2;
@@ -69,7 +69,7 @@ export function drawMacroDetailWaveform({ width, yOffset, amp, samplesPerPixel, 
     // Build cache once per buffer change (O(N) once), then reuse across all zoom/scroll frames
     ensureCache(numChannels);
 
-    const channelIdx = Math.round(yOffset / (state.canvasInstance ? state.canvasInstance.height / 2 : 158));
+    const channelIdx = channelIndex;
     const cache = state.waveformCache?.[channelIdx];
     if (!cache) return;
 
@@ -77,6 +77,7 @@ export function drawMacroDetailWaveform({ width, yOffset, amp, samplesPerPixel, 
     const clipStartVirtualPx = clipStartSampleIdx / samplesPerPixel;
 
     const channelData = state.audioBuffer.getChannelData(channelIdx);
+    const clippedPixels: number[] = [];
 
     for (let i = 0; i < width; i++) {
         const virtualPx = i + state.scrollOffset;
@@ -136,6 +137,19 @@ export function drawMacroDetailWaveform({ width, yOffset, amp, samplesPerPixel, 
             if (state.waveformMode !== 'both' && state.waveformMode !== mode.key) continue;
             state.ctx.fillStyle = mode.color;
             state.ctx.fillRect(i, mode.top, barW, mode.h);
+        }
+
+        // Audacity-style clipping detection: signal >= +1.0 or <= -1.0
+        if (state.showClipping && (max >= 0.999 || min <= -0.999)) {
+            clippedPixels.push(i);
+        }
+    }
+
+    // Draw clipping indicators as red vertical lines across channel height
+    if (clippedPixels.length > 0) {
+        state.ctx.fillStyle = '#ef4444';
+        for (const px of clippedPixels) {
+            state.ctx.fillRect(px, yOffset, 1, channelHeight);
         }
     }
 }

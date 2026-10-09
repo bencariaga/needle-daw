@@ -1,3 +1,5 @@
+import { scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
+import * as state from '@/ts/main-page/track-waveform/state';
 import { useEffect, useRef, useState } from 'react';
 
 export default function MenuButtonGroup() {
@@ -35,6 +37,45 @@ export default function MenuButtonGroup() {
         };
     }, []);
 
+    const handleMenuItemClick = (subItem: string) => {
+        setOpenMenu(null);
+
+        if (subItem.includes('Clipping')) {
+            const nextClipping = !state.showClipping;
+            state.setShowClipping(nextClipping);
+            scheduleDrawWaveform();
+            return;
+        }
+
+        if (subItem.includes('Zoom In')) {
+            const newZoom = Math.min(state.zoomLevel * 1.5, state.MAX_ZOOM);
+            state.setZoomLevel(newZoom);
+            scheduleDrawWaveform();
+            return;
+        }
+
+        if (subItem.includes('Zoom Out')) {
+            const newZoom = Math.max(state.zoomLevel / 1.5, 1.0);
+            state.setZoomLevel(newZoom);
+            scheduleDrawWaveform();
+            return;
+        }
+
+        if (subItem.includes('Fit to Width')) {
+            state.setZoomLevel(1.0);
+            state.setScrollOffset(0);
+            scheduleDrawWaveform();
+            return;
+        }
+
+        if (subItem.includes('Waveform View')) {
+            const nextMode = state.waveformMode === 'both' ? 'peak' : state.waveformMode === 'peak' ? 'rms' : 'both';
+            state.setWaveformMode(nextMode);
+            scheduleDrawWaveform();
+            return;
+        }
+    };
+
     return (
         <div ref={menuRef} className="menu-bar">
             {menuButtons.map((item) => (
@@ -46,7 +87,7 @@ export default function MenuButtonGroup() {
                     {openMenu === item && (
                         <div className="menu-bar-dropdown" style={{ marginTop: 0 }}>
                             {menuData[item].map((subItem, index) => (
-                                <button key={index} className="menu-bar-dropdown-item">
+                                <button key={index} className="menu-bar-dropdown-item" onClick={() => handleMenuItemClick(subItem)}>
                                     {subItem}
                                 </button>
                             ))}

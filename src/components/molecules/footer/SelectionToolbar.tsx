@@ -217,7 +217,7 @@ export default function SelectionToolbar() {
         { label: label2, cells: cells2 },
     ];
 
-    const renderMenuItem = (value: any, label: string, currentValue: any, onSelect: (val: any) => void) => {
+    const renderMenuItem = <T extends string>(value: T, label: string, currentValue: T, onSelect: (val: T) => void) => {
         const isSelected = value === currentValue;
 
         const handleSelect = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -242,10 +242,10 @@ export default function SelectionToolbar() {
                 {isOpen && (
                     <div className="selection-toolbar-dropdown">
                         <div className="dropdown-menu-header">Selection Mode</div>
-                        {SELECTION_MODES.map(([value, label]) => renderMenuItem(value, label, selectionMode, setSelectionMode))}
+                        {SELECTION_MODES.map(([value, label]) => renderMenuItem<SelectionMode>(value, label, selectionMode, setSelectionMode))}
                         <div className="dropdown-menu-divider" />
                         <div className="dropdown-menu-header">Time Format</div>
-                        {TIME_FORMATS.map((f) => renderMenuItem(f, f, format, setFormat))}
+                        {TIME_FORMATS.map((f) => renderMenuItem<TimeFormat>(f, f, format, setFormat))}
                     </div>
                 )}
             </div>

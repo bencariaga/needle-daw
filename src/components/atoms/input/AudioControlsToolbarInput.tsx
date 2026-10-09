@@ -1,6 +1,6 @@
 import { Stepper } from '@/components/atoms/';
 import { DECIMAL_ALLOWED_REGEX, NON_DIGIT_REGEX } from '@/ts/regexes';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 interface AudioControlsToolbarInputProps {
     label: string;
@@ -13,23 +13,21 @@ interface AudioControlsToolbarInputProps {
 
 export default function AudioControlsToolbarInput({ label, defaultValue, min, max, widthClass, isDecimal = false }: AudioControlsToolbarInputProps) {
     const [value, setValue] = useState<number>(Number(defaultValue));
-    const [inputValue, setInputValue] = useState<string>(isDecimal ? Number(defaultValue).toFixed(3) : String(defaultValue));
-
-    useEffect(() => {
-        setInputValue(isDecimal ? value.toFixed(3) : String(value));
-    }, [value, isDecimal]);
+    const [inputValue, setInputValue] = useState<string>(() => (isDecimal ? Number(defaultValue).toFixed(3) : String(defaultValue)));
 
     const changeValue = (direction: 1 | -1) => {
         setValue((prev) => {
             const step = isDecimal ? 0.001 : 1;
             const next = prev + direction * step;
             const isValid = direction === 1 ? next <= max : next >= min;
-            return isValid ? Number(next.toFixed(isDecimal ? 3 : 0)) : prev;
+            const finalVal = isValid ? Number(next.toFixed(isDecimal ? 3 : 0)) : prev;
+            setInputValue(isDecimal ? finalVal.toFixed(3) : String(finalVal));
+            return finalVal;
         });
     };
 
     const handleTextSubmit = (valStr: string) => {
-        let parsed = parseFloat(valStr);
+        const parsed = parseFloat(valStr);
         if (isNaN(parsed)) return setInputValue(isDecimal ? value.toFixed(3) : String(value));
         const clamped = Math.min(max, Math.max(min, parsed));
         const finalVal = isDecimal ? Number(clamped.toFixed(3)) : Math.round(clamped);

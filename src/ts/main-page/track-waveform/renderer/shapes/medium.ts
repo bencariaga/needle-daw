@@ -1,9 +1,10 @@
 import type { WaveformDrawParams } from '@/ts/main-page/track-waveform/renderer/shapes/micro';
 import * as state from '@/ts/main-page/track-waveform/state';
 
-export function drawMediumDetailWaveform({ width, yOffset, amp, samplesPerPixel, totalSamples, channelData, displayPixel }: WaveformDrawParams) {
+export function drawMediumDetailWaveform({ width, yOffset, channelHeight, amp, samplesPerPixel, totalSamples, channelData, displayPixel }: WaveformDrawParams) {
     const splitIdx = Math.min(width, Math.max(0, Math.floor(displayPixel)));
     const clipStartSampleIdx = Math.floor(state.trackStartOffset * (state.audioBuffer?.sampleRate || 44100));
+    const clippedPixels: number[] = [];
 
     state.ctx!.strokeStyle = state.waveformMode === 'rms' ? '#4d4d9c' : '#323269';
     state.ctx!.lineWidth = 1.5;
@@ -20,7 +21,12 @@ export function drawMediumDetailWaveform({ width, yOffset, amp, samplesPerPixel,
             continue;
         }
 
-        const y = yOffset + (1 - channelData[sampleIdx]) * amp;
+        const val = channelData[sampleIdx];
+        if (state.showClipping && (val >= 0.999 || val <= -0.999)) {
+            clippedPixels.push(i);
+        }
+
+        const y = yOffset + (1 - val) * amp;
 
         if (!started) {
             state.ctx!.moveTo(i, y);
@@ -43,7 +49,12 @@ export function drawMediumDetailWaveform({ width, yOffset, amp, samplesPerPixel,
             continue;
         }
 
-        const y = yOffset + (1 - channelData[sampleIdx]) * amp;
+        const val = channelData[sampleIdx];
+        if (state.showClipping && (val >= 0.999 || val <= -0.999)) {
+            clippedPixels.push(i);
+        }
+
+        const y = yOffset + (1 - val) * amp;
 
         if (!started) {
             state.ctx!.moveTo(i, y);
@@ -52,4 +63,11 @@ export function drawMediumDetailWaveform({ width, yOffset, amp, samplesPerPixel,
     }
 
     state.ctx!.stroke();
+
+    if (clippedPixels.length > 0) {
+        state.ctx!.fillStyle = '#ef4444';
+        for (const px of clippedPixels) {
+            state.ctx!.fillRect(px, yOffset, 1, channelHeight);
+        }
+    }
 }

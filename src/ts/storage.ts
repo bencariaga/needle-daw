@@ -28,6 +28,7 @@ export const STORAGE_KEYS = {
     // Zoom / view
     ZOOM_LEVEL: 'needle.zoomLevel',
     WAVEFORM_MODE: 'needle.waveformMode',
+    SHOW_CLIPPING: 'needle.showClipping',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

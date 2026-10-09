@@ -9,14 +9,16 @@ export interface WaveformDrawParams {
     totalSamples: number;
     channelData: Float32Array;
     displayPixel: number;
+    channelIndex: number;
 }
 
 interface MicroDetailParams extends WaveformDrawParams {
     baselineY: number;
 }
 
-export function drawMicroDetailWaveform({ width, yOffset, amp, samplesPerPixel, totalSamples, channelData, baselineY, displayPixel }: MicroDetailParams) {
+export function drawMicroDetailWaveform({ width, yOffset, channelHeight, amp, samplesPerPixel, totalSamples, channelData, baselineY, displayPixel }: MicroDetailParams) {
     const clipStartSampleIdx = Math.floor(state.trackStartOffset * (state.audioBuffer?.sampleRate || 44100));
+    const clippedPixels: number[] = [];
 
     for (let i = 0; i < width; i++) {
         const timelineSampleIdx = Math.floor((i + state.scrollOffset) * samplesPerPixel);
@@ -34,6 +36,10 @@ export function drawMicroDetailWaveform({ width, yOffset, amp, samplesPerPixel, 
 
         if (!isActualSamplePosition) continue;
 
+        if (state.showClipping && (currentSampleValue >= 0.999 || currentSampleValue <= -0.999)) {
+            clippedPixels.push(i);
+        }
+
         const isPlayed = sampleX < displayPixel;
 
         state.ctx!.strokeStyle = isPlayed ? 'rgba(50, 50, 105, 0.4)' : 'rgba(100, 100, 210, 0.4)';
@@ -47,5 +53,12 @@ export function drawMicroDetailWaveform({ width, yOffset, amp, samplesPerPixel, 
         state.ctx!.beginPath();
         state.ctx!.arc(sampleX, sampleY, 3, 0, Math.PI * 2);
         state.ctx!.fill();
+    }
+
+    if (clippedPixels.length > 0) {
+        state.ctx!.fillStyle = '#ef4444';
+        for (const px of clippedPixels) {
+            state.ctx!.fillRect(px, yOffset, 1, channelHeight);
+        }
     }
 }

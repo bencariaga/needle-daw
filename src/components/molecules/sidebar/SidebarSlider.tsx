@@ -67,7 +67,7 @@ export default function SidebarSlider({ value, onChange, min, max, step = 1, typ
         return `Pan: ${left}% Left, ${right}% Right`;
     };
 
-    const headerButtons = [[-step, 'L', minusIcon] as const, [step, 'R', plusIcon] as const].map(([val, label, icon]) => [val, isPanning ? label : <Icon icon={icon} />]) as [number, string | React.JSX.Element][];
+    const headerButtons = [[-step, 'L', minusIcon] as const, [step, 'R', plusIcon] as const].map(([val, label, icon], index) => [val, isPanning ? label : <Icon key={index} icon={icon} />]) as [number, string | React.JSX.Element][];
 
     return (
         <div ref={containerRef}>

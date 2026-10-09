@@ -29,6 +29,8 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
     const handleResize = () => resizeCanvas();
 
     let isDraggingTrack = false;
+    let isDraggingDivider = false;
+    let isSelectingAudio = false;
     let dragStartX = 0;
     let initialTrackStartOffset = 0;
     let hasMoved = false;
@@ -36,11 +38,44 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
     const handleMouseDown = (e: MouseEvent) => {
         if (!state.audioBuffer || !state.canvasInstance) return;
 
-        isDraggingTrack = true;
+        const rect = state.canvasInstance.getBoundingClientRect();
+        const y = e.clientY - rect.top;
+        const numChannels = state.audioBuffer.numberOfChannels;
+        const dividerY = Math.round(rect.height * state.channelSplitRatio);
+
+        if (numChannels >= 2 && Math.abs(y - dividerY) < 8) {
+            isDraggingDivider = true;
+            hasMoved = true;
+            return;
+        }
+
+        const width = state.canvasInstance.width;
+        const totalVirtualWidth = width * state.zoomLevel;
+        const duration = state.audioBuffer.duration;
+        const x = e.clientX - rect.left;
+        const virtualX = x + state.scrollOffset;
+        const audioStartVirtualPixel = (state.trackStartOffset / duration) * totalVirtualWidth;
+        const audioEndVirtualPixel = ((state.trackStartOffset + duration) / duration) * totalVirtualWidth;
+
+        // If clicking on left or right clip boundary, initiate track drag
+        if (Math.abs(virtualX - audioStartVirtualPixel) < 12 || Math.abs(virtualX - audioEndVirtualPixel) < 12) {
+            isDraggingTrack = true;
+            dragStartX = e.clientX;
+            initialTrackStartOffset = state.trackStartOffset;
+            hasMoved = false;
+            state.canvasInstance.style.cursor = 'col-resize';
+            return;
+        }
+
+        // Otherwise, click/drag to select audio range (Audacity standard behavior)
+        isSelectingAudio = true;
         dragStartX = e.clientX;
-        initialTrackStartOffset = state.trackStartOffset;
         hasMoved = false;
-        state.canvasInstance.style.cursor = 'grabbing';
+        const clickTime = Math.max(0, Math.min(duration, (virtualX / totalVirtualWidth) * duration));
+        state.setSelectionStart(clickTime);
+        state.setSelectionEnd(clickTime);
+        state.setPauseTime(clickTime);
+        scheduleDrawWaveform();
     };
 
     const handleMouseMove = (e: MouseEvent) => {
@@ -50,6 +85,17 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         const width = state.canvasInstance.width;
         const totalVirtualWidth = width * state.zoomLevel;
         const duration = state.audioBuffer.duration;
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const rectHeight = rect.height;
+        const numChannels = state.audioBuffer.numberOfChannels;
+
+        if (isDraggingDivider && numChannels >= 2) {
+            const ratio = Math.max(0.15, Math.min(0.85, y / rectHeight));
+            state.setChannelSplitRatio(ratio);
+            scheduleDrawWaveform();
+            return;
+        }
 
         if (isDraggingTrack) {
             const deltaX = e.clientX - dragStartX;
@@ -60,8 +106,16 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             return;
         }
 
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
+        if (isSelectingAudio) {
+            const deltaX = e.clientX - dragStartX;
+            if (Math.abs(deltaX) > 3) hasMoved = true;
+            const virtualX = x + state.scrollOffset;
+            const currentTime = Math.max(0, Math.min(duration, (virtualX / totalVirtualWidth) * duration));
+            state.setSelectionEnd(currentTime);
+            scheduleDrawWaveform();
+            return;
+        }
+
         const virtualX = x + state.scrollOffset;
         const audioStartVirtualPixel = (state.trackStartOffset / duration) * totalVirtualWidth;
         const audioEndVirtualPixel = ((state.trackStartOffset + duration) / duration) * totalVirtualWidth;
@@ -76,54 +130,54 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             scheduleDrawWaveform();
         }
 
-        const numChannels = state.audioBuffer.numberOfChannels;
-        const rectHeight = rect.height;
+        const dividerY = Math.round(rectHeight * state.channelSplitRatio);
 
         if (currentHover) {
             state.canvasInstance.style.cursor = 'col-resize';
-            state.setStatusRightText('Click and drag to resize the track.');
-        } else if (y > rectHeight - 12) {
-            state.canvasInstance.style.cursor = 'ns-resize';
-            state.setStatusRightText('Click and drag to resize the track.');
-        } else if (numChannels === 2 && Math.abs(y - rectHeight / 2) < 8) {
-            state.canvasInstance.style.cursor = 'ns-resize';
+            state.setStatusRightText('Click and drag to move audio clip.');
+        } else if (numChannels >= 2 && Math.abs(y - dividerY) < 8) {
+            state.canvasInstance.style.cursor = 'row-resize';
             state.setStatusRightText('Click and drag to adjust relative size of stereo tracks, double-click to make heights equal.');
         } else {
-            state.canvasInstance.style.cursor = 'grab';
+            state.canvasInstance.style.cursor = 'crosshair';
             state.setStatusRightText('Click and drag to select audio.');
         }
     };
 
+    const handleDblClick = (e: MouseEvent) => {
+        if (!state.audioBuffer || !state.canvasInstance) return;
+        const rect = state.canvasInstance.getBoundingClientRect();
+        const y = e.clientY - rect.top;
+        const dividerY = Math.round(rect.height * state.channelSplitRatio);
+        if (state.audioBuffer.numberOfChannels >= 2 && Math.abs(y - dividerY) < 8) {
+            state.setChannelSplitRatio(0.5);
+            scheduleDrawWaveform();
+        }
+    };
+
     const handleMouseUp = (e: MouseEvent) => {
-        if (!isDraggingTrack) return;
-        isDraggingTrack = false;
-
-        // Compute cursor and status text on mouse up
-        if (state.canvasInstance) {
-            const rect = state.canvasInstance.getBoundingClientRect();
-            const y = e.clientY - rect.top;
-            const numChannels = state.audioBuffer?.numberOfChannels ?? 2;
-            const rectHeight = rect.height;
-
-            if (state.hoverEdge) {
-                state.canvasInstance.style.cursor = 'col-resize';
-                state.setStatusRightText('Click and drag to resize the track.');
-            } else if (y > rectHeight - 12) {
-                state.canvasInstance.style.cursor = 'ns-resize';
-                state.setStatusRightText('Click and drag to resize the track.');
-            } else if (numChannels === 2 && Math.abs(y - rectHeight / 2) < 8) {
-                state.canvasInstance.style.cursor = 'ns-resize';
-                state.setStatusRightText('Click and drag to adjust relative size of stereo tracks, double-click to make heights equal');
-            } else {
-                state.canvasInstance.style.cursor = 'grab';
-                state.setStatusRightText('Click and drag to select audio.');
-            }
+        if (isDraggingDivider) {
+            isDraggingDivider = false;
+            return;
         }
 
-        if (!hasMoved) handleClick(e);
+        if (isDraggingTrack) {
+            isDraggingTrack = false;
+            if (!hasMoved) handleClick(e);
+            return;
+        }
+
+        if (isSelectingAudio) {
+            isSelectingAudio = false;
+            window.dispatchEvent(new CustomEvent('waveform-update'));
+            if (!hasMoved) handleClick(e);
+            return;
+        }
     };
 
     const handleMouseLeave = () => {
+        isDraggingDivider = false;
+        isSelectingAudio = false;
         if (!isDraggingTrack && state.hoverEdge) {
             state.setHoverEdge(null);
             scheduleDrawWaveform();
@@ -138,6 +192,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         [window, 'keydown', handleKeyDown as EventListener],
         [container, 'wheel', handleWheel as EventListener, { passive: false }],
         [container, 'mousedown', handleMouseDown as EventListener],
+        [container, 'dblclick', handleDblClick as EventListener],
         [window, 'mousemove', handleMouseMove as EventListener],
         [window, 'mouseup', handleMouseUp as EventListener],
         [container, 'mouseleave', handleMouseLeave as EventListener],

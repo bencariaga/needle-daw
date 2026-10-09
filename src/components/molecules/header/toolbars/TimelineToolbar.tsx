@@ -121,55 +121,78 @@ interface TimelineDropdownProps {
     onToggleContinuousScrolling: () => void;
 }
 
-function TimelineDropdown({ onClose, timeFormat, loopMakesSelection, enableLooping, scrollToPlayhead, continuousScrolling, onTimeFormatChange, onToggleLoopMakesSelection, onToggleEnableLooping, onClearLoop, onSetLoopToSelection, onToggleScrollToPlayhead, onToggleContinuousScrolling }: TimelineDropdownProps) {
-    const RadioItem = ({ label, value }: { label: string; value: TimeFormat }) => {
-        const isSelected = timeFormat === value;
+interface RadioItemProps {
+    label: string;
+    value: TimeFormat;
+    currentValue: TimeFormat;
+    onSelect: (value: TimeFormat) => void;
+}
 
-        return (
-            <button
-                className="timeline-dropdown-item-radio"
-                onClick={() => {
-                    onTimeFormatChange(value);
-                    onClose();
-                }}>
-                <span className="timeline-dropdown-check inline-flex items-center justify-center">{isSelected && <span className="inline-block h-[7px] w-[7px] rounded-full bg-current" />}</span>
-                {label}
-            </button>
-        );
-    };
+function RadioItem({ label, value, currentValue, onSelect }: RadioItemProps) {
+    const isSelected = currentValue === value;
+    return (
+        <button className="timeline-dropdown-item-radio" onClick={() => onSelect(value)}>
+            <span className="timeline-dropdown-check inline-flex items-center justify-center">
+                {isSelected && <span className="inline-block h-[7px] w-[7px] rounded-full bg-current" />}
+            </span>
+            {label}
+        </button>
+    );
+}
 
-    const CheckItem = ({ label, checked, onClick }: { label: string; checked: boolean; onClick: () => void }) => (
+interface CheckItemProps {
+    label: string;
+    checked: boolean;
+    onClick: () => void;
+}
+
+function CheckItem({ label, checked, onClick }: CheckItemProps) {
+    return (
         <button className="timeline-dropdown-item" onClick={onClick}>
             <Icon icon={checkIcon} className={`timeline-dropdown-check transition-opacity duration-75 ${checked ? 'opacity-100' : 'opacity-0'}`} />
             {label}
         </button>
     );
+}
 
-    const ActionItem = ({ label, onClick }: { label: string; onClick: () => void }) => (
-        <button
-            className="timeline-dropdown-item"
-            onClick={() => {
-                onClick();
-                onClose();
-            }}>
+interface ActionItemProps {
+    label: string;
+    onClick: () => void;
+}
+
+function ActionItem({ label, onClick }: ActionItemProps) {
+    return (
+        <button className="timeline-dropdown-item" onClick={onClick}>
             <span className="timeline-dropdown-check" />
             {label}
         </button>
     );
+}
+
+function TimelineDropdown({ onClose, timeFormat, loopMakesSelection, enableLooping, scrollToPlayhead, continuousScrolling, onTimeFormatChange, onToggleLoopMakesSelection, onToggleEnableLooping, onClearLoop, onSetLoopToSelection, onToggleScrollToPlayhead, onToggleContinuousScrolling }: TimelineDropdownProps) {
+    const handleRadioSelect = (value: TimeFormat) => {
+        onTimeFormatChange(value);
+        onClose();
+    };
+
+    const handleActionClick = (action: () => void) => {
+        action();
+        onClose();
+    };
 
     return (
         <div className="timeline-options-dropdown absolute top-full left-0 z-20 mt-2">
             {/* Time format radio group */}
-            <RadioItem label="Minutes and Seconds" value="minutes-seconds" />
-            <RadioItem label="Beats and Measures" value="beats-measures" />
+            <RadioItem label="Minutes and Seconds" value="minutes-seconds" currentValue={timeFormat} onSelect={handleRadioSelect} />
+            <RadioItem label="Beats and Measures" value="beats-measures" currentValue={timeFormat} onSelect={handleRadioSelect} />
 
             <div className="timeline-dropdown-divider" />
 
             {/* Loop settings */}
             <CheckItem label="Setting a loop region also makes an audio selection" checked={loopMakesSelection} onClick={onToggleLoopMakesSelection} />
             <CheckItem label="Enable Looping" checked={enableLooping} onClick={onToggleEnableLooping} />
-            <ActionItem label="Clear Loop" onClick={onClearLoop} />
-            <ActionItem label="Set Loop To Selection" onClick={onSetLoopToSelection} />
+            <ActionItem label="Clear Loop" onClick={() => handleActionClick(onClearLoop)} />
+            <ActionItem label="Set Loop To Selection" onClick={() => handleActionClick(onSetLoopToSelection)} />
 
             <div className="timeline-dropdown-divider" />
 

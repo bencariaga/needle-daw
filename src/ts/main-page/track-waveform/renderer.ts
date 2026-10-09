@@ -41,8 +41,6 @@ export function drawWaveform() {
     }
 
     const numChannels = Math.min(2, state.audioBuffer.numberOfChannels);
-    const channelHeight = height / 2;
-    const amp = channelHeight / 2;
     const totalVirtualWidth = width * state.zoomLevel;
     const samplesPerPixel = state.audioBuffer.length / totalVirtualWidth;
     const startSampleIdx = Math.floor(state.scrollOffset * samplesPerPixel);
@@ -50,13 +48,18 @@ export function drawWaveform() {
     const currentVirtualPixel = (currentTime / state.audioBuffer.duration) * totalVirtualWidth;
     const displayPixel = currentVirtualPixel - state.scrollOffset;
 
+    const channelHeights = numChannels === 1 ? [height] : [Math.round(height * state.channelSplitRatio), height - Math.round(height * state.channelSplitRatio)];
+    const channelYOffsets = numChannels === 1 ? [0] : [0, channelHeights[0]];
+
     for (let c = 0; c < numChannels; c++) {
         const channelData = state.audioBuffer.getChannelData(c);
         const totalSamples = channelData.length;
-        const yOffset = c * channelHeight;
+        const channelHeight = channelHeights[c];
+        const yOffset = channelYOffsets[c];
+        const amp = channelHeight / 2;
         const baselineY = yOffset + amp;
 
-        const drawParams: WaveformDrawParams = { width, channelHeight, yOffset, amp, samplesPerPixel, totalSamples, channelData, displayPixel };
+        const drawParams: WaveformDrawParams = { width, channelHeight, yOffset, amp, samplesPerPixel, totalSamples, channelData, displayPixel, channelIndex: c };
 
         if (samplesPerPixel < 0.2) {
             drawMicroDetailWaveform({ ...drawParams, baselineY });
@@ -72,11 +75,12 @@ export function drawWaveform() {
     }
 
     if (numChannels >= 2) {
-        state.ctx.strokeStyle = '#e2e8f0';
+        const dividerY = channelHeights[0];
+        state.ctx.strokeStyle = '#94a3b8';
         state.ctx.lineWidth = 1;
         state.ctx.beginPath();
-        state.ctx.moveTo(0, height / 2);
-        state.ctx.lineTo(width, height / 2);
+        state.ctx.moveTo(0, dividerY);
+        state.ctx.lineTo(width, dividerY);
         state.ctx.stroke();
     }
 

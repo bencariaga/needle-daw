@@ -33,6 +33,8 @@ export const MAX_ZOOM = 500000.0;
 export let waveformMode: 'both' | 'peak' | 'rms' = 'both';
 export let trackStartOffset = 0; // seconds
 export let hoverEdge: 'left' | 'right' | null = null;
+export let showClipping: boolean = readStorage(STORAGE_KEYS.SHOW_CLIPPING, true);
+export let channelSplitRatio = 0.5; // relative height of top channel in stereo (0.1 to 0.9, default 0.5)
 
 // Canvas / DOM
 export let canvasInstance: HTMLCanvasElement | null = null;
@@ -95,6 +97,15 @@ export const setScrollOffset = (val: number) => (scrollOffset = val);
 export const setWaveformMode = (val: 'both' | 'peak' | 'rms') => (waveformMode = val);
 export const setTrackStartOffset = (val: number) => (trackStartOffset = val);
 export const setHoverEdge = (val: 'left' | 'right' | null) => (hoverEdge = val);
+export const setShowClipping = (val: boolean) => {
+    showClipping = val;
+    writeStorage(STORAGE_KEYS.SHOW_CLIPPING, val);
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+};
+export const setChannelSplitRatio = (val: number) => {
+    channelSplitRatio = Math.max(0.1, Math.min(0.9, val));
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+};
 export const setCanvasInstance = (val: HTMLCanvasElement | null) => (canvasInstance = val);
 export const setCtx = (val: CanvasRenderingContext2D | null) => (ctx = val);
 export const setContainerElement = (val: HTMLDivElement | null) => (containerElement = val);

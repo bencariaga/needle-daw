@@ -20,14 +20,19 @@ export default function DawSidebar() {
     const ticks: TickItem[] = rawTicks.map(([value, width, isBold]) => ({ value, width, isBold }));
 
     const [numChannels, setNumChannels] = useState(() => (state.audioBuffer ? state.audioBuffer.numberOfChannels : 2));
+    const [splitRatio, setSplitRatio] = useState(() => state.channelSplitRatio);
 
     useEffect(() => {
         const handler = () => {
             setNumChannels(state.audioBuffer ? state.audioBuffer.numberOfChannels : 2);
+            setSplitRatio(state.channelSplitRatio);
         };
         window.addEventListener('waveform-update', handler);
         return () => window.removeEventListener('waveform-update', handler);
     }, []);
+
+    const topStyle: React.CSSProperties = numChannels > 1 ? { height: `${Math.round(splitRatio * 100)}%` } : { height: '100%' };
+    const bottomStyle: React.CSSProperties = numChannels > 1 ? { height: `${100 - Math.round(splitRatio * 100)}%` } : {};
 
     return (
         <aside className="sidebar-aside">
@@ -35,8 +40,8 @@ export default function DawSidebar() {
 
             <div className="sidebar-ticks-container">
                 <TickHeader />
-                <TickList ticks={ticks} />
-                {numChannels > 1 && <TickList ticks={ticks} />}
+                <TickList ticks={ticks} style={topStyle} />
+                {numChannels > 1 && <TickList ticks={ticks} style={bottomStyle} />}
             </div>
         </aside>
     );
