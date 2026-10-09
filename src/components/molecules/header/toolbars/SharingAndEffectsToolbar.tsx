@@ -1,8 +1,16 @@
-import { powerPlugIcon, tuneVerticalIcon, volumeHighIcon } from '@/ts/icons';
+import { fileImportIcon, powerPlugIcon, tuneVerticalIcon, volumeHighIcon } from '@/ts/icons';
+import { importAudioFile } from '@/ts/main-page/track-waveform/audio';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
 
 export default function SharingAndEffectsToolbar() {
+    const handleAction = (title: string) => {
+        if (title === 'Import Audio') {
+            importAudioFile();
+        }
+    };
+
     const sharingAndEffectsToolbar = [
+        [fileImportIcon, 'Import Audio'],
         [volumeHighIcon, 'Audio Setup'],
         [powerPlugIcon, 'Get Effects'],
     ] as [IconifyIcon, string][];
@@ -19,7 +27,12 @@ export default function SharingAndEffectsToolbar() {
 
             <div className="sharing-effects-col">
                 {sharingAndEffectsToolbar.map(([icon, title], index) => (
-                    <button key={index} title={title} className="sharing-effects-btn">
+                    <button
+                        key={index}
+                        title={title}
+                        className="sharing-effects-btn"
+                        onClick={() => handleAction(title)}
+                    >
                         <Icon icon={icon} className="icon-base" />
                         <span className="header-btn-text">{title}</span>
                     </button>

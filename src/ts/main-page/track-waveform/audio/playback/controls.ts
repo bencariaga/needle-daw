@@ -18,8 +18,12 @@ export function play() {
 
     if (!state.audioCtx || !state.gainNode) return;
 
+    const hasSelection = state.selectionStart !== state.selectionEnd;
+    const selStart = Math.min(state.selectionStart, state.selectionEnd);
+    const selEnd = Math.max(state.selectionStart, state.selectionEnd);
+
     const now = state.audioCtx.currentTime;
-    const offset = state.pauseTime;
+    const offset = hasSelection ? selStart : state.pauseTime;
 
     const targetGain = Math.pow(10, state.outputVolumeDb / 20);
     state.gainNode.gain.cancelScheduledValues(now);
@@ -36,7 +40,14 @@ export function play() {
         return { sourceOffset: offset - state.trackStartOffset, delay: 0 };
     })();
 
-    if (delay !== Infinity) state.audioSource!.start(now + delay, sourceOffset);
+    if (delay !== Infinity) {
+        if (hasSelection) {
+            const playDuration = Math.max(0, selEnd - selStart);
+            state.audioSource!.start(now + delay, sourceOffset, playDuration);
+        } else {
+            state.audioSource!.start(now + delay, sourceOffset);
+        }
+    }
 
     state.setStartTime(now - offset);
     state.setIsPlaying(true);
@@ -110,8 +121,11 @@ export function updatePlayback() {
 
     const currentTime = state.audioCtx.currentTime - state.startTime;
 
-    if (currentTime >= state.audioBuffer.duration) {
-        state.setPauseTime(0);
+    const hasSelection = state.selectionStart !== state.selectionEnd;
+    const selEnd = Math.max(state.selectionStart, state.selectionEnd);
+
+    if (currentTime >= state.audioBuffer.duration || (hasSelection && currentTime >= selEnd)) {
+        state.setPauseTime(hasSelection ? Math.min(state.selectionStart, state.selectionEnd) : 0);
         state.setFadingIn(false);
         state.setIsPlaying(false);
         state.setPlaybackStatus('stopped');

@@ -259,3 +259,48 @@ export function redo() {
 export function hasClipboard(): boolean {
     return clipboard !== null;
 }
+
+/** Paste clipboard contents at the current cursor position or replace the active selection. */
+export function paste() {
+    if (!clipboard || !state.audioBuffer || !state.audioCtx) return;
+    saveToUndo();
+
+    const rate = state.audioBuffer.sampleRate;
+    const numChannels = state.audioBuffer.numberOfChannels;
+    const clipLen = clipboard[0]?.length || 0;
+    if (clipLen === 0) return;
+
+    const range = selectionSamples();
+    let insertSample: number;
+    let removeLen = 0;
+
+    if (range) {
+        insertSample = range[0];
+        removeLen = range[1] - range[0];
+    } else {
+        insertSample = Math.max(0, Math.min(state.audioBuffer.length, Math.round(state.pauseTime * rate)));
+    }
+
+    const newLength = state.audioBuffer.length - removeLen + clipLen;
+    const newBuf = state.audioCtx.createBuffer(numChannels, Math.max(1, newLength), rate);
+
+    for (let c = 0; c < numChannels; c++) {
+        const srcData = state.audioBuffer.getChannelData(c);
+        const dst = newBuf.getChannelData(c);
+        const clipData = clipboard[Math.min(c, clipboard.length - 1)];
+
+        // Before insertion point
+        dst.set(srcData.subarray(0, insertSample), 0);
+        // Inserted clipboard data
+        dst.set(clipData, insertSample);
+        // After replacement/insertion point
+        dst.set(srcData.subarray(insertSample + removeLen), insertSample + clipLen);
+    }
+
+    const newInsertEndTime = (insertSample + clipLen) / rate;
+    state.setSelectionStart(insertSample / rate);
+    state.setSelectionEnd(newInsertEndTime);
+    state.setPauseTime(newInsertEndTime);
+
+    applyNewBuffer(newBuf);
+}

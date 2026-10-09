@@ -51,3 +51,7 @@
 .track-view-btn {
     @apply cursor-pointer rounded-sm border border-gray-400 bg-white py-[2px] text-center text-[10px] font-medium text-black shadow-sm transition-colors hover:bg-gray-200;
 }
+
+.track-state-btn-active {
+    @apply bg-amber-500 font-bold text-white border-amber-600 hover:bg-amber-600;
+}

@@ -1,4 +1,4 @@
-import { copySelection, cutSelection, deleteSelection, redo, undo } from '@/ts/main-page/track-waveform/audio';
+import { copySelection, cutSelection, deleteSelection, paste, redo, undo } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import * as state from '@/ts/main-page/track-waveform/state';
@@ -48,6 +48,13 @@ export function handleKeyDown(event: KeyboardEvent) {
     if (ctrl && event.code === 'KeyC') {
         event.preventDefault();
         copySelection();
+        return;
+    }
+
+    // Ctrl+V: paste
+    if (ctrl && event.code === 'KeyV') {
+        event.preventDefault();
+        paste();
         return;
     }
 
