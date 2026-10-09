@@ -94,7 +94,11 @@ export default function TrackControls() {
                     >
                         Solo
                     </button>
-                    <button title="Effects" className="track-state-btn track-effects-btn">
+                    <button
+                        title="Equalizer / Effects"
+                        className="track-state-btn track-effects-btn"
+                        onClick={() => window.dispatchEvent(new CustomEvent('open-eq-window'))}
+                    >
                         Effects
                     </button>
                 </div>

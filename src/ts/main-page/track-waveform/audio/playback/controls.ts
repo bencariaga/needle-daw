@@ -1,5 +1,6 @@
 import { animateFadeOut } from '@/ts/main-page/track-waveform/audio/playback/fades';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
+import { applyRealtimeWarpRate } from '@/ts/main-page/track-waveform/audio/warp';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { MemoryManager } from '@/ts/memory-manager';
@@ -52,6 +53,9 @@ export function play() {
     state.setStartTime(now - offset);
     state.setIsPlaying(true);
     state.setPlaybackStatus('playing');
+
+    // Apply real-time Time Warp automation if enabled
+    applyRealtimeWarpRate();
 
     state.setFadingIn(true);
     state.setFadeInStartTime(now);

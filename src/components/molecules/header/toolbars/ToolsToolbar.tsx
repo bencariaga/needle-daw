@@ -2,6 +2,12 @@ import { asteriskIcon, envelopeToolIcon, iCursorIcon, penIcon } from '@/ts/icons
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
 
 export default function ToolsToolbar() {
+    const handleToolClick = (title: string) => {
+        if (title === 'Envelope Tool') {
+            window.dispatchEvent(new CustomEvent('open-warp-window'));
+        }
+    };
+
     const toolsToolbar = [
         [iCursorIcon, 'Selection Tool'],
         [envelopeToolIcon, 'Envelope Tool'],
@@ -12,7 +18,12 @@ export default function ToolsToolbar() {
     return (
         <div className="tools-toolbar-grid">
             {toolsToolbar.map(([icon, title], index) => (
-                <button key={index} title={title} className="header-tool-btn">
+                <button
+                    key={index}
+                    title={title}
+                    className="header-tool-btn"
+                    onClick={() => handleToolClick(title)}
+                >
                     <Icon icon={icon} className="icon-sm" />
                 </button>
             ))}

@@ -6,6 +6,8 @@ export default function SharingAndEffectsToolbar() {
     const handleAction = (title: string) => {
         if (title === 'Import Audio') {
             importAudioFile();
+        } else if (title === 'Get Effects') {
+            window.dispatchEvent(new CustomEvent('open-eq-window'));
         }
     };
 
