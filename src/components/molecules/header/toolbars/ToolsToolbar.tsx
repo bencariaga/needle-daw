@@ -5,6 +5,8 @@ export default function ToolsToolbar() {
     const handleToolClick = (title: string) => {
         if (title === 'Envelope Tool') {
             window.dispatchEvent(new CustomEvent('open-warp-window'));
+        } else if (title === 'Multi-Tool') {
+            window.dispatchEvent(new CustomEvent('open-tape-window'));
         }
     };
 
