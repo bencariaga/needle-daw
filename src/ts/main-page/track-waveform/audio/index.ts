@@ -1,3 +1,4 @@
+export * from './compressor';
 export * from './edit';
 export * from './eq';
 export { exportAudio } from './export';

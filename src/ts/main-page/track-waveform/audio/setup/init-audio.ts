@@ -1,3 +1,4 @@
+import { compInputNode, compOutputNode, initCompressorNodes } from '@/ts/main-page/track-waveform/audio/compressor';
 import { eqInputNode, eqOutputNode, initEqNodes } from '@/ts/main-page/track-waveform/audio/eq';
 import * as state from '@/ts/main-page/track-waveform/state';
 
@@ -10,11 +11,13 @@ export function initAudio() {
     state.setPannerNode(state.audioCtx!.createStereoPanner());
 
     initEqNodes();
+    initCompressorNodes();
 
-    // Chain: gainNode → eqInputNode -> [eq filters / analyzer] -> eqOutputNode → pannerNode → destination
-    if (eqInputNode && eqOutputNode) {
+    // Chain: gainNode → [EQ] → [Compressor] → pannerNode → destination
+    if (eqInputNode && eqOutputNode && compInputNode && compOutputNode) {
         state.gainNode!.connect(eqInputNode);
-        eqOutputNode.connect(state.pannerNode!);
+        eqOutputNode.connect(compInputNode);
+        compOutputNode.connect(state.pannerNode!);
     } else {
         state.gainNode!.connect(state.pannerNode!);
     }

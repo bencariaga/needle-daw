@@ -19,7 +19,11 @@ export default function SharingAndEffectsToolbar() {
 
     return (
         <div className="sharing-effects-container">
-            <button title="Master Mixer" className="master-mixer-btn">
+            <button
+                title="Master Dynamics / Compressor"
+                className="master-mixer-btn"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-compressor-window'))}
+            >
                 <div className="flex-center-w-full">
                     <Icon icon={tuneVerticalIcon} className="icon-lg" />
                 </div>
