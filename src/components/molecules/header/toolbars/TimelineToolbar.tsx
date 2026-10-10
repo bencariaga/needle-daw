@@ -278,10 +278,14 @@ export default function TimelineToolbar() {
         onToggleLoopMakesSelection: () => setLoopMakesSelection((v) => !v),
         onToggleEnableLooping: () => setEnableLooping((v) => !v),
         onClearLoop: () => {
-            /* TODO: hook into timeline loop state */
+            state.setSelectionStart(0);
+            state.setSelectionEnd(0);
+            window.dispatchEvent(new CustomEvent('waveform-update'));
         },
         onSetLoopToSelection: () => {
-            /* TODO: hook into selection state */
+            if (state.selectionStart !== state.selectionEnd) {
+                window.dispatchEvent(new CustomEvent('waveform-update'));
+            }
         },
         onToggleScrollToPlayhead: () => setScrollToPlayhead((v) => !v),
         onToggleContinuousScrolling: () => setContinuousScrolling((v) => !v),
