@@ -1,6 +1,6 @@
 import { SidebarSlider } from '@/components/molecules/sidebar';
 import { chevronDownIcon, chevronUpIcon, ellipsisIcon, xmarkIcon } from '@/ts/icons';
-import { applyMute, setTrackGainDb, setTrackPan } from '@/ts/main-page/track-waveform/state';
+import { applyMute, setTrackGainDb, setTrackPan as setTrackPanDb } from '@/ts/main-page/track-waveform/state';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { getTracks, setTrackGain, setTrackPan, toggleTrackMute, toggleTrackSolo } from '@/ts/project';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
@@ -54,7 +54,7 @@ export default function TrackControls({ trackId, trackTitle, onDelete }: TrackCo
         if (trackId) {
             setTrackPan(trackId, normalPan);
         } else {
-            setTrackPan(normalPan);
+            setTrackPanDb(normalPan);
         }
     };
 
