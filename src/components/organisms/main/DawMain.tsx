@@ -36,8 +36,13 @@ export default function DawMain() {
                         {index === 0 ? (
                             <TrackWaveform />
                         ) : (
-                            <div className="flex flex-1 items-center justify-center bg-slate-900/40 text-xs text-slate-400">
-                                <span>Track audio lane ready (Multi-track mixing enabled in Phase 3)</span>
+                            <div className="flex flex-1 flex-col items-center justify-center gap-1 bg-slate-900/60 p-4 text-xs text-slate-300">
+                                <div className="font-semibold text-slate-200">
+                                    {track.name} — {track.muted ? 'Muted' : track.soloed ? 'Soloed' : 'Active in Mix'}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                    Gain: {track.gainDb > 0 ? `+${track.gainDb}` : track.gainDb} dB | Pan: {track.pan === 0 ? 'Center' : track.pan < 0 ? `${Math.round(Math.abs(track.pan) * 100)}% L` : `${Math.round(track.pan * 100)}% R`}
+                                </div>
                             </div>
                         )}
                     </div>

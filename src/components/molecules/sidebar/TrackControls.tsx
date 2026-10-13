@@ -2,6 +2,7 @@ import { SidebarSlider } from '@/components/molecules/sidebar';
 import { chevronDownIcon, chevronUpIcon, ellipsisIcon, xmarkIcon } from '@/ts/icons';
 import { applyMute, setTrackGainDb, setTrackPan } from '@/ts/main-page/track-waveform/state';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { getTracks, setTrackGain, setTrackPan, toggleTrackMute, toggleTrackSolo } from '@/ts/project';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
 import { useEffect, useState } from 'react';
 
@@ -12,47 +13,71 @@ interface TrackControlsProps {
 }
 
 export default function TrackControls({ trackId, trackTitle, onDelete }: TrackControlsProps = {}) {
-    const [gainDb, setGainDb] = useState(state.trackGainDb);
-    const [pan, setPan] = useState(state.trackPan * 100); // UI uses -100..100
-    const [muted, setMuted] = useState(state.isMuted);
-    const [soloed, setSoloed] = useState(state.isSoloed);
+    const currentTrack = getTracks().find((t) => t.id === trackId) || getTracks()[0];
+    const [gainDb, setGainDb] = useState(currentTrack?.gainDb ?? state.trackGainDb);
+    const [pan, setPan] = useState((currentTrack?.pan ?? state.trackPan) * 100);
+    const [muted, setMuted] = useState(currentTrack?.muted ?? state.isMuted);
+    const [soloed, setSoloed] = useState(currentTrack?.soloed ?? state.isSoloed);
 
-    // Sync with external waveform-update events (e.g. file load resets mute)
     useEffect(() => {
         const handler = () => {
-            setMuted(state.isMuted);
-            setSoloed(state.isSoloed);
+            const trk = getTracks().find((t) => t.id === trackId) || getTracks()[0];
+            if (trk) {
+                setGainDb(trk.gainDb);
+                setPan(trk.pan * 100);
+                setMuted(trk.muted);
+                setSoloed(trk.soloed);
+            }
         };
+        window.addEventListener('project-update', handler);
         window.addEventListener('waveform-update', handler);
-        return () => window.removeEventListener('waveform-update', handler);
-    }, []);
+        return () => {
+            window.removeEventListener('project-update', handler);
+            window.removeEventListener('waveform-update', handler);
+        };
+    }, [trackId]);
 
     const handleGainChange = (val: number | ((prev: number) => number)) => {
         const newVal = typeof val === 'function' ? val(gainDb) : val;
         setGainDb(newVal);
-        setTrackGainDb(newVal);
+        if (trackId) {
+            setTrackGain(trackId, newVal);
+        } else {
+            setTrackGainDb(newVal);
+        }
     };
 
     const handlePanChange = (val: number | ((prev: number) => number)) => {
         const newVal = typeof val === 'function' ? val(pan) : val;
         setPan(newVal);
-        // Convert UI range -100..100 to -1..1 for Web Audio StereoPannerNode
-        setTrackPan(newVal / 100);
+        const normalPan = newVal / 100;
+        if (trackId) {
+            setTrackPan(trackId, normalPan);
+        } else {
+            setTrackPan(normalPan);
+        }
     };
 
     const handleMute = () => {
-        const next = !muted;
-        setMuted(next);
-        applyMute(next);
+        if (trackId) {
+            const next = toggleTrackMute(trackId);
+            setMuted(next);
+        } else {
+            const next = !muted;
+            setMuted(next);
+            applyMute(next);
+        }
     };
 
     const handleSolo = () => {
-        const next = !soloed;
-        setSoloed(next);
-        state.setIsSoloed(next);
-        // When solo is on, all OTHER tracks should mute. Since this is a
-        // single-track architecture, solo has no additional effect here.
-        // This wires the visual state; multi-track will extend this later.
+        if (trackId) {
+            const next = toggleTrackSolo(trackId);
+            setSoloed(next);
+        } else {
+            const next = !soloed;
+            setSoloed(next);
+            state.setIsSoloed(next);
+        }
     };
 
     const trackUtilityIcons = [

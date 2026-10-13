@@ -27,7 +27,7 @@ function writeString(view: DataView, offset: number, str: string) {
 }
 
 /** Encode an AudioBuffer to a WAV ArrayBuffer (16-bit PCM). */
-function encodeWav(buffer: AudioBuffer): ArrayBuffer {
+export function encodeWav(buffer: AudioBuffer): ArrayBuffer {
     const numChannels = Math.min(2, buffer.numberOfChannels);
     const sampleRate = buffer.sampleRate;
     const numSamples = buffer.length;

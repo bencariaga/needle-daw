@@ -3,7 +3,7 @@ import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
-import { addTrack, newProject } from '@/ts/project';
+import { addTrack, exportMixdown, newProject, openProjectFile, saveProjectFile } from '@/ts/project';
 import { useEffect, useRef, useState } from 'react';
 
 export default function MenuButtonGroup() {
@@ -50,11 +50,19 @@ export default function MenuButtonGroup() {
             return;
         }
         if (subItem.startsWith('Export')) {
-            exportAudio();
+            exportMixdown();
             return;
         }
         if (subItem.startsWith('New')) {
             newProject();
+            return;
+        }
+        if (subItem.startsWith('Save')) {
+            saveProjectFile();
+            return;
+        }
+        if (subItem.startsWith('Open')) {
+            openProjectFile();
             return;
         }
 
@@ -118,6 +126,10 @@ export default function MenuButtonGroup() {
         // Tracks operations
         if (subItem.startsWith('Add New')) {
             addTrack();
+            return;
+        }
+        if (subItem.startsWith('Mix')) {
+            exportMixdown();
             return;
         }
 

@@ -1,6 +1,7 @@
 import { copySelection, cutSelection, deleteSelection, paste, redo, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
+import { newProject, openProjectFile, saveProjectFile } from '@/ts/project';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 export function handleKeyDown(event: KeyboardEvent) {
@@ -95,6 +96,27 @@ export function handleKeyDown(event: KeyboardEvent) {
     if (ctrl && event.code === 'KeyI') {
         event.preventDefault();
         importAudioFile();
+        return;
+    }
+
+    // Ctrl+S: save project
+    if (ctrl && event.code === 'KeyS') {
+        event.preventDefault();
+        saveProjectFile();
+        return;
+    }
+
+    // Ctrl+O: open project
+    if (ctrl && event.code === 'KeyO') {
+        event.preventDefault();
+        openProjectFile();
+        return;
+    }
+
+    // Ctrl+N: new project
+    if (ctrl && event.code === 'KeyN') {
+        event.preventDefault();
+        newProject();
         return;
     }
 }
