@@ -1,4 +1,4 @@
-import { arrowExpandHorizontalIcon, magnifyIcon, magnifyMinusIcon, magnifyPlusIcon, magnifyScanIcon, redoIcon, shareFromSquareIcon, silenceAudioSelectionIcon, trimAudioOutsideSelectionIcon, undoIcon } from '@/ts/icons';
+import { arrowExpandHorizontalIcon, magnifyIcon, magnifyMinusIcon, magnifyPlusIcon, magnifyScanIcon, redoIcon, scissorsIcon, shareFromSquareIcon, silenceAudioSelectionIcon, trimAudioOutsideSelectionIcon, undoIcon } from '@/ts/icons';
 import { cutSelection, exportAudio, redo, silenceSelection, trimToSelection, undo } from '@/ts/main-page/track-waveform/audio';
 import { clampScroll, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
@@ -84,6 +84,7 @@ export default function EditToolbar() {
         [magnifyIcon, 'Zoom Toggle'],
         [trimAudioOutsideSelectionIcon, 'Trim Audio Outside Selection'],
         [silenceAudioSelectionIcon, 'Silence Audio Selection'],
+        [scissorsIcon, 'Cut'],
         [shareFromSquareIcon, 'Share Audio'],
         [undoIcon, 'Undo'],
         [redoIcon, 'Redo'],

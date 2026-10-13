@@ -1,10 +1,62 @@
-import { ellipsisIcon } from '@/ts/icons';
+import { checkIcon, ellipsisIcon, penIcon } from '@/ts/icons';
+import { renameTrack, selectTrack } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
+import { useState } from 'react';
 
-export function TrackHeader() {
+interface TrackHeaderProps {
+    trackId?: string;
+    title?: string;
+    isSelected?: boolean;
+}
+
+export function TrackHeader({ trackId, title = 'Audio Track', isSelected = true }: TrackHeaderProps) {
+    const [isEditing, setIsEditing] = useState(false);
+    const [nameText, setNameText] = useState(title);
+
+    const handleSave = () => {
+        setIsEditing(false);
+        if (trackId && nameText.trim()) {
+            renameTrack(trackId, nameText);
+        }
+    };
+
     return (
-        <div className="track-header-bar">
-            <span className="track-header-title">Audio Track</span>
+        <div
+            className={`track-header-bar ${isSelected ? 'border-b border-indigo-400/50' : 'opacity-80'}`}
+            onClick={() => trackId && selectTrack(trackId)}
+        >
+            {isEditing ? (
+                <div className="flex items-center gap-1">
+                    <input
+                        type="text"
+                        value={nameText}
+                        onChange={(e) => setNameText(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleSave();
+                            if (e.key === 'Escape') setIsEditing(false);
+                        }}
+                        autoFocus
+                        className="h-5 rounded border border-gray-400 bg-white px-1 text-xs text-black outline-none"
+                    />
+                    <button title="Confirm Rename" onClick={handleSave} className="cursor-pointer text-green-700">
+                        <Icon icon={checkIcon} className="text-xs" />
+                    </button>
+                </div>
+            ) : (
+                <div className="flex items-center gap-1.5">
+                    <span className="track-header-title select-none">{title}</span>
+                    <button
+                        title="Rename Track"
+                        className="cursor-pointer opacity-40 hover:opacity-100"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setIsEditing(true);
+                        }}
+                    >
+                        <Icon icon={penIcon} className="text-[10px]" />
+                    </button>
+                </div>
+            )}
 
             <div className="track-header-actions">
                 <Icon icon={ellipsisIcon} />

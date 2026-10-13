@@ -113,7 +113,13 @@ export const setZoomLevel = (val: number) => {
         window.dispatchEvent(new CustomEvent('waveform-update'));
     }
 };
-export const setScrollOffset = (val: number) => (scrollOffset = val);
+export const setScrollOffset = (val: number) => {
+    const oldVal = scrollOffset;
+    scrollOffset = val;
+    if (oldVal !== val) {
+        window.dispatchEvent(new CustomEvent('waveform-update'));
+    }
+};
 export const setWaveformMode = (val: 'both' | 'peak' | 'rms') => (waveformMode = val);
 export const setTrackStartOffset = (val: number) => (trackStartOffset = val);
 export const setHoverEdge = (val: 'left' | 'right' | null) => (hoverEdge = val);

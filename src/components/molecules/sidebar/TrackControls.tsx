@@ -5,7 +5,13 @@ import * as state from '@/ts/main-page/track-waveform/state';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
 import { useEffect, useState } from 'react';
 
-export default function TrackControls() {
+interface TrackControlsProps {
+    trackId?: string;
+    trackTitle?: string;
+    onDelete?: () => void;
+}
+
+export default function TrackControls({ trackId, trackTitle, onDelete }: TrackControlsProps = {}) {
     const [gainDb, setGainDb] = useState(state.trackGainDb);
     const [pan, setPan] = useState(state.trackPan * 100); // UI uses -100..100
     const [muted, setMuted] = useState(state.isMuted);
@@ -60,11 +66,15 @@ export default function TrackControls() {
             <div className="track-controls-inner">
                 <div className="track-header">
                     <div className="track-title-wrapper">
-                        <button title="Delete Track" className="track-header-icon-btn">
+                        <button
+                            title="Delete Track"
+                            className="track-header-icon-btn cursor-pointer"
+                            onClick={onDelete}
+                        >
                             <Icon icon={xmarkIcon} />
                         </button>
 
-                        <span className="track-title">Audio Track</span>
+                        <span className="track-title">{trackTitle || 'Audio Track'}</span>
                     </div>
 
                     <div className="track-utility-icons">

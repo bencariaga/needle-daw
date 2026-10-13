@@ -8,7 +8,13 @@ interface TickItem {
     isBold: boolean;
 }
 
-export default function DawSidebar() {
+interface DawSidebarProps {
+    trackId?: string;
+    trackTitle?: string;
+    onDelete?: () => void;
+}
+
+export default function DawSidebar({ trackId, trackTitle, onDelete }: DawSidebarProps = {}) {
     const rawTicks = [
         ['1', 'tick-width-wide', true],
         ['0.5', 'tick-width-narrow', false],
@@ -36,7 +42,7 @@ export default function DawSidebar() {
 
     return (
         <aside className="sidebar-aside">
-            <TrackControls />
+            <TrackControls trackId={trackId} trackTitle={trackTitle} onDelete={onDelete} />
 
             <div className="sidebar-ticks-container">
                 <TickHeader />

@@ -1,5 +1,9 @@
+import { copySelection, cutSelection, exportAudio, paste, redo, silenceSelection, undo } from '@/ts/main-page/track-waveform/audio';
+import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
+import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { addTrack, newProject } from '@/ts/project';
 import { useEffect, useRef, useState } from 'react';
 
 export default function MenuButtonGroup() {
@@ -40,6 +44,82 @@ export default function MenuButtonGroup() {
     const handleMenuItemClick = (subItem: string) => {
         setOpenMenu(null);
 
+        // File operations
+        if (subItem.startsWith('Import')) {
+            importAudioFile();
+            return;
+        }
+        if (subItem.startsWith('Export')) {
+            exportAudio();
+            return;
+        }
+        if (subItem.startsWith('New')) {
+            newProject();
+            return;
+        }
+
+        // Edit operations
+        if (subItem.startsWith('Undo')) {
+            undo();
+            return;
+        }
+        if (subItem.startsWith('Redo')) {
+            redo();
+            return;
+        }
+        if (subItem.startsWith('Cut')) {
+            cutSelection();
+            return;
+        }
+        if (subItem.startsWith('Copy')) {
+            copySelection();
+            return;
+        }
+        if (subItem.startsWith('Paste')) {
+            paste();
+            return;
+        }
+
+        // Transport operations
+        if (subItem === 'Start') {
+            play();
+            return;
+        }
+        if (subItem === 'Stop') {
+            stop();
+            return;
+        }
+        if (subItem === 'Pause') {
+            stop();
+            state.setPlaybackStatus('paused');
+            return;
+        }
+        if (subItem === 'Skip to Start') {
+            state.setPauseTime(0);
+            scheduleDrawWaveform();
+            return;
+        }
+        if (subItem === 'Skip to End') {
+            if (state.audioBuffer) {
+                state.setPauseTime(state.audioBuffer.duration);
+                scheduleDrawWaveform();
+            }
+            return;
+        }
+
+        // Tracks operations
+        if (subItem.startsWith('Add New')) {
+            addTrack();
+            return;
+        }
+
+        // Generate operations
+        if (subItem === 'Silence') {
+            silenceSelection();
+            return;
+        }
+
+        // View operations
         if (subItem.includes('Clipping')) {
             const nextClipping = !state.showClipping;
             state.setShowClipping(nextClipping);

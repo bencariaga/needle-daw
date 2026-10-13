@@ -31,3 +31,4 @@ export const magnifyIcon = getIcon(fa6Icons, 'magnifying-glass');
 export const penIcon = getIcon(fa6Icons, 'pen');
 export const asteriskIcon = getIcon(fa6Icons, 'asterisk');
 export const shareFromSquareIcon = getIcon(fa6Icons, 'share-from-square');
+export const scissorsIcon = getIcon(fa6Icons, 'scissors');
