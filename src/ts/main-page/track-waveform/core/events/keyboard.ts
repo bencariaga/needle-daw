@@ -1,4 +1,4 @@
-import { copySelection, cutSelection, deleteSelection, paste, redo, undo } from '@/ts/main-page/track-waveform/audio';
+import { copySelection, cutSelection, deleteSelection, paste, redo, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import * as state from '@/ts/main-page/track-waveform/state';
@@ -10,15 +10,41 @@ export function handleKeyDown(event: KeyboardEvent) {
 
     const ctrl = event.ctrlKey || event.metaKey;
 
-    // Space: play / pause
+    // Space: play / pause, Shift+Space: toggle loop
     if (event.code === 'Space' && !ctrl) {
         event.preventDefault();
+        if (event.shiftKey) {
+            // Shift + Space: Toggle loop and play
+            state.setIsLooping(!state.isLooping);
+            if (!state.isPlaying) {
+                play();
+                state.setPlaybackStatus('playing');
+            }
+            return;
+        }
+
+        if (state.isRecording) {
+            stopRecording();
+            return;
+        }
+
         if (state.isPlaying || state.isFadingOut) {
             stop();
             state.setPlaybackStatus('paused');
         } else {
             play();
             state.setPlaybackStatus('playing');
+        }
+        return;
+    }
+
+    // KeyR (without ctrl): toggle live recording
+    if (event.code === 'KeyR' && !ctrl && !event.altKey) {
+        event.preventDefault();
+        if (state.isRecording) {
+            stopRecording();
+        } else {
+            startRecording().catch(() => {});
         }
         return;
     }

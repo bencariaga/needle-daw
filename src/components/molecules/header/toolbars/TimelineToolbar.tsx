@@ -276,7 +276,11 @@ export default function TimelineToolbar() {
         continuousScrolling,
         onTimeFormatChange: setTimeFormat,
         onToggleLoopMakesSelection: () => setLoopMakesSelection((v) => !v),
-        onToggleEnableLooping: () => setEnableLooping((v) => !v),
+        onToggleEnableLooping: () => {
+            const next = !enableLooping;
+            setEnableLooping(next);
+            state.setIsLooping(next);
+        },
         onClearLoop: () => {
             state.setSelectionStart(0);
             state.setSelectionEnd(0);

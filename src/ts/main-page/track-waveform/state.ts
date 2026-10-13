@@ -25,6 +25,8 @@ export let isSoloed = false;
 export let startTime = 0;
 export let pauseTime = 0;
 export let isPlaying = false;
+export let isLooping = readStorage(STORAGE_KEYS.TIMELINE_ENABLE_LOOPING, false);
+export let isRecording = false;
 export let animationFrameId = 0;
 
 // Fade-in state
@@ -99,6 +101,15 @@ export const setIsSoloed = (val: boolean) => (isSoloed = val);
 export const setStartTime = (val: number) => (startTime = val);
 export const setPauseTime = (val: number) => (pauseTime = val);
 export const setIsPlaying = (val: boolean) => (isPlaying = val);
+export const setIsLooping = (val: boolean) => {
+    isLooping = val;
+    writeStorage(STORAGE_KEYS.TIMELINE_ENABLE_LOOPING, val);
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+};
+export const setIsRecording = (val: boolean) => {
+    isRecording = val;
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+};
 export const setAnimationFrameId = (val: number) => (animationFrameId = val);
 export const setFadingIn = (val: boolean) => (isFadingIn = val);
 export const setFadeInStartTime = (val: number) => (fadeInStartTime = val);

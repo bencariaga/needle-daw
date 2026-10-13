@@ -1,4 +1,4 @@
-import { copySelection, cutSelection, exportAudio, paste, redo, silenceSelection, undo } from '@/ts/main-page/track-waveform/audio';
+import { copySelection, cutSelection, exportAudio, paste, redo, silenceSelection, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
@@ -103,6 +103,14 @@ export default function MenuButtonGroup() {
             if (state.audioBuffer) {
                 state.setPauseTime(state.audioBuffer.duration);
                 scheduleDrawWaveform();
+            }
+            return;
+        }
+        if (subItem === 'Record') {
+            if (state.isRecording) {
+                stopRecording();
+            } else {
+                startRecording().catch(() => alert('Microphone access denied or unavailable.'));
             }
             return;
         }

@@ -129,11 +129,26 @@ export function updatePlayback() {
     const selEnd = Math.max(state.selectionStart, state.selectionEnd);
 
     if (currentTime >= state.audioBuffer.duration || (hasSelection && currentTime >= selEnd)) {
+        if (state.isLooping) {
+            // Loop back to selection start or beginning
+            const loopTarget = hasSelection ? Math.min(state.selectionStart, state.selectionEnd) : 0;
+            try {
+                state.audioSource?.stop();
+            } catch {
+                // ignore if already stopped
+            }
+            state.setPauseTime(loopTarget);
+            state.setIsPlaying(false);
+            play();
+            return;
+        }
+
         state.setPauseTime(hasSelection ? Math.min(state.selectionStart, state.selectionEnd) : 0);
         state.setFadingIn(false);
         state.setIsPlaying(false);
         state.setPlaybackStatus('stopped');
         drawWaveform();
+        window.dispatchEvent(new CustomEvent('waveform-update'));
         return;
     }
 
