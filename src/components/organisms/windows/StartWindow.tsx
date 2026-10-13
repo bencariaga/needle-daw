@@ -1,5 +1,5 @@
 import BaseWindow from '@/components/organisms/windows/BaseWindow';
-import { loadAudioBuffer } from '@/ts/main-page/track-waveform/audio';
+import { loadAudio } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { newProject, openProjectFile } from '@/ts/project';
 
@@ -26,7 +26,7 @@ export default function StartWindow({ isOpen, onClose }: StartWindowProps) {
 
     const handleLoadDemo = async () => {
         try {
-            await loadAudioBuffer('/audio/demo.mp3');
+            await loadAudio();
         } catch (e) {
             console.error('Failed to load demo:', e);
         }
