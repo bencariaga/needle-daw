@@ -18,7 +18,17 @@ export default function StatusBar() {
     const zoomToolbar = <ZoomToolbar {...zoomVariables} />;
     const statusBarMetricsLoading = <div className="status-bar-metrics-loading">Calculating metrics for the current, minimum, and maximum zoom percentages. Please wait...</div>;
     const leftText = !isReady ? 'Loading...' : state.playbackStatus === 'playing' ? 'Playing.' : state.playbackStatus === 'paused' ? 'Paused.' : 'Stopped.';
-    const rightText = !isReady ? 'Please wait while audio is being initialized...' : state.statusRightText;
+    
+    // Format audio engine info (Sample Rate, Channels, Tracks)
+    let infoSnippet = '';
+    if (state.audioBuffer) {
+        const sr = (state.audioBuffer.sampleRate / 1000).toFixed(1);
+        const ch = state.audioBuffer.numberOfChannels === 1 ? 'Mono' : 'Stereo';
+        infoSnippet = ` [${sr} kHz | 32-bit Float | ${ch}]`;
+    }
+    const rightText = !isReady
+        ? 'Please wait while audio is being initialized...'
+        : `${state.statusRightText || 'Ready'}${infoSnippet}`;
 
     return (
         <div className="status-bar-container">

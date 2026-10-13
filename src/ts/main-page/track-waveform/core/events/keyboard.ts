@@ -119,4 +119,11 @@ export function handleKeyDown(event: KeyboardEvent) {
         newProject();
         return;
     }
+
+    // Ctrl+Shift+K: toggle keybindings guide
+    if (ctrl && event.shiftKey && event.code === 'KeyK') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent('open-keybindings-window'));
+        return;
+    }
 }

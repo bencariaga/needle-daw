@@ -186,6 +186,22 @@ export default function MenuButtonGroup() {
             scheduleDrawWaveform();
             return;
         }
+
+        if (subItem.includes('Keybindings')) {
+            window.dispatchEvent(new CustomEvent('open-keybindings-window'));
+            return;
+        }
+
+        // Help operations
+        if (subItem.includes('About Needle DAW')) {
+            window.dispatchEvent(new CustomEvent('open-about-window'));
+            return;
+        }
+
+        if (subItem.includes('Manual') || subItem.includes('Diagnostics')) {
+            window.dispatchEvent(new CustomEvent('open-keybindings-window'));
+            return;
+        }
     };
 
     return (
