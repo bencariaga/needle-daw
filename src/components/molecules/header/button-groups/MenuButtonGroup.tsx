@@ -1,4 +1,4 @@
-import { copySelection, cutSelection, exportAudio, paste, redo, silenceSelection, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
+import { copySelection, cutSelection, paste, redo, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';

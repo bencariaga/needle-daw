@@ -31,7 +31,7 @@ export default function TransportToolbar() {
             } else {
                 try {
                     await startRecording();
-                } catch (err) {
+                } catch {
                     alert('Unable to access microphone. Please check permissions.');
                 }
             }

@@ -11,7 +11,7 @@
 
 import { encodeWav } from '@/ts/main-page/track-waveform/audio/export';
 import * as state from '@/ts/main-page/track-waveform/state';
-import { readStorage, writeStorage } from '@/ts/storage';
+// (readStorage / writeStorage reserved for future per-key persistence)
 
 export interface TrackModel {
     id: string;
@@ -83,7 +83,7 @@ function persistProject(): void {
         // Don't serialize non-serializable AudioBuffers into localStorage
         const serializable = {
             ...currentProject,
-            tracks: currentProject.tracks.map(({ audioBuffer, ...rest }) => rest),
+            tracks: currentProject.tracks.map(({ audioBuffer: _audioBuffer, ...rest }) => rest),
         };
         localStorage.setItem(STORAGE_KEY_PROJECT, JSON.stringify(serializable));
     } catch {
@@ -235,7 +235,7 @@ export function saveProjectFile(): void {
         savedAt: new Date().toISOString(),
         project: {
             ...currentProject,
-            tracks: currentProject.tracks.map(({ audioBuffer, ...rest }) => rest),
+            tracks: currentProject.tracks.map(({ audioBuffer: _audioBuffer, ...rest }) => rest),
         },
     };
 
@@ -304,7 +304,7 @@ export function mixdownProject(): AudioBuffer | null {
     // Determine the master output length
     const sampleRate = ctx.sampleRate;
     const primaryBuffer = state.audioBuffer;
-    const duration = primaryBuffer.duration;
+    // duration is implicitly encoded in totalSamples / sampleRate
     const totalSamples = primaryBuffer.length;
 
     const masterBuffer = ctx.createBuffer(2, totalSamples, sampleRate);

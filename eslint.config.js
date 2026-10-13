@@ -29,6 +29,14 @@ export default defineConfig([
         },
         rules: {
             '@eslint-react/no-missing-key': 'warn',
+            '@typescript-eslint/no-unused-vars': [
+                'error',
+                {
+                    argsIgnorePattern: '^_',
+                    varsIgnorePattern: '^_',
+                    caughtErrorsIgnorePattern: '^_',
+                },
+            ],
         },
     },
 ]);
