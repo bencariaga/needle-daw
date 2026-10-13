@@ -18,7 +18,7 @@ export default function MenuButtonGroup() {
         Transport: ['Start', 'Stop', 'Pause', 'Skip to Start', 'Skip to End', 'Record'],
         Tracks: ['Add New (Alt + N)', 'Mix (Alt + M)', 'Remove (Alt + R)', 'Mute/Unmute (Alt + U)', 'Solo (Alt + S)', 'Pan (Alt + P)', 'Align (Alt + A)', 'Sort (Alt + O)', 'Sync (Alt + Y)'],
         Generate: ['Silence', 'Tone', 'Noise', 'Pluck', 'Rhythm Track'],
-        Effect: ['Plugin Manager', 'Get More Effects', 'Repeat Last Effect', 'Amplify', 'Compressor', 'Fade In', 'Fade Out', 'Invert', 'Reverse'],
+        Effect: ['Plugin Manager', 'Equalizer', 'Compressor', 'Time Warp', 'Tape Stop / Start', 'Get More Effects', 'Repeat Last Effect', 'Amplify', 'Fade In', 'Fade Out', 'Invert', 'Reverse'],
         Analyze: ['Plugin Manager (Ctrl + Shift + E)', 'BPM (Alt + B)', 'Key (Alt + K)', 'Frequency (Alt + F)', 'Clipping (Alt + C)', 'Song (Alt + Shift + S)'],
         Tools: ['Plugin Manager (Ctrl + Shift + E)', 'Macro Manager (Ctrl + Shift + M)', 'Preset Manager (Alt + Shift + P)', 'AI Tools (Alt + Shift + A)', 'Print (Ctrl + P)'],
         Help: ['About Needle DAW', 'Check for Updates', 'Manual', 'Diagnostics', 'Online Forums', 'Video Tutorials'],
@@ -133,9 +133,21 @@ export default function MenuButtonGroup() {
             return;
         }
 
-        // Generate operations
-        if (subItem === 'Silence') {
-            silenceSelection();
+        // Effect operations
+        if (subItem === 'Equalizer') {
+            window.dispatchEvent(new CustomEvent('open-eq-window'));
+            return;
+        }
+        if (subItem === 'Compressor') {
+            window.dispatchEvent(new CustomEvent('open-compressor-window'));
+            return;
+        }
+        if (subItem === 'Time Warp') {
+            window.dispatchEvent(new CustomEvent('open-warp-window'));
+            return;
+        }
+        if (subItem.includes('Tape Stop')) {
+            window.dispatchEvent(new CustomEvent('open-tape-window'));
             return;
         }
 
