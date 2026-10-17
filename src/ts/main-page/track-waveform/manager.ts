@@ -172,7 +172,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
 
     const handleMouseLeave = () => {
         isDraggingDivider = false;
-        isSelectingAudio = false;
+        // Selection remains active while window-level mouse events track the drag to mouseup.
         if (!isDraggingTrack && state.hoverEdge) {
             state.setHoverEdge(null);
             scheduleDrawWaveform();
