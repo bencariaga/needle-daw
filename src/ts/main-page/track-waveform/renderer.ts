@@ -14,6 +14,7 @@
 import { clampScroll, getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations';
 import type { WaveformDrawParams } from '@/ts/main-page/track-waveform/renderer/shapes';
 import { drawMacroDetailWaveform, drawMediumDetailWaveform, drawMicroDetailWaveform, drawPlayhead } from '@/ts/main-page/track-waveform/renderer/shapes';
+import { timeToPixel } from '@/ts/main-page/track-waveform/core/helpers';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 export { clampScroll, getCurrentTime };
@@ -40,28 +41,28 @@ export function drawWaveform() {
         return;
     }
 
-    const numChannels = Math.min(2, state.audioBuffer.numberOfChannels);
+    const numChannels = state.audioBuffer.numberOfChannels;
     const totalVirtualWidth = width * state.zoomLevel;
     const samplesPerPixel = state.audioBuffer.length / totalVirtualWidth;
-    const startSampleIdx = Math.floor(state.scrollOffset * samplesPerPixel);
     const currentTime = getCurrentTime();
-    const currentVirtualPixel = (currentTime / state.audioBuffer.duration) * totalVirtualWidth;
-    const displayPixel = currentVirtualPixel - state.scrollOffset;
-
-    const channelHeights = numChannels === 1 ? [height] : [Math.round(height * state.channelSplitRatio), height - Math.round(height * state.channelSplitRatio)];
-    const channelYOffsets = numChannels === 1 ? [0] : [0, channelHeights[0]];
+    const displayPixel = timeToPixel(currentTime, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset);
+    const channelBoundaries = Array.from({ length: numChannels + 1 }, (_, index) => {
+        const ratio = numChannels === 2 && index === 1 ? state.channelSplitRatio : index / numChannels;
+        return index === numChannels ? height : Math.round(height * ratio);
+    });
 
     for (let c = 0; c < numChannels; c++) {
         const channelData = state.audioBuffer.getChannelData(c);
         const totalSamples = channelData.length;
-        const channelHeight = channelHeights[c];
-        const yOffset = channelYOffsets[c];
+        const yOffset = channelBoundaries[c];
+        const channelHeight = channelBoundaries[c + 1] - yOffset;
+        if (channelHeight <= 0) continue;
         const amp = channelHeight / 2;
         const baselineY = yOffset + amp;
 
         const drawParams: WaveformDrawParams = { width, channelHeight, yOffset, amp, samplesPerPixel, totalSamples, channelData, displayPixel, channelIndex: c };
 
-        if (samplesPerPixel < 0.2) {
+        if (samplesPerPixel < 1) {
             drawMicroDetailWaveform({ ...drawParams, baselineY });
             continue;
         }
@@ -74,38 +75,61 @@ export function drawWaveform() {
         drawMacroDetailWaveform(drawParams);
     }
 
-    if (numChannels >= 2) {
-        const dividerY = channelHeights[0];
-        state.ctx.strokeStyle = '#94a3b8';
+    // Draw selection highlight overlay
+    if (state.selectionStart !== state.selectionEnd) {
+        const startX = timeToPixel(state.selectionStart, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset);
+        const endX = timeToPixel(state.selectionEnd, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset);
+        const x1 = Math.min(startX, endX);
+        const x2 = Math.max(startX, endX);
+        const visibleStart = Math.max(0, x1);
+        const visibleEnd = Math.min(width, x2);
+        if (visibleEnd > visibleStart) {
+            state.ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+            state.ctx.fillRect(visibleStart, 0, visibleEnd - visibleStart, height);
+            state.ctx.strokeStyle = 'rgba(37, 99, 235, 0.65)';
+            state.ctx.lineWidth = 1;
+            state.ctx.beginPath();
+            state.ctx.moveTo(visibleStart + 0.5, 0);
+            state.ctx.lineTo(visibleStart + 0.5, height);
+            state.ctx.moveTo(visibleEnd - 0.5, 0);
+            state.ctx.lineTo(visibleEnd - 0.5, height);
+            state.ctx.stroke();
+        }
+    }
+
+    for (let channel = 0; channel < numChannels; channel++) {
+        const yOffset = channelBoundaries[channel];
+        const channelHeight = channelBoundaries[channel + 1] - yOffset;
+        const baselineY = yOffset + channelHeight / 2;
+        state.ctx.strokeStyle = 'rgba(71, 85, 105, 0.32)';
         state.ctx.lineWidth = 1;
         state.ctx.beginPath();
-        state.ctx.moveTo(0, dividerY);
-        state.ctx.lineTo(width, dividerY);
+        state.ctx.moveTo(0, Math.round(baselineY) + 0.5);
+        state.ctx.lineTo(width, Math.round(baselineY) + 0.5);
         state.ctx.stroke();
     }
 
-    // Draw selection highlight overlay
-    if (state.selectionStart !== state.selectionEnd) {
-        const selectStartVirtualPixel = (state.selectionStart / state.audioBuffer.duration) * totalVirtualWidth;
-        const selectEndVirtualPixel = (state.selectionEnd / state.audioBuffer.duration) * totalVirtualWidth;
-        const startX = selectStartVirtualPixel - state.scrollOffset;
-        const endX = selectEndVirtualPixel - state.scrollOffset;
-        const x1 = Math.min(startX, endX);
-        const x2 = Math.max(startX, endX);
-        state.ctx.fillStyle = 'rgba(59, 130, 246, 0.22)';
-        state.ctx.fillRect(Math.max(0, x1), 0, Math.min(width, x2) - Math.max(0, x1), height);
+    for (let channel = 1; channel < numChannels; channel++) {
+        const dividerY = channelBoundaries[channel];
+        state.ctx.strokeStyle = 'rgba(71, 85, 105, 0.45)';
+        state.ctx.lineWidth = 1;
+        state.ctx.beginPath();
+        state.ctx.moveTo(0, dividerY + 0.5);
+        state.ctx.lineTo(width, dividerY + 0.5);
+        state.ctx.stroke();
     }
 
-    drawPlayhead(width, height, startSampleIdx, samplesPerPixel, displayPixel);
+    drawPlayhead(width, height, displayPixel);
 
     const duration = state.audioBuffer.duration;
-    const audioStartVirtualPixel = (state.trackStartOffset / duration) * totalVirtualWidth;
-    const audioEndVirtualPixel = ((state.trackStartOffset + duration) / duration) * totalVirtualWidth;
-    const edgeMap = { left: audioStartVirtualPixel, right: audioEndVirtualPixel } as const;
+    const edgeMap = {
+        left: timeToPixel(state.trackStartOffset, duration, totalVirtualWidth, state.scrollOffset),
+        right: timeToPixel(state.trackStartOffset + duration, duration, totalVirtualWidth, state.scrollOffset),
+    } as const;
 
     for (const [edge, virtualPixel] of Object.entries(edgeMap)) {
         if (state.hoverEdge !== edge) continue;
-        const x = virtualPixel - state.scrollOffset;
+        const x = virtualPixel;
         if (x < 0 || x > width) continue;
 
         state.ctx.strokeStyle = '#FBBF24';

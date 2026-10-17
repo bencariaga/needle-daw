@@ -459,7 +459,9 @@
 }
 
 .timeline-ticks-container-wrapper {
-    @apply absolute top-0 right-[1px] bottom-0 left-[193px] overflow-hidden;
+    @apply absolute top-0 bottom-0 overflow-hidden;
+    left: calc(12rem + 12px);
+    right: 8px;
 }
 
 .timeline-subtick {
@@ -626,7 +628,7 @@
 
 /* src/components/molecules/sidebar/TickList.tsx */
 .tick-list-container {
-    @apply flex h-[45%] flex-col justify-between border-b-[1.5px] border-gray-400/70 py-3 last:border-b-0;
+    @apply flex min-h-0 flex-col justify-between border-b border-gray-400/70 py-3 last:border-b-0;
 }
 
 .tick-item-row {
@@ -673,26 +675,6 @@
 /* src\components\molecules\main\TrackWaveform.tsx */
 .track-waveform-container {
     @apply relative flex flex-grow flex-col justify-center bg-slate-100 select-none;
-}
-
-.track-waveform-grid-bg {
-    @apply pointer-events-none absolute inset-0 z-0;
-}
-
-.track-waveform-grid-line {
-    @apply absolute w-full border-b-2 border-gray-500;
-}
-
-.track-waveform-grid-line-25 {
-    @apply top-1/4;
-}
-
-.track-waveform-grid-line-50 {
-    @apply top-1/2;
-}
-
-.track-waveform-grid-line-75 {
-    @apply top-3/4;
 }
 
 .track-waveform-inner {

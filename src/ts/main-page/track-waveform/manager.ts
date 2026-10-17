@@ -10,6 +10,7 @@
 
 import { loadAudio, stop } from '@/ts/main-page/track-waveform/audio';
 import { handleClick, handleKeyDown, handleWheel } from '@/ts/main-page/track-waveform/core';
+import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers';
 import { resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
@@ -53,12 +54,11 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         const totalVirtualWidth = width * state.zoomLevel;
         const duration = state.audioBuffer.duration;
         const x = e.clientX - rect.left;
-        const virtualX = x + state.scrollOffset;
-        const audioStartVirtualPixel = (state.trackStartOffset / duration) * totalVirtualWidth;
-        const audioEndVirtualPixel = ((state.trackStartOffset + duration) / duration) * totalVirtualWidth;
+        const audioStartPixel = timeToPixel(state.trackStartOffset, duration, totalVirtualWidth, state.scrollOffset);
+        const audioEndPixel = timeToPixel(state.trackStartOffset + duration, duration, totalVirtualWidth, state.scrollOffset);
 
         // If clicking on left or right clip boundary, initiate track drag
-        if (Math.abs(virtualX - audioStartVirtualPixel) < 12 || Math.abs(virtualX - audioEndVirtualPixel) < 12) {
+        if (Math.abs(x - audioStartPixel) < 12 || Math.abs(x - audioEndPixel) < 12) {
             isDraggingTrack = true;
             dragStartX = e.clientX;
             initialTrackStartOffset = state.trackStartOffset;
@@ -71,7 +71,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         isSelectingAudio = true;
         dragStartX = e.clientX;
         hasMoved = false;
-        const clickTime = Math.max(0, Math.min(duration, (virtualX / totalVirtualWidth) * duration));
+        const clickTime = Math.max(0, Math.min(duration, pixelToTime(x, duration, totalVirtualWidth, state.scrollOffset)));
         state.setSelectionStart(clickTime);
         state.setSelectionEnd(clickTime);
         state.setPauseTime(clickTime);
@@ -109,21 +109,19 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         if (isSelectingAudio) {
             const deltaX = e.clientX - dragStartX;
             if (Math.abs(deltaX) > 3) hasMoved = true;
-            const virtualX = x + state.scrollOffset;
-            const currentTime = Math.max(0, Math.min(duration, (virtualX / totalVirtualWidth) * duration));
+            const currentTime = Math.max(0, Math.min(duration, pixelToTime(x, duration, totalVirtualWidth, state.scrollOffset)));
             state.setSelectionEnd(currentTime);
             scheduleDrawWaveform();
             return;
         }
 
-        const virtualX = x + state.scrollOffset;
-        const audioStartVirtualPixel = (state.trackStartOffset / duration) * totalVirtualWidth;
-        const audioEndVirtualPixel = ((state.trackStartOffset + duration) / duration) * totalVirtualWidth;
+        const audioStartPixel = timeToPixel(state.trackStartOffset, duration, totalVirtualWidth, state.scrollOffset);
+        const audioEndPixel = timeToPixel(state.trackStartOffset + duration, duration, totalVirtualWidth, state.scrollOffset);
 
         const threshold = 12;
         let currentHover: 'left' | 'right' | null = null;
-        if (Math.abs(virtualX - audioStartVirtualPixel) < threshold) currentHover = 'left';
-        else if (Math.abs(virtualX - audioEndVirtualPixel) < threshold) currentHover = 'right';
+        if (Math.abs(x - audioStartPixel) < threshold) currentHover = 'left';
+        else if (Math.abs(x - audioEndPixel) < threshold) currentHover = 'right';
 
         if (state.hoverEdge !== currentHover) {
             state.setHoverEdge(currentHover);

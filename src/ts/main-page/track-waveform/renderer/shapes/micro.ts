@@ -16,49 +16,51 @@ interface MicroDetailParams extends WaveformDrawParams {
     baselineY: number;
 }
 
-export function drawMicroDetailWaveform({ width, yOffset, channelHeight, amp, samplesPerPixel, totalSamples, channelData, baselineY, displayPixel }: MicroDetailParams) {
-    const clipStartSampleIdx = Math.floor(state.trackStartOffset * (state.audioBuffer?.sampleRate || 44100));
-    const clippedPixels: number[] = [];
+export function drawMicroDetailWaveform({ width, yOffset, channelHeight, amp, samplesPerPixel, totalSamples, channelData, baselineY }: MicroDetailParams) {
+    const sampleRate = state.audioBuffer?.sampleRate ?? 44100;
+    const clipStartSamplePosition = state.trackStartOffset * sampleRate;
+    const firstSample = Math.max(0, Math.ceil(state.scrollOffset * samplesPerPixel - clipStartSamplePosition));
+    const lastSample = Math.min(totalSamples, Math.ceil((state.scrollOffset + width) * samplesPerPixel - clipStartSamplePosition));
+    const isStemView = samplesPerPixel < 0.2;
 
-    for (let i = 0; i < width; i++) {
-        const timelineSampleIdx = Math.floor((i + state.scrollOffset) * samplesPerPixel);
-        const currentSampleIdx = timelineSampleIdx - clipStartSampleIdx;
+    state.ctx!.strokeStyle = '#5059a8';
+    state.ctx!.fillStyle = '#5059a8';
+    state.ctx!.lineWidth = 1;
+    state.ctx!.beginPath();
 
-        if (currentSampleIdx < 0 || currentSampleIdx >= totalSamples) continue;
-
-        const currentSampleValue = channelData[currentSampleIdx];
-        const sampleX = i + 0.5;
-        const sampleY = yOffset + (1 - currentSampleValue) * amp;
-
-        const prevTimelineSampleIdx = Math.floor((i - 1 + state.scrollOffset) * samplesPerPixel);
-        const prevSampleIdx = prevTimelineSampleIdx - clipStartSampleIdx;
-        const isActualSamplePosition = prevSampleIdx !== currentSampleIdx;
-
-        if (!isActualSamplePosition) continue;
-
-        if (state.showClipping && (currentSampleValue >= 0.999 || currentSampleValue <= -0.999)) {
-            clippedPixels.push(i);
+    let pathStarted = false;
+    for (let sampleIdx = firstSample; sampleIdx < lastSample; sampleIdx++) {
+        const value = channelData[sampleIdx]!;
+        if (!Number.isFinite(value)) {
+            pathStarted = false;
+            continue;
         }
 
-        const isPlayed = sampleX < displayPixel;
+        const sampleX = (clipStartSamplePosition + sampleIdx) / samplesPerPixel - state.scrollOffset;
+        const sampleY = baselineY - value * amp;
 
-        state.ctx!.strokeStyle = isPlayed ? 'rgba(50, 50, 105, 0.4)' : 'rgba(100, 100, 210, 0.4)';
-        state.ctx!.lineWidth = 1.5;
-        state.ctx!.beginPath();
-        state.ctx!.moveTo(sampleX, baselineY);
-        state.ctx!.lineTo(sampleX, sampleY);
-        state.ctx!.stroke();
+        if (isStemView) {
+            state.ctx!.moveTo(sampleX, baselineY);
+            state.ctx!.lineTo(sampleX, sampleY);
+            state.ctx!.stroke();
+            state.ctx!.beginPath();
+            state.ctx!.arc(sampleX, sampleY, 1.5, 0, Math.PI * 2);
+            state.ctx!.fill();
+            pathStarted = false;
+        } else if (!pathStarted) {
+            state.ctx!.moveTo(sampleX, sampleY);
+            pathStarted = true;
+        } else {
+            state.ctx!.lineTo(sampleX, sampleY);
+        }
 
-        state.ctx!.fillStyle = state.waveformMode === 'rms' ? (isPlayed ? '#4d4d9c' : '#9cb0f8') : isPlayed ? '#323269' : '#6464d2';
-        state.ctx!.beginPath();
-        state.ctx!.arc(sampleX, sampleY, 3, 0, Math.PI * 2);
-        state.ctx!.fill();
-    }
-
-    if (clippedPixels.length > 0) {
-        state.ctx!.fillStyle = '#ef4444';
-        for (const px of clippedPixels) {
-            state.ctx!.fillRect(px, yOffset, 1, channelHeight);
+        if (state.showClipping && (value <= -1 || value >= 1)) {
+            const clippedY = Math.max(yOffset + 1, Math.min(yOffset + channelHeight - 1, sampleY));
+            state.ctx!.fillStyle = '#dc2626';
+            state.ctx!.fillRect(sampleX - 2, clippedY - 1, 4, 2);
+            state.ctx!.fillStyle = '#5059a8';
         }
     }
+
+    if (!isStemView) state.ctx!.stroke();
 }

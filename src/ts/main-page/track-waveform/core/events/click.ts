@@ -1,4 +1,5 @@
 import { play, stop } from '@/ts/main-page/track-waveform/audio';
+import { pixelToTime } from '@/ts/main-page/track-waveform/core/helpers';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
@@ -7,10 +8,8 @@ export function handleClick(e: MouseEvent) {
 
     const rect = state.canvasInstance.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
-    const absoluteVirtualX = clickX + state.scrollOffset;
     const totalVirtualWidth = state.canvasInstance.width * state.zoomLevel;
-    const percentage = absoluteVirtualX / totalVirtualWidth;
-    const newTime = Math.max(0, Math.min(percentage * state.audioBuffer.duration, state.audioBuffer.duration));
+    const newTime = Math.max(0, Math.min(pixelToTime(clickX, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset), state.audioBuffer.duration));
 
     if (e.shiftKey) {
         state.setSelectionEnd(newTime);

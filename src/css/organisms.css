@@ -4,7 +4,7 @@
 }
 
 .sidebar-ticks-container {
-    @apply absolute top-0 right-0 bottom-0 w-[22%] border-l border-gray-400;
+    @apply absolute top-0 right-0 bottom-0 flex w-[22%] flex-col border-l border-gray-400;
 }
 
 .sidebar-header {

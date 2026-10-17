@@ -1,5 +1,6 @@
 import { checkIcon, cogIcon } from '@/ts/icons';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers';
 import { STORAGE_KEYS, readStorage, writeStorage } from '@/ts/storage';
 import { Icon } from '@iconify/react/offline';
 import { useEffect, useRef, useState } from 'react';
@@ -46,20 +47,11 @@ const formatTickTime = (time: number, step: number) => {
     return time.toFixed(1);
 };
 
-const calculateStep = (visibleDuration: number, niceSteps: number[]): number => {
-    if (visibleDuration / niceSteps[0] > 15 && visibleDuration / niceSteps[niceSteps.length - 1] <= 15) {
-        for (const step of niceSteps) if (visibleDuration / step <= 15) return step;
-        return 1;
+const calculateStep = (visibleDuration: number, niceSteps: number[], maxTickCount: number): number => {
+    for (const step of niceSteps) {
+        if (visibleDuration / step <= maxTickCount) return step;
     }
-
-    const exponent = Math.floor(Math.log10(visibleDuration / 10));
-    const powerOf10 = Math.pow(10, exponent);
-    const candidates = [powerOf10, 2 * powerOf10, 5 * powerOf10, 10 * powerOf10];
-
-    for (const cand of candidates) if (visibleDuration / cand <= 15) return cand;
-    if (visibleDuration / niceSteps[niceSteps.length - 1] > 15) return powerOf10 * 10;
-
-    return 1;
+    return niceSteps[niceSteps.length - 1] ?? 1;
 };
 
 // ─── Sub-tick ──────────────────────────────────────────────────────────────
@@ -85,7 +77,7 @@ interface TimelineTickProps {
 }
 
 function TimelineTick({ tick, duration, totalVirtualWidth, scrollOffset, step }: TimelineTickProps) {
-    const screenPixel = (tick / duration) * totalVirtualWidth - scrollOffset;
+    const screenPixel = timeToPixel(tick, duration, totalVirtualWidth, scrollOffset);
     const tickDistance = (step / duration) * totalVirtualWidth;
     const multipliers = tickDistance > 30 ? [0.25, 0.5, 0.75] : [];
 
@@ -248,7 +240,7 @@ export default function TimelineToolbar() {
     };
 
     const duration = state.audioBuffer?.duration || 15;
-    const canvasWidth = state.canvasInstance?.width || window.innerWidth - 193;
+    const canvasWidth = state.canvasInstance?.width || Math.max(1, window.innerWidth - 212);
     const zoomLevel = state.zoomLevel || 1.0;
     const scrollOffset = state.scrollOffset || 0;
     const totalVirtualWidth = canvasWidth * zoomLevel;
@@ -256,10 +248,10 @@ export default function TimelineToolbar() {
 
     const niceSteps = [0.00001, 0.00002, 0.00005, 0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400, 28800];
 
-    const step = calculateStep(visibleDuration, niceSteps);
+    const step = calculateStep(visibleDuration, niceSteps, Math.max(1, Math.floor(canvasWidth / 80)));
 
-    const tickStart = (scrollOffset / totalVirtualWidth) * duration;
-    const tickEnd = tickStart + visibleDuration;
+    const tickStart = pixelToTime(0, duration, totalVirtualWidth, scrollOffset);
+    const tickEnd = pixelToTime(canvasWidth, duration, totalVirtualWidth, scrollOffset);
 
     const firstTick = Math.ceil(tickStart / step) * step;
     const lastTick = Math.floor(tickEnd / step) * step;

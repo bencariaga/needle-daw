@@ -2,20 +2,18 @@
  * macro.ts – zoomed-out waveform renderer (samplesPerPixel > 1)
  *
  * Performance strategy (Audacity WaveDataCache pattern):
- *   • On first draw after a buffer change, build a tile cache of
- *     { min, max, rms } for every block of 256 samples. O(N) once.
- *   • Subsequent draws at any zoom level read/aggregate directly from this cache
- *     if samplesPerPixel >= 256, or read from raw samples if samplesPerPixel < 256.
- *     This makes zoom and scroll completely instant since the cache is never rebuilt on zoom.
+ *   • On first draw after a buffer change, build a cache of min/max/RMS data
+ *     for each 4096-sample block.
+ *   • Zoomed-out frames combine cached full blocks and inspect raw samples only
+ *     at block boundaries; closer views read the original samples directly.
  */
 
 import type { WaveformDrawParams } from '@/ts/main-page/track-waveform/renderer/shapes/micro';
 import type { ChannelCache } from '@/ts/main-page/track-waveform/state';
 import * as state from '@/ts/main-page/track-waveform/state';
 
-const BLOCK_SIZE = 256;
+const BLOCK_SIZE = 4096;
 
-/** Ensure waveformCache is valid for the current buffer. O(N) on miss (once per buffer load). */
 function ensureCache(numChannels: number): void {
     if (state.waveformCache && !state.cacheDirty) return;
 
@@ -32,124 +30,138 @@ function ensureCache(numChannels: number): void {
         const mins = new Float32Array(numBlocks);
         const maxs = new Float32Array(numBlocks);
         const rmss = new Float32Array(numBlocks);
+        const counts = new Uint16Array(numBlocks);
+        const clippedMins = new Float32Array(numBlocks);
+        const clippedMaxs = new Float32Array(numBlocks);
 
         for (let b = 0; b < numBlocks; b++) {
             const start = b * BLOCK_SIZE;
             const end = Math.min(start + BLOCK_SIZE, channelData.length);
 
-            let min = 1.0;
-            let max = -1.0;
+            let min = Infinity;
+            let max = -Infinity;
+            let clippedMin = Infinity;
+            let clippedMax = -Infinity;
             let rmsSum = 0;
 
             for (let s = start; s < end; s++) {
                 const v = channelData[s]!;
+                if (!Number.isFinite(v)) continue;
                 if (v < min) min = v;
                 if (v > max) max = v;
                 rmsSum += v * v;
+                if (v <= -1 || v >= 1) {
+                    clippedMin = Math.min(clippedMin, v);
+                    clippedMax = Math.max(clippedMax, v);
+                }
             }
 
-            mins[b] = min;
-            maxs[b] = max;
-            rmss[b] = Math.sqrt(rmsSum / (end - start));
+            const count = end - start;
+            mins[b] = Number.isFinite(min) ? min : 0;
+            maxs[b] = Number.isFinite(max) ? max : 0;
+            rmss[b] = count > 0 ? Math.sqrt(rmsSum / count) : 0;
+            counts[b] = count;
+            clippedMins[b] = clippedMin;
+            clippedMaxs[b] = clippedMax;
         }
 
-        caches.push({ mins, maxs, rmss });
+        caches.push({ mins, maxs, rmss, counts, clippedMins, clippedMaxs });
     }
 
     state.setWaveformCache(caches);
     state.setCacheDirty(false);
 }
 
-export function drawMacroDetailWaveform({ width, yOffset, channelHeight, amp, samplesPerPixel, totalSamples, displayPixel, channelIndex }: WaveformDrawParams) {
+export function drawMacroDetailWaveform({ width, yOffset, channelHeight, amp, samplesPerPixel, totalSamples, channelIndex }: WaveformDrawParams) {
     if (!state.audioBuffer || !state.ctx) return;
 
-    const barW = 2;
-    const numChannels = Math.min(2, state.audioBuffer.numberOfChannels);
-
-    // Build cache once per buffer change (O(N) once), then reuse across all zoom/scroll frames
-    ensureCache(numChannels);
+    ensureCache(state.audioBuffer.numberOfChannels);
 
     const channelIdx = channelIndex;
     const cache = state.waveformCache?.[channelIdx];
     if (!cache) return;
 
-    const clipStartSampleIdx = Math.floor(state.trackStartOffset * state.audioBuffer.sampleRate);
-    const clipStartVirtualPx = clipStartSampleIdx / samplesPerPixel;
-
+    const clipStartSamplePosition = state.trackStartOffset * state.audioBuffer.sampleRate;
     const channelData = state.audioBuffer.getChannelData(channelIdx);
-    const clippedPixels: number[] = [];
 
     for (let i = 0; i < width; i++) {
-        const virtualPx = i + state.scrollOffset;
-        const clipPx = virtualPx - clipStartVirtualPx;
+        const startSample = Math.max(0, Math.ceil((i + state.scrollOffset) * samplesPerPixel - clipStartSamplePosition));
+        const endSample = Math.min(totalSamples, Math.ceil((i + 1 + state.scrollOffset) * samplesPerPixel - clipStartSamplePosition));
+        if (startSample >= endSample) continue;
 
-        // Guard clause: skip pixels outside the audio clip
-        if (clipPx < 0 || clipPx >= totalSamples / samplesPerPixel) continue;
-
-        const startSample = Math.floor(virtualPx * samplesPerPixel);
-        const endSample = Math.min(startSample + Math.ceil(samplesPerPixel), totalSamples);
-
-        let min = 1.0;
-        let max = -1.0;
+        let min = Infinity;
+        let max = -Infinity;
+        let clippedMin = Infinity;
+        let clippedMax = -Infinity;
         let rmsSum = 0;
         let count = 0;
+        let sampleIdx = startSample;
 
-        if (samplesPerPixel >= BLOCK_SIZE) {
-            // Aggregate from pre-computed 256-sample block cache
-            const startBlock = Math.floor(startSample / BLOCK_SIZE);
-            const endBlock = Math.min(Math.ceil(endSample / BLOCK_SIZE), cache.mins.length);
-
-            for (let b = startBlock; b < endBlock; b++) {
-                const bMin = cache.mins[b]!;
-                const bMax = cache.maxs[b]!;
-                const bRms = cache.rmss[b]!;
-
-                if (bMin < min) min = bMin;
-                if (bMax > max) max = bMax;
-                rmsSum += bRms * bRms;
-                count++;
+        const addSample = (value: number) => {
+            if (!Number.isFinite(value)) return;
+            min = Math.min(min, value);
+            max = Math.max(max, value);
+            rmsSum += value * value;
+            count++;
+            if (value <= -1 || value >= 1) {
+                clippedMin = Math.min(clippedMin, value);
+                clippedMax = Math.max(clippedMax, value);
             }
-        } else {
-            // Read directly from raw channelData since range is very small (< 256 samples)
-            for (let s = startSample; s < endSample; s++) {
-                const v = channelData[s]!;
-                if (v < min) min = v;
-                if (v > max) max = v;
-                rmsSum += v * v;
-                count++;
-            }
+        };
+
+        while (sampleIdx < endSample && sampleIdx % BLOCK_SIZE !== 0) {
+            addSample(channelData[sampleIdx]!);
+            sampleIdx++;
         }
 
-        const rms = count > 0 ? Math.sqrt(rmsSum / count) : 0;
-        const isPlayed = i < displayPixel;
+        while (sampleIdx + BLOCK_SIZE <= endSample) {
+            const block = Math.floor(sampleIdx / BLOCK_SIZE);
+            min = Math.min(min, cache.mins[block]!);
+            max = Math.max(max, cache.maxs[block]!);
+            rmsSum += cache.rmss[block]! ** 2 * cache.counts[block]!;
+            count += cache.counts[block]!;
+            clippedMin = Math.min(clippedMin, cache.clippedMins[block]!);
+            clippedMax = Math.max(clippedMax, cache.clippedMaxs[block]!);
+            sampleIdx += BLOCK_SIZE;
+        }
 
-        const peakTop = yOffset + (1 + min) * amp;
-        const peakH = Math.max(1, (max - min) * amp);
+        while (sampleIdx < endSample) {
+            addSample(channelData[sampleIdx]!);
+            sampleIdx++;
+        }
+
+        if (count === 0) continue;
+
+        const rms = Math.sqrt(rmsSum / count);
+        const peakTop = yOffset + (1 - max) * amp;
+        const peakHeight = Math.max(1, (max - min) * amp);
         const rmsTop = yOffset + (1 - rms) * amp;
-        const rmsH = rms * 2 * amp;
+        const rmsHeight = rms * 2 * amp;
 
-        const modes = [
-            { key: 'peak', color: isPlayed ? '#323269' : '#6464d2', top: peakTop, h: peakH },
-            { key: 'rms', color: isPlayed ? 'rgba(80,80,150,0.5)' : 'rgba(155,168,245,0.6)', top: rmsTop, h: rmsH },
-        ] as const;
-
-        for (const mode of modes) {
-            if (state.waveformMode !== 'both' && state.waveformMode !== mode.key) continue;
-            state.ctx.fillStyle = mode.color;
-            state.ctx.fillRect(i, mode.top, barW, mode.h);
+        if (state.waveformMode !== 'rms') {
+            state.ctx.fillStyle = '#5059a8';
+            state.ctx.fillRect(i, peakTop, 1, peakHeight);
+        }
+        if (state.waveformMode !== 'peak') {
+            state.ctx.fillStyle = 'rgba(80, 89, 168, 0.42)';
+            state.ctx.fillRect(i, rmsTop, 1, rmsHeight);
         }
 
-        // Audacity-style clipping detection: signal >= +1.0 or <= -1.0
-        if (state.showClipping && (max >= 0.999 || min <= -0.999)) {
-            clippedPixels.push(i);
-        }
-    }
-
-    // Draw clipping indicators as red vertical lines across channel height
-    if (clippedPixels.length > 0) {
-        state.ctx.fillStyle = '#ef4444';
-        for (const px of clippedPixels) {
-            state.ctx.fillRect(px, yOffset, 1, channelHeight);
+        if (state.showClipping && (Number.isFinite(clippedMin) || Number.isFinite(clippedMax))) {
+            state.ctx.strokeStyle = '#dc2626';
+            state.ctx.lineWidth = 2;
+            state.ctx.beginPath();
+            if (Number.isFinite(clippedMax)) {
+                const y = Math.max(yOffset + 1, Math.min(yOffset + channelHeight - 1, yOffset + (1 - clippedMax) * amp));
+                state.ctx.moveTo(i - 1, y);
+                state.ctx.lineTo(i + 2, y);
+            }
+            if (Number.isFinite(clippedMin) && clippedMin !== clippedMax) {
+                const y = Math.max(yOffset + 1, Math.min(yOffset + channelHeight - 1, yOffset + (1 - clippedMin) * amp));
+                state.ctx.moveTo(i - 1, y);
+                state.ctx.lineTo(i + 2, y);
+            }
+            state.ctx.stroke();
         }
     }
 }

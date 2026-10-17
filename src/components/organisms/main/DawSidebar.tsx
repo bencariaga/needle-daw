@@ -34,11 +34,12 @@ export default function DawSidebar({ trackId, trackTitle, onDelete }: DawSidebar
             setSplitRatio(state.channelSplitRatio);
         };
         window.addEventListener('waveform-update', handler);
-        return () => window.removeEventListener('waveform-update', handler);
+        window.addEventListener('audio-loaded', handler);
+        return () => {
+            window.removeEventListener('waveform-update', handler);
+            window.removeEventListener('audio-loaded', handler);
+        };
     }, []);
-
-    const topStyle: React.CSSProperties = numChannels > 1 ? { height: `${Math.round(splitRatio * 100)}%` } : { height: '100%' };
-    const bottomStyle: React.CSSProperties = numChannels > 1 ? { height: `${100 - Math.round(splitRatio * 100)}%` } : {};
 
     return (
         <aside className="sidebar-aside">
@@ -46,8 +47,16 @@ export default function DawSidebar({ trackId, trackTitle, onDelete }: DawSidebar
 
             <div className="sidebar-ticks-container">
                 <TickHeader />
-                <TickList ticks={ticks} style={topStyle} />
-                {numChannels > 1 && <TickList ticks={ticks} style={bottomStyle} />}
+                {Array.from({ length: numChannels }, (_, channel) => (
+                    <TickList
+                        key={channel}
+                        ticks={ticks}
+                        style={{
+                            flex: numChannels === 2 ? (channel === 0 ? splitRatio : 1 - splitRatio) : 1,
+                            height: 0,
+                        }}
+                    />
+                ))}
             </div>
         </aside>
     );

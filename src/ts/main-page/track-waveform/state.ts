@@ -76,6 +76,9 @@ export interface ChannelCache {
     mins: Float32Array;
     maxs: Float32Array;
     rmss: Float32Array;
+    counts: Uint16Array;
+    clippedMins: Float32Array;
+    clippedMaxs: Float32Array;
 }
 
 export let waveformCache: ChannelCache[] | null = null;
