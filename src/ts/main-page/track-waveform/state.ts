@@ -1,4 +1,5 @@
 import { readStorage, STORAGE_KEYS, writeStorage } from '@/ts/storage';
+import type { ChannelCache } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
 
 // Audio context / nodes
 export let audioCtx: AudioContext | null = null;
@@ -62,27 +63,6 @@ export let containerElement: HTMLDivElement | null = null;
 // Per-channel sample summaries, reused at every zoom level and invalidated
 // only when the source AudioBuffer changes.
 // ---------------------------------------------------------------------------
-
-/** One tile = statistics for one pixel column at the cache's stored spp. */
-export interface WaveformTile {
-    min: number;
-    max: number;
-    rms: number;
-}
-
-export interface WaveformCacheLevel {
-    mins: Float32Array;
-    maxs: Float32Array;
-    rmss: Float32Array;
-    counts: Uint32Array;
-    clippedMins: Float32Array;
-    clippedMaxs: Float32Array;
-}
-
-/** Per-channel cache with fine and coarse peak summaries. */
-export interface ChannelCache extends WaveformCacheLevel {
-    coarse: WaveformCacheLevel;
-}
 
 export let waveformCache: ChannelCache[] | null = null;
 export let cacheDirty = true; // true → cache must be rebuilt before next draw
