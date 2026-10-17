@@ -37,3 +37,5 @@ guides/code-files/ai/markdown/*
 !guides/code-files/ai/markdown/needle-daw-audacity-reference.md
 !guides/code-files/ai/markdown/needle-daw-waveform-audit.md
 !guides/code-files/ai/markdown/needle-daw-waveform-tests.md
+playwright-report/
+test-results/
