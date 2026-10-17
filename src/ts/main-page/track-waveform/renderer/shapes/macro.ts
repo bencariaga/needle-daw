@@ -2,17 +2,17 @@
  * macro.ts – zoomed-out waveform renderer (samplesPerPixel > 1)
  *
  * Performance strategy (Audacity WaveDataCache pattern):
- *   • On first draw after a buffer change, build a cache of min/max/RMS data
- *     for each 4096-sample block.
+ *   • Cache 4096-sample and 65536-sample min/max/RMS summaries once per buffer.
  *   • Zoomed-out frames combine cached full blocks and inspect raw samples only
  *     at block boundaries; closer views read the original samples directly.
  */
 
 import type { WaveformDrawParams } from '@/ts/main-page/track-waveform/renderer/shapes/micro';
-import type { ChannelCache } from '@/ts/main-page/track-waveform/state';
+import type { ChannelCache, WaveformCacheLevel } from '@/ts/main-page/track-waveform/state';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 const BLOCK_SIZE = 4096;
+const COARSE_BLOCK_SIZE = 65536;
 
 function ensureCache(numChannels: number): void {
     if (state.waveformCache && !state.cacheDirty) return;
@@ -30,9 +30,17 @@ function ensureCache(numChannels: number): void {
         const mins = new Float32Array(numBlocks);
         const maxs = new Float32Array(numBlocks);
         const rmss = new Float32Array(numBlocks);
-        const counts = new Uint16Array(numBlocks);
+        const counts = new Uint32Array(numBlocks);
         const clippedMins = new Float32Array(numBlocks);
         const clippedMaxs = new Float32Array(numBlocks);
+
+        const coarseBlockCount = Math.ceil(channelData.length / COARSE_BLOCK_SIZE);
+        const coarseMins = new Float32Array(coarseBlockCount);
+        const coarseMaxs = new Float32Array(coarseBlockCount);
+        const coarseRmss = new Float32Array(coarseBlockCount);
+        const coarseCounts = new Uint32Array(coarseBlockCount);
+        const coarseClippedMins = new Float32Array(coarseBlockCount);
+        const coarseClippedMaxs = new Float32Array(coarseBlockCount);
 
         for (let b = 0; b < numBlocks; b++) {
             const start = b * BLOCK_SIZE;
@@ -65,7 +73,43 @@ function ensureCache(numChannels: number): void {
             clippedMaxs[b] = clippedMax;
         }
 
-        caches.push({ mins, maxs, rmss, counts, clippedMins, clippedMaxs });
+        const coarse: WaveformCacheLevel = {
+            mins: coarseMins,
+            maxs: coarseMaxs,
+            rmss: coarseRmss,
+            counts: coarseCounts,
+            clippedMins: coarseClippedMins,
+            clippedMaxs: coarseClippedMaxs,
+        };
+
+        for (let coarseBlock = 0; coarseBlock < coarseBlockCount; coarseBlock++) {
+            const firstFineBlock = coarseBlock * (COARSE_BLOCK_SIZE / BLOCK_SIZE);
+            const lastFineBlock = Math.min(firstFineBlock + COARSE_BLOCK_SIZE / BLOCK_SIZE, numBlocks);
+            let min = Infinity;
+            let max = -Infinity;
+            let clippedMin = Infinity;
+            let clippedMax = -Infinity;
+            let rmsSum = 0;
+            let count = 0;
+
+            for (let fineBlock = firstFineBlock; fineBlock < lastFineBlock; fineBlock++) {
+                min = Math.min(min, mins[fineBlock]!);
+                max = Math.max(max, maxs[fineBlock]!);
+                rmsSum += rmss[fineBlock]! ** 2 * counts[fineBlock]!;
+                count += counts[fineBlock]!;
+                clippedMin = Math.min(clippedMin, clippedMins[fineBlock]!);
+                clippedMax = Math.max(clippedMax, clippedMaxs[fineBlock]!);
+            }
+
+            coarseMins[coarseBlock] = Number.isFinite(min) ? min : 0;
+            coarseMaxs[coarseBlock] = Number.isFinite(max) ? max : 0;
+            coarseRmss[coarseBlock] = count > 0 ? Math.sqrt(rmsSum / count) : 0;
+            coarseCounts[coarseBlock] = count;
+            coarseClippedMins[coarseBlock] = clippedMin;
+            coarseClippedMaxs[coarseBlock] = clippedMax;
+        }
+
+        caches.push({ mins, maxs, rmss, counts, clippedMins, clippedMaxs, coarse });
     }
 
     state.setWaveformCache(caches);
@@ -109,25 +153,26 @@ export function drawMacroDetailWaveform({ width, yOffset, channelHeight, amp, sa
             }
         };
 
-        while (sampleIdx < endSample && sampleIdx % BLOCK_SIZE !== 0) {
-            addSample(channelData[sampleIdx]!);
-            sampleIdx++;
-        }
-
-        while (sampleIdx + BLOCK_SIZE <= endSample) {
-            const block = Math.floor(sampleIdx / BLOCK_SIZE);
-            min = Math.min(min, cache.mins[block]!);
-            max = Math.max(max, cache.maxs[block]!);
-            rmsSum += cache.rmss[block]! ** 2 * cache.counts[block]!;
-            count += cache.counts[block]!;
-            clippedMin = Math.min(clippedMin, cache.clippedMins[block]!);
-            clippedMax = Math.max(clippedMax, cache.clippedMaxs[block]!);
-            sampleIdx += BLOCK_SIZE;
-        }
-
         while (sampleIdx < endSample) {
-            addSample(channelData[sampleIdx]!);
-            sampleIdx++;
+            const samplesLeft = endSample - sampleIdx;
+            const useCoarse = samplesPerPixel >= COARSE_BLOCK_SIZE && sampleIdx % COARSE_BLOCK_SIZE === 0 && samplesLeft >= COARSE_BLOCK_SIZE;
+            const useFine = samplesPerPixel >= BLOCK_SIZE && sampleIdx % BLOCK_SIZE === 0 && samplesLeft >= BLOCK_SIZE;
+
+            if (useCoarse || useFine) {
+                const blockSize = useCoarse ? COARSE_BLOCK_SIZE : BLOCK_SIZE;
+                const level = useCoarse ? cache.coarse : cache;
+                const block = Math.floor(sampleIdx / blockSize);
+                min = Math.min(min, level.mins[block]!);
+                max = Math.max(max, level.maxs[block]!);
+                rmsSum += level.rmss[block]! ** 2 * level.counts[block]!;
+                count += level.counts[block]!;
+                clippedMin = Math.min(clippedMin, level.clippedMins[block]!);
+                clippedMax = Math.max(clippedMax, level.clippedMaxs[block]!);
+                sampleIdx += blockSize;
+            } else {
+                addSample(channelData[sampleIdx]!);
+                sampleIdx++;
+            }
         }
 
         if (count === 0) continue;

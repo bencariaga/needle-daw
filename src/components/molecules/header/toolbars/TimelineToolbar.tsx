@@ -1,6 +1,6 @@
 import { checkIcon, cogIcon } from '@/ts/icons';
 import * as state from '@/ts/main-page/track-waveform/state';
-import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers';
+import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { STORAGE_KEYS, readStorage, writeStorage } from '@/ts/storage';
 import { Icon } from '@iconify/react/offline';
 import { useEffect, useRef, useState } from 'react';

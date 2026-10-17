@@ -10,7 +10,7 @@
 
 import { loadAudio, stop } from '@/ts/main-page/track-waveform/audio';
 import { handleClick, handleKeyDown, handleWheel } from '@/ts/main-page/track-waveform/core';
-import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers';
+import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 

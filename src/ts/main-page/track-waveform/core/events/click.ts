@@ -1,5 +1,5 @@
 import { play, stop } from '@/ts/main-page/track-waveform/audio';
-import { pixelToTime } from '@/ts/main-page/track-waveform/core/helpers';
+import { pixelToTime } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 

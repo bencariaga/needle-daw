@@ -81,7 +81,7 @@
 }
 
 .daw-header-toolbars {
-    @apply flex min-h-16 flex-wrap items-center justify-center gap-x-[6px] gap-y-1 p-2;
+    @apply flex min-h-0 flex-wrap items-center justify-start gap-x-2 gap-y-1 p-1;
 }
 
 /* src\components\organisms\main\DawMain.tsx */

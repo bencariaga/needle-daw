@@ -59,9 +59,8 @@ export let ctx: CanvasRenderingContext2D | null = null;
 export let containerElement: HTMLDivElement | null = null;
 
 // ---------------------------------------------------------------------------
-// Waveform tile cache (WaveDataCache pattern from Audacity's WaveDataCache.h)
-// Pre-computed per-pixel min/max/rms for each channel at a fixed resolution.
-// Keyed by channel index.  Invalidated when audioBuffer or zoomLevel changes.
+// Per-channel sample summaries, reused at every zoom level and invalidated
+// only when the source AudioBuffer changes.
 // ---------------------------------------------------------------------------
 
 /** One tile = statistics for one pixel column at the cache's stored spp. */
@@ -71,14 +70,18 @@ export interface WaveformTile {
     rms: number;
 }
 
-/** Per-channel cache of tiles. */
-export interface ChannelCache {
+export interface WaveformCacheLevel {
     mins: Float32Array;
     maxs: Float32Array;
     rmss: Float32Array;
-    counts: Uint16Array;
+    counts: Uint32Array;
     clippedMins: Float32Array;
     clippedMaxs: Float32Array;
+}
+
+/** Per-channel cache with fine and coarse peak summaries. */
+export interface ChannelCache extends WaveformCacheLevel {
+    coarse: WaveformCacheLevel;
 }
 
 export let waveformCache: ChannelCache[] | null = null;

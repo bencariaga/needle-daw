@@ -33,6 +33,10 @@
     @apply rounded-sm text-gray-800;
 }
 
+.header-tool-btn {
+    @apply h-6 w-6;
+}
+
 .dropdown-btn,
 .numeric-input-container {
     @apply rounded-sm;

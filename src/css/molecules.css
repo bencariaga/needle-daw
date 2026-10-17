@@ -202,7 +202,7 @@
 
 /* src\components\molecules\header\button-groups\MenuButtonGroup.tsx */
 .menu-bar {
-    @apply flex flex-wrap items-center gap-x-[6px] gap-y-1 border-b border-[#e2e8f0] bg-white px-3 py-[2px] text-[12px] text-[#334155];
+    @apply flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-[#e2e8f0] bg-white px-3 py-[2px] text-[12px] text-[#334155];
 }
 
 .menu-bar-item-wrapper {
@@ -210,7 +210,7 @@
 }
 
 .menu-bar-btn {
-    @apply cursor-pointer rounded px-2 py-1 font-semibold text-slate-700 transition-colors duration-150 hover:bg-gray-200 focus:outline-none;
+    @apply cursor-pointer rounded px-1.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors duration-150 hover:bg-gray-200 focus:outline-none;
 }
 
 .menu-bar-btn-active {
@@ -303,15 +303,15 @@
 
 /* src\components\molecules\header\toolbars\ToolsToolbar.tsx */
 .tools-toolbar-grid {
-    @apply grid w-fit grid-cols-2 grid-rows-2 gap-1 rounded;
+    @apply grid w-fit grid-cols-2 grid-rows-2 gap-0.5 rounded;
 }
 
 .transport-container {
-    @apply flex items-center gap-x-[6px] gap-y-1;
+    @apply flex items-center gap-1;
 }
 
 .transport-btn {
-    @apply flex h-15 w-15 items-center justify-center rounded-md;
+    @apply flex h-11 w-11 items-center justify-center rounded-md;
 }
 
 .text-gray-700-color {
@@ -331,7 +331,7 @@
 }
 
 .master-mixer-btn {
-    @apply flex h-15 w-21 flex-col items-center justify-center gap-2 px-3 pt-1;
+    @apply flex h-11 w-16 flex-col items-center justify-center gap-1 px-2 pt-1;
 }
 
 .flex-center-w-full {
@@ -339,20 +339,21 @@
 }
 
 .sharing-effects-col {
-    @apply flex w-fit flex-col gap-1;
+    @apply flex w-fit flex-col gap-0.5;
 }
 
 .sharing-effects-btn {
-    @apply flex h-7 w-27 items-center gap-2 px-3 py-[4.5px];
+    @apply flex h-6 w-24 items-center gap-1.5 px-2 py-1;
 }
 
 /* src\components\molecules\header\toolbars\MeterToolbar.tsx */
 .meter-toolbar-container {
-    @apply flex w-[39rem] flex-col justify-center gap-x-[6px] gap-y-1 self-stretch;
+    @apply flex flex-col justify-center gap-1 self-stretch;
+    width: min(39rem, 100%);
 }
 
 .meter-row {
-    @apply flex h-7 items-stretch rounded-sm border border-gray-300 bg-white shadow-md;
+    @apply flex h-6 items-stretch rounded-sm border border-gray-300 bg-white shadow-sm;
 }
 
 .meter-btn {
