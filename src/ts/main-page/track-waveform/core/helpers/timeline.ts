@@ -18,6 +18,21 @@ export function pixelToClipTime(
     return Math.max(0, Math.min(pixelToTime(pixel, duration, virtualWidth, scrollOffset), clipStart + duration));
 }
 
+export function clientXToClipTime(
+    clientX: number,
+    rectLeft: number,
+    cssWidth: number,
+    canvasWidth: number,
+    duration: number,
+    virtualWidth: number,
+    scrollOffset: number,
+    clipStart: number,
+): number {
+    if (cssWidth <= 0) return pixelToClipTime(0, duration, virtualWidth, scrollOffset, clipStart);
+    const canvasX = ((clientX - rectLeft) / cssWidth) * canvasWidth;
+    return pixelToClipTime(canvasX, duration, virtualWidth, scrollOffset, clipStart);
+}
+
 export function getMaxScrollForTimelineEnd(
     width: number,
     zoom: number,

@@ -1,27 +1,61 @@
-export class SelectionDragLifecycle {
-    private selecting = false;
+export interface SelectionDragHandlers {
+    onStart: (event: MouseEvent) => boolean;
+    onMove: (event: MouseEvent, hasMoved: boolean) => void;
+    onFinish: (event: MouseEvent, hasMoved: boolean) => void;
+    onLeave: (event: MouseEvent) => void;
+}
 
-    get isSelecting(): boolean {
-        return this.selecting;
-    }
+export interface SelectionDragBinding {
+    readonly isSelecting: boolean;
+    dispose: () => void;
+}
 
-    start(): void {
-        this.selecting = true;
-    }
+export function bindSelectionDragEvents(
+    container: EventTarget,
+    windowTarget: EventTarget,
+    handlers: SelectionDragHandlers,
+): SelectionDragBinding {
+    let selecting = false;
+    let startX = 0;
+    let hasMoved = false;
 
-    move(onMove: () => void): boolean {
-        if (!this.selecting) return false;
-        onMove();
-        return true;
-    }
+    const handleMouseDown = (event: Event) => {
+        const mouseEvent = event as MouseEvent;
+        if (selecting || !handlers.onStart(mouseEvent)) return;
+        selecting = true;
+        startX = mouseEvent.clientX;
+        hasMoved = false;
+    };
 
-    pointerLeave(): void {
-        // Window-level mouse events continue the drag until mouse-up.
-    }
+    const handleMouseMove = (event: Event) => {
+        if (!selecting) return;
+        const mouseEvent = event as MouseEvent;
+        if (Math.abs(mouseEvent.clientX - startX) > 3) hasMoved = true;
+        handlers.onMove(mouseEvent, hasMoved);
+    };
 
-    finish(): boolean {
-        const wasSelecting = this.selecting;
-        this.selecting = false;
-        return wasSelecting;
-    }
+    const handleMouseUp = (event: Event) => {
+        if (!selecting) return;
+        selecting = false;
+        handlers.onFinish(event as MouseEvent, hasMoved);
+    };
+
+    const handleMouseLeave = (event: Event) => handlers.onLeave(event as MouseEvent);
+
+    container.addEventListener('mousedown', handleMouseDown);
+    container.addEventListener('mouseleave', handleMouseLeave);
+    windowTarget.addEventListener('mousemove', handleMouseMove);
+    windowTarget.addEventListener('mouseup', handleMouseUp);
+
+    return {
+        get isSelecting() {
+            return selecting;
+        },
+        dispose() {
+            container.removeEventListener('mousedown', handleMouseDown);
+            container.removeEventListener('mouseleave', handleMouseLeave);
+            windowTarget.removeEventListener('mousemove', handleMouseMove);
+            windowTarget.removeEventListener('mouseup', handleMouseUp);
+        },
+    };
 }
