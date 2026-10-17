@@ -5,7 +5,7 @@
 ## Coordinate contract
 
 - Let `N = audioBuffer.length`, `f = audioBuffer.sampleRate`, `D = audioBuffer.duration`, canvas width `W`, zoom `z`, and horizontal pixel scroll `s`. The virtual timeline width is `V = W * z`; source samples per pixel are `N / V`.
-- The ruler and timeline events use `timeToPixel(t) = t / D * V - s` and inverse `pixelToTime(x) = (x + s) / V * D` from [`core/helpers/timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts). Keep the same `V` and `s` when positioning ticks, selections, and the playhead.
+- The ruler and timeline events use `timeToPixel(t) = t / D * V - s` and inverse `pixelToTime(x) = (x + s) / V * D` from [`core/helpers/timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts). `D` remains the seconds-per-pixel scale derived from buffer duration; a clip shifted by `o` ends at timeline time `o + D`. Pointer selection clamps to that clip end, and maximum scroll extends far enough to expose the later of `D` and the clip end. Keep the same `V` and `s` when positioning ticks, selections, and the playhead.
 - A clip shifted by `o` seconds places buffer sample `n` at timeline time `o + n / f`. In sample coordinates the current renderers subtract `o * f`; in pixels the micro renderer uses `(o*f + n) / samplesPerPixel - s`. Zoom and scroll change display coordinates, not sample data or cache contents.
 - `getPixelSampleRange()` maps each macro pixel interval to a half-open sample range using ceiling boundaries and clamps it to `[0,N]`. Preserve adjacent-column continuity and test fractional offsets around cache boundaries.
 
@@ -31,7 +31,7 @@
 | Per-channel geometry and stereo divider hit test | [`channel-layout.ts`](../../../../src/ts/main-page/track-waveform/renderer/calculations/channel-layout.ts) |
 | Cached macro drawing | [`macro.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/macro.ts) |
 | Direct sample paths | [`micro.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/micro.ts), [`medium.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/medium.ts) |
-| Pointer, zoom, scroll, offset interactions | [`manager.ts`](../../../../src/ts/main-page/track-waveform/manager.ts), [`core/events/scroll.ts`](../../../../src/ts/main-page/track-waveform/core/events/scroll.ts) |
+| Pointer, zoom, scroll, offset interactions and clip-end-aware boundaries | [`manager.ts`](../../../../src/ts/main-page/track-waveform/manager.ts), [`core/events/click.ts`](../../../../src/ts/main-page/track-waveform/core/events/click.ts), [`core/helpers/timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts), [`renderer/calculations/clamp-scroll.ts`](../../../../src/ts/main-page/track-waveform/renderer/calculations/clamp-scroll.ts), [`core/events/scroll.ts`](../../../../src/ts/main-page/track-waveform/core/events/scroll.ts) |
 | Ruler ticks | [`TimelineToolbar.tsx`](../../../../src/components/molecules/header/toolbars/TimelineToolbar.tsx) |
 
 Update this contract whenever coordinate units, channel layout, cache block policy, selection semantics, or renderer ownership changes.

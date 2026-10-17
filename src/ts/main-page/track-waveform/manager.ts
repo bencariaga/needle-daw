@@ -10,9 +10,9 @@
 
 import { loadAudio, stop } from '@/ts/main-page/track-waveform/audio';
 import { handleClick, handleKeyDown, handleWheel } from '@/ts/main-page/track-waveform/core';
-import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
+import { pixelToClipTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { isStereoDividerHit } from '@/ts/main-page/track-waveform/renderer/calculations';
-import { resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
+import { clampScroll, resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (isLoading: boolean) => void): () => void {
@@ -70,7 +70,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         isSelectingAudio = true;
         dragStartX = e.clientX;
         hasMoved = false;
-        const clickTime = Math.max(0, Math.min(duration, pixelToTime(x, duration, totalVirtualWidth, state.scrollOffset)));
+        const clickTime = pixelToClipTime(x, duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
         state.setSelectionStart(clickTime);
         state.setSelectionEnd(clickTime);
         state.setPauseTime(clickTime);
@@ -101,6 +101,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             if (Math.abs(deltaX) > 3) hasMoved = true;
             const deltaSeconds = (deltaX / totalVirtualWidth) * duration;
             state.setTrackStartOffset(Math.max(0, initialTrackStartOffset + deltaSeconds));
+            clampScroll();
             scheduleDrawWaveform();
             return;
         }
@@ -108,7 +109,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         if (isSelectingAudio) {
             const deltaX = e.clientX - dragStartX;
             if (Math.abs(deltaX) > 3) hasMoved = true;
-            const currentTime = Math.max(0, Math.min(duration, pixelToTime(x, duration, totalVirtualWidth, state.scrollOffset)));
+            const currentTime = pixelToClipTime(x, duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
             state.setSelectionEnd(currentTime);
             scheduleDrawWaveform();
             return;

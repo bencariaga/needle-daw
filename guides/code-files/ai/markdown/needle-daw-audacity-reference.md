@@ -10,6 +10,8 @@ The local checkout `C:\Users\Benhur\OneDrive\Documents\Hello\audacity` is at tag
 - [`WaveDataCache.h`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/libraries/lib-wave-track-paint/waveform/WaveDataCache.h) — defines sample-block data types, per-column cache elements, and the cache bound to a `WaveClip` and channel. Note: its comment for `MinMaxRMS64k` repeats “256 samples”; the implementation in `.cpp` uses 64*1024.
 - [`WaveBitmapCache.cpp`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/libraries/lib-wave-track-paint/waveform/WaveBitmapCache.cpp) — selection state chooses normal/selected colors per display column; with clipping display enabled, a column whose extrema cross `-MAX_AUDIO`/`MAX_AUDIO` is painted with a clipping color. This is a display threshold, not historical clipping provenance.
 - [`ProjectTimeRuler.cpp`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/src/ProjectTimeRuler.cpp) — `ProjectTimeRuler::Impl` owns a `Ruler`, switches between time and beats formats, and invalidates the ruler when the project time signature changes.
+- [`WaveTrack.cpp`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/libraries/lib-wave-track/WaveTrack.cpp) — `WaveTrack::HandleClear()` affects clips whose play regions intersect the requested selection; `WaveTrack::Trim()` uses clip play bounds and clears material beyond selection edges where no clip contains the bound.
+- [`WaveClip.cpp`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/libraries/lib-wave-track/WaveClip.cpp) — `WaveClip::ClearSequence()` intersects the requested time range with sequence start/end before converting to sequence sample positions.
 
 These are direct source observations at the stated commit, not claims that Needle uses equivalent internals.
 
@@ -17,6 +19,7 @@ These are direct source observations at the stated commit, not claims that Needl
 
 - Needle uses per-channel 4096- and 65536-sample min/max/RMS caches in [`waveform-data.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts), rather than Audacity's 256/64k thresholds and clip-owned cache.
 - Needle shares pixel/time transforms in [`timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts); `TimelineToolbar.tsx` calculates visible ticks from viewport duration and available width.
+- Needle keeps a single audio buffer rather than Audacity's multi-clip track model. Timeline selections are intersected with that clip's timeline bounds before conversion to buffer-relative sample ranges; the viewport scroll bound now extends through a positively offset clip's timeline end.
 - Needle's cached renderer tests are in [`tests/waveform-data.test.mjs`](../../../../tests/waveform-data.test.mjs). They verify the listed helper behavior, not visual equivalence with Audacity.
 
 ## Appropriate use

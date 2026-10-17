@@ -7,3 +7,24 @@ export function pixelToTime(pixel: number, duration: number, virtualWidth: numbe
     if (virtualWidth <= 0) return 0;
     return ((pixel + scrollOffset) / virtualWidth) * duration;
 }
+
+export function pixelToClipTime(
+    pixel: number,
+    duration: number,
+    virtualWidth: number,
+    scrollOffset: number,
+    clipStart: number,
+): number {
+    return Math.max(0, Math.min(pixelToTime(pixel, duration, virtualWidth, scrollOffset), clipStart + duration));
+}
+
+export function getMaxScrollForTimelineEnd(
+    width: number,
+    zoom: number,
+    duration: number,
+    timelineEnd: number,
+): number {
+    if (width <= 0 || zoom <= 0 || duration <= 0) return 0;
+    const visibleTimelineEnd = Math.max(duration, timelineEnd);
+    return Math.max(0, ((visibleTimelineEnd / duration) * zoom - 1) * width);
+}

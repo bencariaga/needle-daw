@@ -7,6 +7,11 @@ import {
     timelineSelectionToSampleRange,
     timelineTimeToSampleIndex,
 } from '../src/ts/main-page/track-waveform/audio/edit-range.ts';
+import {
+    getMaxScrollForTimelineEnd,
+    pixelToClipTime,
+    pixelToTime,
+} from '../src/ts/main-page/track-waveform/core/helpers/timeline.ts';
 
 test('zero-offset edit ranges preserve existing buffer-relative selection behavior', () => {
     const samples = new Float32Array([10, 11, 12, 13, 14, 15, 16, 17]);
@@ -47,4 +52,72 @@ test('trim output contains exactly the selected samples', () => {
 
     assert.deepEqual(Array.from(sliceSampleRange(samples, ...range)), [11, 12]);
     assert.equal(sampleIndexToTimelineTime(range[0], 1.375, 4), 1.625);
+});
+
+test('the rightmost scrolled pixel reaches the final sample of an offset clip', () => {
+    const sampleRate = 4;
+    const samples = new Float32Array([10, 11, 12, 13, 14, 15, 16, 17]);
+    const duration = samples.length / sampleRate;
+    const clipStart = 1.375;
+    const clipEnd = clipStart + duration;
+    const width = 800;
+    const zoom = 2;
+    const virtualWidth = width * zoom;
+    const maxScroll = getMaxScrollForTimelineEnd(width, zoom, duration, clipEnd);
+    const rightEdgeTime = pixelToClipTime(width, duration, virtualWidth, maxScroll, clipStart);
+    const lastSampleRange = timelineSelectionToSampleRange(
+        clipEnd - 1 / sampleRate,
+        rightEdgeTime,
+        clipStart,
+        sampleRate,
+        samples.length,
+    );
+
+    assert.equal(rightEdgeTime, clipEnd);
+    assert.deepEqual(lastSampleRange, [samples.length - 1, samples.length]);
+    assert.deepEqual(
+        Array.from(removeSampleRange(samples, ...lastSampleRange)),
+        [10, 11, 12, 13, 14, 15, 16],
+    );
+    assert.equal(getMaxScrollForTimelineEnd(width, zoom, duration, duration), (zoom - 1) * width);
+    assert.equal(pixelToTime(width, duration, virtualWidth, maxScroll), clipEnd);
+});
+
+test('offset clip selection covers first, middle, partial, and out-of-bounds sample ranges', () => {
+    const samples = new Float32Array([10, 11, 12, 13, 14, 15, 16, 17]);
+    const sampleRate = 4;
+    const clipStart = 1.375;
+    const clipEnd = clipStart + samples.length / sampleRate;
+
+    assert.deepEqual(timelineSelectionToSampleRange(clipStart, clipStart + 1 / sampleRate, clipStart, sampleRate, samples.length), [0, 1]);
+    assert.deepEqual(timelineSelectionToSampleRange(1.625, 2, clipStart, sampleRate, samples.length), [1, 3]);
+    assert.deepEqual(timelineSelectionToSampleRange(clipEnd - 1 / sampleRate, clipEnd, clipStart, sampleRate, samples.length), [7, 8]);
+    assert.deepEqual(timelineSelectionToSampleRange(clipEnd - 1 / sampleRate, clipEnd + 0.5, clipStart, sampleRate, samples.length), [7, 8]);
+    assert.deepEqual(timelineSelectionToSampleRange(clipStart - 0.5, clipStart + 1 / sampleRate, clipStart, sampleRate, samples.length), [0, 1]);
+    assert.equal(timelineSelectionToSampleRange(clipStart - 1, clipStart - 0.1, clipStart, sampleRate, samples.length), null);
+    assert.equal(timelineSelectionToSampleRange(clipEnd + 0.1, clipEnd + 1, clipStart, sampleRate, samples.length), null);
+
+    assert.equal(pixelToClipTime(0, samples.length / sampleRate, 100, 0, clipStart), 0);
+    const duration = samples.length / sampleRate;
+    const maxScroll = getMaxScrollForTimelineEnd(100, 1, duration, clipEnd);
+    assert.equal(pixelToClipTime(100, duration, 100, maxScroll, clipStart), clipEnd);
+    assert.equal(pixelToClipTime(200, duration, 100, maxScroll, clipStart), clipEnd);
+});
+
+test('fractional clip offsets preserve exact sample endpoints at 44.1 kHz', () => {
+    const sampleRate = 44100;
+    const clipStart = 0.123456;
+    const sampleCount = 4;
+    const firstSampleTime = sampleIndexToTimelineTime(1, clipStart, sampleRate);
+    const thirdSampleTime = sampleIndexToTimelineTime(3, clipStart, sampleRate);
+    const clipEnd = sampleIndexToTimelineTime(sampleCount, clipStart, sampleRate);
+
+    assert.deepEqual(
+        timelineSelectionToSampleRange(firstSampleTime, thirdSampleTime, clipStart, sampleRate, sampleCount),
+        [1, 3],
+    );
+    assert.deepEqual(
+        timelineSelectionToSampleRange(thirdSampleTime, clipEnd, clipStart, sampleRate, sampleCount),
+        [3, 4],
+    );
 });
