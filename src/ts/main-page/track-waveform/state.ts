@@ -8,12 +8,13 @@ export let audioSource: AudioBufferSourceNode | null = null;
 export let gainNode: GainNode | null = null;
 export let pannerNode: StereoPannerNode | null = null;
 
-// Undo/Redo history (AudioBuffer snapshots)
-// Each entry is a { buffer, selectionStart, selectionEnd } snapshot.
+// Undo/Redo history (AudioBuffer and timeline snapshots)
 export interface HistoryEntry {
     buffer: AudioBuffer;
     selectionStart: number;
     selectionEnd: number;
+    pauseTime: number;
+    trackStartOffset: number;
 }
 export let undoHistory: HistoryEntry[] = [];
 export let redoHistory: HistoryEntry[] = [];

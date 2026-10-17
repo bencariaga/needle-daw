@@ -11,6 +11,13 @@
  */
 
 import { stop } from '@/ts/main-page/track-waveform/audio/playback';
+import {
+    removeSampleRange,
+    sampleIndexToTimelineTime,
+    sliceSampleRange,
+    timelineSelectionToSampleRange,
+    timelineTimeToSampleIndex,
+} from '@/ts/main-page/track-waveform/audio/edit-range';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
@@ -30,6 +37,8 @@ function saveToUndo() {
         buffer: state.audioBuffer,
         selectionStart: state.selectionStart,
         selectionEnd: state.selectionEnd,
+        pauseTime: state.pauseTime,
+        trackStartOffset: state.trackStartOffset,
     };
     const next = [...state.undoHistory, entry];
     if (next.length > MAX_UNDO_STEPS) next.shift();
@@ -75,8 +84,7 @@ function regionSlice(src: AudioBuffer, startSample: number, endSample: number): 
     const length = endSample - startSample;
     const newBuf = state.audioCtx.createBuffer(numChannels, Math.max(1, length), src.sampleRate);
     for (let c = 0; c < numChannels; c++) {
-        const srcData = src.getChannelData(c);
-        newBuf.getChannelData(c).set(srcData.subarray(startSample, endSample));
+        newBuf.getChannelData(c).set(sliceSampleRange(src.getChannelData(c), startSample, endSample));
     }
     return newBuf;
 }
@@ -91,34 +99,31 @@ function regionRemove(src: AudioBuffer, startSample: number, endSample: number):
     const newLength = src.length - (endSample - startSample);
     const newBuf = state.audioCtx.createBuffer(numChannels, Math.max(1, newLength), src.sampleRate);
     for (let c = 0; c < numChannels; c++) {
-        const srcData = src.getChannelData(c);
-        const dst = newBuf.getChannelData(c);
-        dst.set(srcData.subarray(0, startSample), 0);
-        dst.set(srcData.subarray(endSample), startSample);
+        newBuf.getChannelData(c).set(removeSampleRange(src.getChannelData(c), startSample, endSample));
     }
     return newBuf;
 }
 
-/** Derive sample range from the current selection, clamped to buffer bounds. */
+/** Map the timeline selection to the active clip's buffer-relative sample range. */
 function selectionSamples(): [number, number] | null {
     if (!state.audioBuffer) return null;
-    const start = Math.min(state.selectionStart, state.selectionEnd);
-    const end = Math.max(state.selectionStart, state.selectionEnd);
-    if (start === end) return null; // no selection
-    const rate = state.audioBuffer.sampleRate;
-    const len = state.audioBuffer.length;
-    return [
-        Math.max(0, Math.round(start * rate)),
-        Math.min(len, Math.round(end * rate)),
-    ];
+    return timelineSelectionToSampleRange(
+        state.selectionStart,
+        state.selectionEnd,
+        state.trackStartOffset,
+        state.audioBuffer.sampleRate,
+        state.audioBuffer.length,
+    );
 }
 
 /** Apply a new buffer and refresh the display. */
 function applyNewBuffer(buf: AudioBuffer) {
+    const pauseTime = state.pauseTime;
     if (state.isPlaying || state.isFadingOut) stop(true);
+    state.setPauseTime(pauseTime);
     state.setAudioBuffer(buf);
-    // Reset pause time if it now exceeds the new duration
-    if (state.pauseTime > buf.duration) state.setPauseTime(buf.duration);
+    const clipEndTime = state.trackStartOffset + buf.duration;
+    if (state.pauseTime > clipEndTime) state.setPauseTime(clipEndTime);
     drawWaveform();
     window.dispatchEvent(new CustomEvent('waveform-update'));
 }
@@ -152,13 +157,12 @@ export function cutSelection() {
     }
 
     const newBuf = regionRemove(state.audioBuffer, startSample, endSample);
-    const newDuration = newBuf.duration;
 
     // Collapse selection to cut point
-    const cutTime = state.selectionStart < state.selectionEnd ? state.selectionStart : state.selectionEnd;
-    state.setSelectionStart(Math.min(cutTime, newDuration));
-    state.setSelectionEnd(Math.min(cutTime, newDuration));
-    state.setPauseTime(Math.min(cutTime, newDuration));
+    const cutTime = sampleIndexToTimelineTime(startSample, state.trackStartOffset, state.audioBuffer.sampleRate);
+    state.setSelectionStart(cutTime);
+    state.setSelectionEnd(cutTime);
+    state.setPauseTime(cutTime);
 
     applyNewBuffer(newBuf);
 }
@@ -184,11 +188,10 @@ export function deleteSelection() {
     const [startSample, endSample] = range;
 
     const newBuf = regionRemove(state.audioBuffer, startSample, endSample);
-    const newDuration = newBuf.duration;
-    const cutTime = state.selectionStart < state.selectionEnd ? state.selectionStart : state.selectionEnd;
-    state.setSelectionStart(Math.min(cutTime, newDuration));
-    state.setSelectionEnd(Math.min(cutTime, newDuration));
-    state.setPauseTime(Math.min(cutTime, newDuration));
+    const cutTime = sampleIndexToTimelineTime(startSample, state.trackStartOffset, state.audioBuffer.sampleRate);
+    state.setSelectionStart(cutTime);
+    state.setSelectionEnd(cutTime);
+    state.setPauseTime(cutTime);
 
     applyNewBuffer(newBuf);
 }
@@ -202,9 +205,10 @@ export function trimToSelection() {
     const [startSample, endSample] = range;
     const sliced = regionSlice(state.audioBuffer, startSample, endSample);
 
+    state.setTrackStartOffset(sampleIndexToTimelineTime(startSample, state.trackStartOffset, state.audioBuffer.sampleRate));
     state.setSelectionStart(0);
     state.setSelectionEnd(0);
-    state.setPauseTime(0);
+    state.setPauseTime(state.trackStartOffset);
 
     applyNewBuffer(sliced);
 }
@@ -222,6 +226,8 @@ export function undo() {
                 buffer: state.audioBuffer,
                 selectionStart: state.selectionStart,
                 selectionEnd: state.selectionEnd,
+                pauseTime: state.pauseTime,
+                trackStartOffset: state.trackStartOffset,
             },
         ]);
     }
@@ -229,6 +235,8 @@ export function undo() {
     state.setUndoHistory(state.undoHistory.slice(0, -1));
     state.setSelectionStart(prev.selectionStart);
     state.setSelectionEnd(prev.selectionEnd);
+    state.setPauseTime(prev.pauseTime);
+    state.setTrackStartOffset(prev.trackStartOffset);
     applyNewBuffer(prev.buffer);
 }
 
@@ -245,6 +253,8 @@ export function redo() {
                 buffer: state.audioBuffer,
                 selectionStart: state.selectionStart,
                 selectionEnd: state.selectionEnd,
+                pauseTime: state.pauseTime,
+                trackStartOffset: state.trackStartOffset,
             },
         ]);
     }
@@ -252,6 +262,8 @@ export function redo() {
     state.setRedoHistory(state.redoHistory.slice(0, -1));
     state.setSelectionStart(next.selectionStart);
     state.setSelectionEnd(next.selectionEnd);
+    state.setPauseTime(next.pauseTime);
+    state.setTrackStartOffset(next.trackStartOffset);
     applyNewBuffer(next.buffer);
 }
 
@@ -278,7 +290,10 @@ export function paste() {
         insertSample = range[0];
         removeLen = range[1] - range[0];
     } else {
-        insertSample = Math.max(0, Math.min(state.audioBuffer.length, Math.round(state.pauseTime * rate)));
+        const insertTime = state.selectionStart === state.selectionEnd
+            ? state.pauseTime
+            : Math.min(state.selectionStart, state.selectionEnd);
+        insertSample = timelineTimeToSampleIndex(insertTime, state.trackStartOffset, rate, state.audioBuffer.length);
     }
 
     const newLength = state.audioBuffer.length - removeLen + clipLen;
@@ -297,8 +312,9 @@ export function paste() {
         dst.set(srcData.subarray(insertSample + removeLen), insertSample + clipLen);
     }
 
-    const newInsertEndTime = (insertSample + clipLen) / rate;
-    state.setSelectionStart(insertSample / rate);
+    const insertStartTime = sampleIndexToTimelineTime(insertSample, state.trackStartOffset, rate);
+    const newInsertEndTime = sampleIndexToTimelineTime(insertSample + clipLen, state.trackStartOffset, rate);
+    state.setSelectionStart(insertStartTime);
     state.setSelectionEnd(newInsertEndTime);
     state.setPauseTime(newInsertEndTime);
 

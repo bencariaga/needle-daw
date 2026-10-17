@@ -1,4 +1,5 @@
 import { animateFadeOut } from '@/ts/main-page/track-waveform/audio/playback/fades';
+import { sampleIndexToTimelineTime, timelineSelectionToSampleRange } from '@/ts/main-page/track-waveform/audio/edit-range';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { applyRealtimeWarpRate } from '@/ts/main-page/track-waveform/audio/warp';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
@@ -22,9 +23,15 @@ export function play() {
     const hasSelection = state.selectionStart !== state.selectionEnd;
     const selStart = Math.min(state.selectionStart, state.selectionEnd);
     const selEnd = Math.max(state.selectionStart, state.selectionEnd);
+    const selectedSamples = hasSelection && state.audioBuffer
+        ? timelineSelectionToSampleRange(selStart, selEnd, state.trackStartOffset, state.audioBuffer.sampleRate, state.audioBuffer.length)
+        : null;
+    if (hasSelection && !selectedSamples) return;
 
     const now = state.audioCtx.currentTime;
-    const offset = hasSelection ? selStart : state.pauseTime;
+    const offset = selectedSamples && state.audioBuffer
+        ? sampleIndexToTimelineTime(selectedSamples[0], state.trackStartOffset, state.audioBuffer.sampleRate)
+        : state.pauseTime;
 
     const targetGain = Math.pow(10, state.outputVolumeDb / 20);
     state.gainNode.gain.cancelScheduledValues(now);
@@ -35,15 +42,17 @@ export function play() {
     state.audioSource!.buffer = state.audioBuffer;
     state.audioSource!.connect(state.gainNode);
 
-    const { sourceOffset, delay } = (() => {
-        if (offset < state.trackStartOffset) return { sourceOffset: 0, delay: state.trackStartOffset - offset };
-        if (offset >= state.trackStartOffset + state.audioBuffer.duration) return { sourceOffset: 0, delay: Infinity };
-        return { sourceOffset: offset - state.trackStartOffset, delay: 0 };
-    })();
+    const { sourceOffset, delay } = selectedSamples && state.audioBuffer
+        ? { sourceOffset: selectedSamples[0] / state.audioBuffer.sampleRate, delay: 0 }
+        : (() => {
+            if (offset < state.trackStartOffset) return { sourceOffset: 0, delay: state.trackStartOffset - offset };
+            if (offset >= state.trackStartOffset + state.audioBuffer.duration) return { sourceOffset: 0, delay: Infinity };
+            return { sourceOffset: offset - state.trackStartOffset, delay: 0 };
+        })();
 
     if (delay !== Infinity) {
-        if (hasSelection) {
-            const playDuration = Math.max(0, selEnd - selStart);
+        if (selectedSamples && state.audioBuffer) {
+            const playDuration = (selectedSamples[1] - selectedSamples[0]) / state.audioBuffer.sampleRate;
             state.audioSource!.start(now + delay, sourceOffset, playDuration);
         } else {
             state.audioSource!.start(now + delay, sourceOffset);
@@ -126,12 +135,27 @@ export function updatePlayback() {
     const currentTime = state.audioCtx.currentTime - state.startTime;
 
     const hasSelection = state.selectionStart !== state.selectionEnd;
-    const selEnd = Math.max(state.selectionStart, state.selectionEnd);
+    const selectedSamples = hasSelection
+        ? timelineSelectionToSampleRange(
+              state.selectionStart,
+              state.selectionEnd,
+              state.trackStartOffset,
+              state.audioBuffer.sampleRate,
+              state.audioBuffer.length,
+          )
+        : null;
+    const clipStart = state.trackStartOffset;
+    const clipEnd = clipStart + state.audioBuffer.duration;
+    const selectionEnd = selectedSamples
+        ? sampleIndexToTimelineTime(selectedSamples[1], clipStart, state.audioBuffer.sampleRate)
+        : null;
 
-    if (currentTime >= state.audioBuffer.duration || (hasSelection && currentTime >= selEnd)) {
+    if (currentTime >= clipEnd || (selectionEnd !== null && currentTime >= selectionEnd)) {
         if (state.isLooping) {
             // Loop back to selection start or beginning
-            const loopTarget = hasSelection ? Math.min(state.selectionStart, state.selectionEnd) : 0;
+            const loopTarget = selectedSamples
+                ? sampleIndexToTimelineTime(selectedSamples[0], clipStart, state.audioBuffer.sampleRate)
+                : clipStart;
             try {
                 state.audioSource?.stop();
             } catch {
@@ -143,7 +167,9 @@ export function updatePlayback() {
             return;
         }
 
-        state.setPauseTime(hasSelection ? Math.min(state.selectionStart, state.selectionEnd) : 0);
+        state.setPauseTime(selectedSamples
+            ? sampleIndexToTimelineTime(selectedSamples[0], clipStart, state.audioBuffer.sampleRate)
+            : clipStart);
         state.setFadingIn(false);
         state.setIsPlaying(false);
         state.setPlaybackStatus('stopped');

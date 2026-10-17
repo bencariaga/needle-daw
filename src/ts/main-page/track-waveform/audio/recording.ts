@@ -114,6 +114,8 @@ export function stopRecording(): AudioBuffer | null {
                 buffer: state.audioBuffer,
                 selectionStart: state.selectionStart,
                 selectionEnd: state.selectionEnd,
+                pauseTime: state.pauseTime,
+                trackStartOffset: state.trackStartOffset,
             },
         ]);
     }
