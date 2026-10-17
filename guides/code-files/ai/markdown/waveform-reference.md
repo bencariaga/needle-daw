@@ -1,0 +1,37 @@
+# Waveform rendering contract
+
+**Purpose:** Define the sample/time/pixel invariants to preserve when changing the active canvas renderer. Automated helper tests do not certify browser alignment; see the [test plan](needle-daw-waveform-tests.md).
+
+## Coordinate contract
+
+- Let `N = audioBuffer.length`, `f = audioBuffer.sampleRate`, `D = audioBuffer.duration`, canvas width `W`, zoom `z`, and horizontal pixel scroll `s`. The virtual timeline width is `V = W * z`; source samples per pixel are `N / V`.
+- The ruler and timeline events use `timeToPixel(t) = t / D * V - s` and inverse `pixelToTime(x) = (x + s) / V * D` from [`core/helpers/timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts). Keep the same `V` and `s` when positioning ticks, selections, and the playhead.
+- A clip shifted by `o` seconds places buffer sample `n` at timeline time `o + n / f`. In sample coordinates the current renderers subtract `o * f`; in pixels the micro renderer uses `(o*f + n) / samplesPerPixel - s`. Zoom and scroll change display coordinates, not sample data or cache contents.
+- `getPixelSampleRange()` maps each macro pixel interval to a half-open sample range using ceiling boundaries and clamps it to `[0,N]`. Preserve adjacent-column continuity and test fractional offsets around cache boundaries.
+
+## Channel and amplitude contract
+
+- The canvas renders each `AudioBuffer` channel independently. `getChannelBoundaries()` divides non-stereo layouts evenly; only exactly two channels use the adjustable `channelSplitRatio`. Divider hit testing must match the adjustable layout.
+- The amplitude baseline is the channel midpoint and nominal amplitude span is half the channel height. `sampleToCanvasY()` bounds macro extrema to that channel's vertical region. The direct micro/medium paths currently derive y from sample values without the same mapping helper; test geometry before changing those paths.
+- Macro rendering uses cached min/max/RMS summaries at 4096- and 65536-sample block granularities. Fine/coarse cache construction is from actual per-channel samples; partial ranges use raw samples. `state.setAudioBuffer()` invalidates the cache, while zoom/scroll/clip movement reuse it.
+- A zero-valued sample is silence even if a particular display mode elects to draw a minimum-size mark. Selected audio is overlaid after waveform drawing; the playhead and ruler use the timeline mapping. Confirm stacking and alignment in the browser when changing presentation.
+
+## Numeric warning semantics
+
+- The cache records values `<= -1` and `>= 1`; medium/micro paths check the displayed raw samples against those thresholds. These are threshold indicators, not proof of historical clipping.
+- Full-scale `-1`/`1` and over-range values must remain distinct in summaries and tests. Avoid recoloring whole columns or channels based on one threshold sample.
+
+## Ownership map
+
+| Concern | Current source |
+|---|---|
+| Shared time/pixel conversion | [`timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts) |
+| Detail selection, selection overlay, channels, playhead | [`renderer.ts`](../../../../src/ts/main-page/track-waveform/renderer.ts) |
+| Pixel sample ranges, summaries, macro amplitude mapping | [`waveform-data.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts) |
+| Per-channel geometry and stereo divider hit test | [`channel-layout.ts`](../../../../src/ts/main-page/track-waveform/renderer/calculations/channel-layout.ts) |
+| Cached macro drawing | [`macro.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/macro.ts) |
+| Direct sample paths | [`micro.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/micro.ts), [`medium.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/medium.ts) |
+| Pointer, zoom, scroll, offset interactions | [`manager.ts`](../../../../src/ts/main-page/track-waveform/manager.ts), [`core/events/scroll.ts`](../../../../src/ts/main-page/track-waveform/core/events/scroll.ts) |
+| Ruler ticks | [`TimelineToolbar.tsx`](../../../../src/components/molecules/header/toolbars/TimelineToolbar.tsx) |
+
+Update this contract whenever coordinate units, channel layout, cache block policy, selection semantics, or renderer ownership changes.

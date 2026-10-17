@@ -1,0 +1,28 @@
+# Audio representation and level reference
+
+**Purpose:** Apply audio-domain facts that affect Needle's current Web Audio implementation. This is a decision aid, not a general audio textbook.
+
+## Samples, channels, and time
+
+- Decoded audio is held in browser `AudioBuffer` objects. Access channel `c` through `getChannelData(c)`, which returns sample data as a `Float32Array`; channel count and sample rate are buffer properties.
+- Sample index `n` is at buffer-relative time `n / sampleRate`. The active waveform renderer places that sample at `trackStartOffset + n / sampleRate` on the timeline.
+- Do not silently assume stereo. `renderer.ts` enumerates all AudioBuffer channels; the project mixdown currently reads channel 0 and channel 1 (or duplicates mono to both outputs).
+- Browser decoding is used by `audio/import.ts` and `audio/setup/load-audio.ts`. Supported source formats depend on the runtime's `decodeAudioData()` implementation. Verify imported-file behavior in the target browser rather than inferring it from the file input.
+
+## Amplitude, gain, and clipping terminology
+
+- Normalized PCM samples commonly fall in `[-1, 1]`, but processing can produce values at or outside those limits. Preserve the actual sample value for analysis and distinguish a full-scale value from an over-range value.
+- A level meter or waveform threshold can identify a sample at/beyond a numeric threshold. It cannot prove that the signal was historically clipped before reaching Needle; such a claim requires provenance from the relevant processing stage.
+- For amplitude gain, convert dB to linear with `10 ** (dB / 20)` and linear gain to dB with `20 * log10(gain)` for positive gain. `state.ts`, `audio/playback/controls.ts`, `audio/compressor.ts`, and project mixdown use amplitude-domain gain.
+- Peak is the greatest absolute excursion (or separately reported positive maximum and negative minimum). RMS is `sqrt(sum(sample²) / count)` over the samples represented. Never compute a wide-range RMS by averaging block RMS values without weighting each block by its sample count.
+- Silence has zero peak and RMS. A display may choose a minimum visible pixel for readability, but that must not be mistaken for nonzero audio.
+
+## Where to look
+
+- Active decoded buffer and sample rate: [`state.ts`](../../../../src/ts/main-page/track-waveform/state.ts).
+- Import/decode: [`audio/import.ts`](../../../../src/ts/main-page/track-waveform/audio/import.ts), [`audio/setup/load-audio.ts`](../../../../src/ts/main-page/track-waveform/audio/setup/load-audio.ts).
+- Editing creates replacement buffers: [`audio/edit.ts`](../../../../src/ts/main-page/track-waveform/audio/edit.ts).
+- Project-level panning/gain/mixdown: [`src/ts/project.ts`](../../../../src/ts/project.ts).
+- Waveform peak/RMS aggregation and numeric threshold: [`waveform-data.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts).
+
+When changing sample rate, channel handling, gain, editing, or clipping display, add an assertion for the exact conversion/edge case and state what remains unverified in real audio playback.

@@ -11,7 +11,7 @@
  *     caused by the TrackWaveform component's waveform-update listener.
  */
 
-import { clampScroll, getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations';
+import { clampScroll, getChannelBoundaries, getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations';
 import type { WaveformDrawParams } from '@/ts/main-page/track-waveform/renderer/shapes';
 import { drawMacroDetailWaveform, drawMediumDetailWaveform, drawMicroDetailWaveform, drawPlayhead } from '@/ts/main-page/track-waveform/renderer/shapes';
 import { timeToPixel } from '@/ts/main-page/track-waveform/core/helpers';
@@ -46,10 +46,7 @@ export function drawWaveform() {
     const samplesPerPixel = state.audioBuffer.length / totalVirtualWidth;
     const currentTime = getCurrentTime();
     const displayPixel = timeToPixel(currentTime, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset);
-    const channelBoundaries = Array.from({ length: numChannels + 1 }, (_, index) => {
-        const ratio = numChannels === 2 && index === 1 ? state.channelSplitRatio : index / numChannels;
-        return index === numChannels ? height : Math.round(height * ratio);
-    });
+    const channelBoundaries = getChannelBoundaries(numChannels, height, state.channelSplitRatio);
 
     for (let c = 0; c < numChannels; c++) {
         const channelData = state.audioBuffer.getChannelData(c);

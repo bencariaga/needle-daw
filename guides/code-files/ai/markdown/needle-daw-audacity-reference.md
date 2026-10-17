@@ -1,0 +1,26 @@
+# Audacity 3.7.9 waveform reference comparison
+
+**Purpose:** Capture only source-verified Audacity patterns that can inform Needle. Audacity behavior, Needle behavior, and proposed adaptation are separate below.
+
+## Pinned source
+
+The local checkout `C:\Users\Benhur\OneDrive\Documents\Hello\audacity` is at tag `Audacity-3.7.9`, commit `86d74c770974b25188ca2f23bcce47c1181bd08a`.
+
+- [`WaveDataCache.cpp`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/libraries/lib-wave-track-paint/waveform/WaveDataCache.cpp) — `MakeDefaultDataProvider()` requests samples or cached MinMaxRMS summaries; `WaveDataCache::InitializeElement()` selects raw samples below 256 samples/column, 256-sample summaries at/above 256, and 64*1024 summaries at/above 64k. It assembles column summaries across data blocks, tracks available columns, and records cache initialization timing.
+- [`WaveDataCache.h`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/libraries/lib-wave-track-paint/waveform/WaveDataCache.h) — defines sample-block data types, per-column cache elements, and the cache bound to a `WaveClip` and channel. Note: its comment for `MinMaxRMS64k` repeats “256 samples”; the implementation in `.cpp` uses 64*1024.
+- [`WaveBitmapCache.cpp`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/libraries/lib-wave-track-paint/waveform/WaveBitmapCache.cpp) — selection state chooses normal/selected colors per display column; with clipping display enabled, a column whose extrema cross `-MAX_AUDIO`/`MAX_AUDIO` is painted with a clipping color. This is a display threshold, not historical clipping provenance.
+- [`ProjectTimeRuler.cpp`](https://github.com/audacity/audacity/blob/86d74c770974b25188ca2f23bcce47c1181bd08a/src/ProjectTimeRuler.cpp) — `ProjectTimeRuler::Impl` owns a `Ruler`, switches between time and beats formats, and invalidates the ruler when the project time signature changes.
+
+These are direct source observations at the stated commit, not claims that Needle uses equivalent internals.
+
+## Needle's current adaptation
+
+- Needle uses per-channel 4096- and 65536-sample min/max/RMS caches in [`waveform-data.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts), rather than Audacity's 256/64k thresholds and clip-owned cache.
+- Needle shares pixel/time transforms in [`timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts); `TimelineToolbar.tsx` calculates visible ticks from viewport duration and available width.
+- Needle's cached renderer tests are in [`tests/waveform-data.test.mjs`](../../../../tests/waveform-data.test.mjs). They verify the listed helper behavior, not visual equivalence with Audacity.
+
+## Appropriate use
+
+Use Audacity as a reference for multiresolution summaries, per-column selection styling, and separating time-ruler format/state. Preserve Needle's architecture and independently test any adaptation. Do not copy code without reviewing its license and required notices; the source files above declare GPL-2.0-or-later.
+
+Update this comparison only after inspecting the pinned source symbols again. Record exact behavior and commit, not just file-name similarity.

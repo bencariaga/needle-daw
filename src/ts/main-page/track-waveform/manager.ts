@@ -11,6 +11,7 @@
 import { loadAudio, stop } from '@/ts/main-page/track-waveform/audio';
 import { handleClick, handleKeyDown, handleWheel } from '@/ts/main-page/track-waveform/core';
 import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
+import { isStereoDividerHit } from '@/ts/main-page/track-waveform/renderer/calculations';
 import { resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
@@ -42,9 +43,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         const rect = state.canvasInstance.getBoundingClientRect();
         const y = e.clientY - rect.top;
         const numChannels = state.audioBuffer.numberOfChannels;
-        const dividerY = Math.round(rect.height * state.channelSplitRatio);
-
-        if (numChannels >= 2 && Math.abs(y - dividerY) < 8) {
+        if (isStereoDividerHit(numChannels, y, rect.height, state.channelSplitRatio, 8)) {
             isDraggingDivider = true;
             hasMoved = true;
             return;
@@ -128,12 +127,10 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             scheduleDrawWaveform();
         }
 
-        const dividerY = Math.round(rectHeight * state.channelSplitRatio);
-
         if (currentHover) {
             state.canvasInstance.style.cursor = 'col-resize';
             state.setStatusRightText('Click and drag to move audio clip.');
-        } else if (numChannels >= 2 && Math.abs(y - dividerY) < 8) {
+        } else if (isStereoDividerHit(numChannels, y, rectHeight, state.channelSplitRatio, 8)) {
             state.canvasInstance.style.cursor = 'row-resize';
             state.setStatusRightText('Click and drag to adjust relative size of stereo tracks, double-click to make heights equal.');
         } else {
@@ -146,8 +143,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         if (!state.audioBuffer || !state.canvasInstance) return;
         const rect = state.canvasInstance.getBoundingClientRect();
         const y = e.clientY - rect.top;
-        const dividerY = Math.round(rect.height * state.channelSplitRatio);
-        if (state.audioBuffer.numberOfChannels >= 2 && Math.abs(y - dividerY) < 8) {
+        if (isStereoDividerHit(state.audioBuffer.numberOfChannels, y, rect.height, state.channelSplitRatio, 8)) {
             state.setChannelSplitRatio(0.5);
             scheduleDrawWaveform();
         }

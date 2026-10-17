@@ -71,6 +71,11 @@ test('silence and near-silence preserve their actual amplitude summaries', () =>
 });
 
 test('cache summaries retain full-scale and over-range samples as distinct values', () => {
+    const fullScale = new Float32Array([-1, 1]);
+    const fullScaleSummary = summarizeWaveformRange(fullScale, buildChannelCache(fullScale), 0, fullScale.length, fullScale.length);
+    assert.equal(fullScaleSummary.clippedMin, -1);
+    assert.equal(fullScaleSummary.clippedMax, 1);
+
     const samples = new Float32Array([0, 1, -1, 0.25, 1.25, -1.5]);
     const cache = buildChannelCache(samples);
     const summary = summarizeWaveformRange(samples, cache, 0, samples.length, samples.length);

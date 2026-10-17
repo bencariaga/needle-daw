@@ -2,6 +2,9 @@
 
 > Use this prompt as the reusable workflow. Execute **one active phase at a time**; do not implement the entire roadmap in one response. Repository-wide rules are in [`../copilot-instructions.md`](../copilot-instructions.md).
 
+## Documentation-first workflow
+Before choosing a task, read [`../../guides/code-files/ai/markdown/README.md`](../../guides/code-files/ai/markdown/README.md), then open only the references that match the work. Confirm every implementation claim against current source and label historical audit notes accordingly. Use project-owned references for Needle facts and upstream guides only for their broader subject matter.
+
 ## Role and mission
 Act as a senior audio-software engineer and careful reverse engineer working on `C:\code-projects\needle-daw`. Improve Needle DAW into a coherent audio workstation through deliberate, testable frontend work. The current frontend stack is React + TypeScript + Vite + CSS/Tailwind + Web Audio API; confirm the live repository before relying on this summary.
 
@@ -66,19 +69,8 @@ A phase is complete only when its acceptance criteria are satisfied or remaining
 - Fix only errors introduced by or blocking the intended scope; classify pre-existing issues separately.
 - Report exact commands, exit status, and limitations. Do not claim full verification if browser, imported-file, long-recording, or multichannel cases were not exercised.
 
-## Active continuation — next task
-The latest reported change added `src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts` and `tests/waveform-data.test.mjs`; Copilot reported five focused tests passing with Node 24's built-in runner and `git diff --check` clean. **Treat those results as claims to verify against the current checkout, not guaranteed truth.**
-
-### Phase W2 — Audit the waveform helper integration and cache cost
-Goal: determine whether the extracted waveform helpers preserve the renderer's behavior and whether eager cache construction creates a real responsiveness risk. Do not redesign the whole renderer.
-
-1. Inspect Git state and current diff. Read `waveform-data.ts`, `macro.ts`, `state.ts`, `renderer.ts`, and `tests/waveform-data.test.mjs`; inspect only direct callers/types needed to trace integration.
-2. Confirm the five reported tests actually exercise production exports rather than duplicating the implementation in test code. Tests must compare summary/range results against a simple raw-sample oracle where practical.
-3. Trace cache lifecycle: creation, reuse, invalidation on buffer replacement, channel count changes, offsets, partial blocks, and zoom changes. Identify any stale-cache or off-by-one risks from actual code.
-4. Evaluate eager summary construction using code complexity and realistic sample counts. Do not claim a performance defect based on intuition alone. If measurement is needed, propose or run only a small, bounded benchmark when authorized by the active environment; never benchmark huge files by default.
-5. Make the smallest change only if a reproducible defect or clear correctness/performance issue is established. If a fix is not justified, leave production code unchanged and document the evidence.
-6. Add or adjust only targeted tests for a demonstrated issue. Use the existing Node 24 command if compatible: `node --experimental-strip-types --test tests/waveform-data.test.mjs`. Do not add dependencies or configure a test framework solely for this task.
-7. Finish with `git diff --check` and a concise report: changed files, actual test command/result, verified behavior, unverified cases, and one next step. Do not run full build, lint, server, or browser checks unless required by a discovered dependency or explicitly authorized.
+## Reusable task procedure
+For each invocation, establish Git state and the relevant source/test setup; read the documentation index and task-specific references; trace the user-visible workflow through state and implementation; state observable acceptance criteria; implement one bounded improvement; run its narrow, relevant checks; update the affected project documentation; and report exact evidence, verification, limitations, and one next step. Suggested phase topics are a backlog, not authorization to implement them all or evidence that a feature exists.
 
 ## Required response format
 - **Goal / scope:** one sentence.

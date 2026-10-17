@@ -6,7 +6,7 @@ Welcome to the **Application Performance Enhancer** collection. This directory c
 
 ## Performance Guides & Reference Material
 
-### 1. [Web Performance & Bundle Size Optimization](file:///c:/code-projects/needle-daw/guides/application-performance-enhancer/web-performance-and-bundle-optimization.md)
+### 1. [Web Performance & Bundle Size Optimization](web-and-bundle.md)
 
 Focuses on front-end web loading speed, Core Web Vitals, prefetching, assets caching, and application bundle size minimization.
 
@@ -17,7 +17,7 @@ Focuses on front-end web loading speed, Core Web Vitals, prefetching, assets cac
 
 ---
 
-### 2. [JavaScript & TypeScript Runtime Performance](file:///c:/code-projects/needle-daw/guides/application-performance-enhancer/javascript-and-typescript-performance.md)
+### 2. [JavaScript & TypeScript Runtime Performance](javascript-and-typescript.md)
 
 Focuses on runtime execution speed, V8 engine internals, object creation overhead vs memory pooling, multi-threading, and benchmarking.
 
@@ -31,7 +31,7 @@ Focuses on runtime execution speed, V8 engine internals, object creation overhea
 
 ---
 
-### 3. [React Performance & Optimization](file:///c:/code-projects/needle-daw/guides/application-performance-enhancer/react-performance-and-optimization.md)
+### 3. [React Performance & Optimization](react-javascript.md)
 
 Focuses on React rendering performance, state management, context optimizations, DevTools profiling, and the React Compiler.
 
@@ -47,7 +47,7 @@ Focuses on React rendering performance, state management, context optimizations,
 
 ---
 
-### 4. [Memory Management & Memory Leaks in JavaScript](file:///c:/code-projects/needle-daw/guides/application-performance-enhancer/memory-management-and-memory-leaks.md)
+### 4. [Memory Management & Memory Leaks in JavaScript](memory-management.md)
 
 Focuses on JavaScript memory architecture, garbage collection, and diagnosing/fixing memory leaks.
 
@@ -59,7 +59,7 @@ Focuses on JavaScript memory architecture, garbage collection, and diagnosing/fi
 
 ---
 
-### 5. [Algorithms, CPU & Systems Optimization](file:///c:/code-projects/needle-daw/guides/application-performance-enhancer/algorithms-cpu-and-systems-optimization.md)
+### 5. [Algorithms, CPU & Systems Optimization](algorithms-cpu-and-systems.md)
 
 Focuses on low-level systems engineering, algorithmic complexity, hardware cache alignment, and case studies.
 

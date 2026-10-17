@@ -23,3 +23,17 @@ dist-ssr
 *.sln
 *.sw?
 guides/code-files/
+!guides/code-files/
+guides/code-files/*
+!guides/code-files/ai/
+guides/code-files/ai/*
+!guides/code-files/ai/markdown/
+guides/code-files/ai/markdown/*
+!guides/code-files/ai/markdown/README.md
+!guides/code-files/ai/markdown/project-architecture.md
+!guides/code-files/ai/markdown/audio-reference.md
+!guides/code-files/ai/markdown/dsp-reference.md
+!guides/code-files/ai/markdown/waveform-reference.md
+!guides/code-files/ai/markdown/needle-daw-audacity-reference.md
+!guides/code-files/ai/markdown/needle-daw-waveform-audit.md
+!guides/code-files/ai/markdown/needle-daw-waveform-tests.md

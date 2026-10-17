@@ -8,6 +8,7 @@
 
 ## Repository truth and evidence
 - The checked-out repository is the source of truth for Needle's current implementation. Inspect relevant files before proposing edits; do not assume old prompts, screenshots, prior assistant summaries, or Copilot reports still describe HEAD.
+- Before substantive changes, consult the [AI documentation index](../guides/code-files/ai/markdown/README.md) and read only the references relevant to the task. Treat audit notes as evidence with stated limits, not as live source truth.
 - Distinguish **observed**, **inferred**, **untested**, and **unknown**. Never claim a feature works merely because a handler, UI control, type, or function exists.
 - Cite concrete repository evidence in reports: file paths and relevant symbols; provide line numbers only when verified against the current file.
 - Never fabricate APIs, file contents, test results, commits, tool usage, benchmarks, or browser behavior.
@@ -30,6 +31,7 @@
 - Do not configure a new test framework merely because an existing runner does not discover a test format. Check available runtimes and use a compatible direct invocation if appropriate; explain the command used.
 - Never claim a check passed unless its command completed successfully. Report skipped checks plainly and briefly.
 - Before finishing, inspect the final diff and run `git diff --check` when the task permits/requests a change review. Do not run unrelated checks just to create a longer report.
+- Update the relevant project reference or test procedure when a change alters architecture, behavior, or verification steps; keep the documentation index links current.
 - Do not commit or push unless explicitly asked.
 
 ## Research and reverse engineering
