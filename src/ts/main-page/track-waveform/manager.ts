@@ -10,6 +10,7 @@
 
 import { loadAudio, stop } from '@/ts/main-page/track-waveform/audio';
 import { handleClick, handleKeyDown, handleWheel } from '@/ts/main-page/track-waveform/core';
+import { SelectionDragLifecycle } from '@/ts/main-page/track-waveform/core/events/selection-drag';
 import { pixelToClipTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { isStereoDividerHit } from '@/ts/main-page/track-waveform/renderer/calculations';
 import { clampScroll, resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
@@ -32,7 +33,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
 
     let isDraggingTrack = false;
     let isDraggingDivider = false;
-    let isSelectingAudio = false;
+    const selectionDrag = new SelectionDragLifecycle();
     let dragStartX = 0;
     let initialTrackStartOffset = 0;
     let hasMoved = false;
@@ -67,7 +68,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         }
 
         // Otherwise, click/drag to select audio range (Audacity standard behavior)
-        isSelectingAudio = true;
+        selectionDrag.start();
         dragStartX = e.clientX;
         hasMoved = false;
         const clickTime = pixelToClipTime(x, duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
@@ -106,14 +107,13 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             return;
         }
 
-        if (isSelectingAudio) {
+        if (selectionDrag.move(() => {
             const deltaX = e.clientX - dragStartX;
             if (Math.abs(deltaX) > 3) hasMoved = true;
             const currentTime = pixelToClipTime(x, duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
             state.setSelectionEnd(currentTime);
             scheduleDrawWaveform();
-            return;
-        }
+        })) return;
 
         const audioStartPixel = timeToPixel(state.trackStartOffset, duration, totalVirtualWidth, state.scrollOffset);
         const audioEndPixel = timeToPixel(state.trackStartOffset + duration, duration, totalVirtualWidth, state.scrollOffset);
@@ -162,8 +162,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             return;
         }
 
-        if (isSelectingAudio) {
-            isSelectingAudio = false;
+        if (selectionDrag.finish()) {
             window.dispatchEvent(new CustomEvent('waveform-update'));
             if (!hasMoved) handleClick(e);
             return;
@@ -172,7 +171,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
 
     const handleMouseLeave = () => {
         isDraggingDivider = false;
-        // Selection remains active while window-level mouse events track the drag to mouseup.
+        selectionDrag.pointerLeave();
         if (!isDraggingTrack && state.hoverEdge) {
             state.setHoverEdge(null);
             scheduleDrawWaveform();
