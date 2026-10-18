@@ -59,17 +59,20 @@ export function drawWaveform() {
 
         const drawParams: WaveformDrawParams = { width, channelHeight, yOffset, amp, samplesPerPixel, totalSamples, channelData, displayPixel, channelIndex: c };
 
+        state.ctx.save();
+        state.ctx.beginPath();
+        state.ctx.rect(0, yOffset, width, channelHeight);
+        state.ctx.clip();
+
         if (samplesPerPixel < 1) {
             drawMicroDetailWaveform({ ...drawParams, baselineY });
-            continue;
-        }
-
-        if (samplesPerPixel <= 1) {
+        } else if (samplesPerPixel <= 1) {
             drawMediumDetailWaveform(drawParams);
-            continue;
+        } else {
+            drawMacroDetailWaveform(drawParams);
         }
 
-        drawMacroDetailWaveform(drawParams);
+        state.ctx.restore();
     }
 
     // Draw selection highlight overlay

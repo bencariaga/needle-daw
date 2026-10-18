@@ -26,6 +26,7 @@ The renderer summary tests compare actual production helpers with a simple raw-s
 | Browser manager drag integration | Run the Playwright spec, which initializes the application, injects the offset AudioBuffer, derives mouse coordinates from canvas DOM geometry, then drags outside and releases | Actual manager listeners receive DOM mouse events, a `mouseleave` occurs, CSS/backing width mismatch is handled, and selection reaches `[5833,6000)` | Browser event propagation, manager integration, coordinate scaling, or endpoint behavior regressed |
 | Cache boundaries | Exercise fine/coarse block edges, partial ranges, and final partial block | Cached min/max/RMS/count/threshold extrema match raw aggregation | Cached aggregation or boundary defect |
 | Channel layout and divider | Test stereo ratios and 3-/4-channel layouts with several hit coordinates | Stereo uses adjustable split and hit region; multichannel remains equal-height and is not reported as draggable | Layout/hit-test disagreement |
+| Direct-path channel bounds | In the browser, render an over-range sample in one channel at macro, medium, and micro detail | No waveform-colored pixels appear outside the sample's channel | Direct renderer or canvas clipping allows channel bleed |
 | Cache lifecycle | Replace source AudioBuffer, then redraw; zoom/scroll without replacement | New buffer rebuilds cache; view changes reuse summaries | Stale summaries or needless rebuild |
 
 The waveform-data, channel-layout, offset edit-range, and selection-drag event-binding cases are automated in [`tests/waveform-data.test.mjs`](../../../../tests/waveform-data.test.mjs), [`tests/waveform-channel-layout.test.mjs`](../../../../tests/waveform-channel-layout.test.mjs), [`tests/waveform-edit-range.test.mjs`](../../../../tests/waveform-edit-range.test.mjs), and [`tests/waveform-selection-drag.test.mjs`](../../../../tests/waveform-selection-drag.test.mjs). Run all focused cases together with:
@@ -33,6 +34,8 @@ The waveform-data, channel-layout, offset edit-range, and selection-drag event-b
 ```powershell
 node --experimental-strip-types --test tests\waveform-selection-drag.test.mjs tests\waveform-edit-range.test.mjs tests\waveform-data.test.mjs tests\waveform-channel-layout.test.mjs
 ```
+
+The browser regression for direct-path channel bounds is in [`tests/browser/waveform-channel-bounds.spec.mjs`](../../../../tests/browser/waveform-channel-bounds.spec.mjs) and can be run with `npm run test:waveform:browser -- tests\browser\waveform-channel-bounds.spec.mjs`.
 
 The earlier direct timeline-to-sample regression failed with `[7,8)` instead of `[1,3)`. The follow-up viewport regression also failed against the previous scroll/pointer bounds: the rightmost scrolled point was `2 s`, not the offset clip end `3.375 s`. The Node event-binding test dispatches production binding events through Node `EventTarget`; the Playwright browser test additionally exercises the actual application initialization and DOM event path. Cache lifecycle is currently source-reviewed, not covered by a test: `state.setAudioBuffer()` nulls/marks dirty, and zoom/scroll setters do not invalidate summaries.
 
