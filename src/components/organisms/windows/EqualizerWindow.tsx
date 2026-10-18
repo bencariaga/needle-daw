@@ -153,11 +153,12 @@ export default function EqualizerWindow({ isOpen, onClose }: EqualizerWindowProp
             }
 
             // Spectrogram Mode vs Spectrum Mode
-            if (showSpectrogram && postAnalyserNode) {
-                const bufferLength = postAnalyserNode.frequencyBinCount;
+            const spectrogramAnalyser = postAnalyserNode;
+            if (showSpectrogram && spectrogramAnalyser) {
+                const bufferLength = spectrogramAnalyser.frequencyBinCount;
                 const dataArray = new Uint8Array(bufferLength);
                 if (!freeze) {
-                    postAnalyserNode.getByteFrequencyData(dataArray);
+                    spectrogramAnalyser.getByteFrequencyData(dataArray);
                     spectrogramHistoryRef.current.unshift(dataArray);
                     if (spectrogramHistoryRef.current.length > 80) {
                         spectrogramHistoryRef.current.pop();
@@ -172,7 +173,7 @@ export default function EqualizerWindow({ isOpen, onClose }: EqualizerWindowProp
                         const freq = xToFreq(x, width);
                         const bin = Math.min(
                             bufferLength - 1,
-                            Math.round((freq / (postAnalyserNode.context.sampleRate / 2)) * bufferLength),
+                            Math.round((freq / (spectrogramAnalyser.context.sampleRate / 2)) * bufferLength),
                         );
                         const val = slice[bin] || 0;
                         const intensity = val / 255;

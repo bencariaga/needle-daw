@@ -20,7 +20,7 @@ interface MeterState {
 }
 
 class MeterToolbarManager {
-    private inputStream = null;
+    private inputStream: MediaStream | null = null;
     private inputSourceNode: MediaStreamAudioSourceNode | null = null;
     private inputGainNode: GainNode | null = null;
     private inputSplitter: ChannelSplitterNode | null = null;
