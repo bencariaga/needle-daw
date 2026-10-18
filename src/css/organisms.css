@@ -1,10 +1,15 @@
 /* src\components\organisms\main\DawSidebar.tsx */
 .sidebar-aside {
-    @apply relative flex h-[350px] w-48 flex-col gap-3 border-r border-[#b8b8d0] bg-[#e4e4f0] px-2 pt-[10px] pb-5 font-sans text-xs select-none;
+    @apply relative flex w-48 shrink-0 flex-col border-r px-2 pt-[10px] pb-5 font-sans text-xs select-none;
+    min-height: 0;
+    background: var(--track-controls-surface);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
 }
 
 .sidebar-ticks-container {
-    @apply absolute top-0 right-0 bottom-0 flex w-[22%] flex-col border-l border-gray-400;
+    @apply absolute top-0 right-0 bottom-0 flex w-[22%] flex-col border-l;
+    border-color: var(--border-strong);
 }
 
 .sidebar-header {
@@ -12,7 +17,8 @@
 }
 
 .sidebar-title {
-    @apply font-bold text-gray-700;
+    @apply font-bold;
+    color: var(--text-primary);
 }
 
 .sidebar-buttons-container {
@@ -65,11 +71,21 @@
 
 /* src\components\organisms\main\DawHeader.tsx */
 .daw-header {
-    @apply flex w-full flex-col border-b border-[#cbd5e1] bg-[#f0f4f7] font-sans text-[12px] text-[#1a1a1a] select-none;
+    @apply flex w-full shrink-0 flex-col border-b font-sans text-[12px] select-none;
+    background: var(--app-chrome);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.daw-header-menu-row {
+    @apply flex min-h-8 items-center border-b px-2;
+    border-color: var(--border-subtle);
 }
 
 .daw-header-top {
-    @apply flex items-center justify-between bg-[#1660a0] px-3 py-[6px] text-sm text-white;
+    @apply flex items-center justify-between px-3 py-[6px] text-sm;
+    background: var(--toolbar-surface);
+    color: var(--text-primary);
 }
 
 .daw-header-logo-container {
@@ -81,29 +97,43 @@
 }
 
 .daw-header-toolbars {
-    @apply flex min-h-0 flex-wrap items-center justify-start gap-x-2 gap-y-1 p-1;
+    @apply flex min-h-0 flex-wrap items-center justify-start gap-x-2 gap-y-1 px-2 py-2;
+    background: var(--toolbar-surface);
 }
 
 /* src\components\organisms\main\DawMain.tsx */
 .daw-main-content {
-    @apply flex-1 overflow-y-auto;
+    @apply min-h-0 flex-1 overflow-y-auto;
 }
 
 .daw-main {
-    @apply flex h-full flex-1 overflow-y-auto bg-slate-800 py-1;
+    @apply flex min-h-0 flex-1 flex-col overflow-y-auto py-2;
+    background: var(--workspace-surface);
 }
 
 .daw-main-track-container {
-    @apply flex h-[350px] flex-grow flex-col overflow-hidden rounded-lg border border-black bg-slate-100;
+    @apply flex min-w-0 flex-1 flex-col overflow-hidden border;
+    border-color: var(--border-strong);
+    background: var(--waveform-surface);
+}
+
+.daw-track-row {
+    @apply flex w-full flex-1 items-stretch gap-1;
+    min-height: 350px;
+    flex-basis: 350px;
 }
 
 /* src\components\organisms\main\DawFooter.tsx */
 .daw-footer {
-    @apply w-full border-t border-b border-gray-200 bg-white font-sans text-sm;
+    @apply w-full shrink-0 border-t font-sans text-sm;
+    background: var(--app-chrome);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
 }
 
 .daw-footer-container {
-    @apply flex h-auto min-h-12 flex-wrap items-end justify-center gap-y-3 py-3;
+    @apply flex h-auto min-h-12 flex-nowrap items-end justify-start gap-4 overflow-x-auto px-3 py-2;
+    scrollbar-color: var(--border-strong) transparent;
 }
 
 .daw-footer-toggler-wrapper {

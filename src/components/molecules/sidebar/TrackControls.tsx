@@ -117,13 +117,15 @@ export default function TrackControls({ trackId, trackTitle, onDelete }: TrackCo
                 <div className="track-state-grid">
                     <button
                         title="Mute"
-                        className={`track-state-btn${muted ? ' track-state-btn-active' : ''}`}
+                        aria-pressed={muted}
+                        className={`track-state-btn track-state-btn-mute${muted ? ' track-state-btn-active' : ''}`}
                         onClick={handleMute}
                     >
                         Mute
                     </button>
                     <button
                         title="Solo"
+                        aria-pressed={soloed}
                         className={`track-state-btn${soloed ? ' track-state-btn-active' : ''}`}
                         onClick={handleSolo}
                     >

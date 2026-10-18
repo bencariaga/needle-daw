@@ -42,7 +42,10 @@
 
 /* src\components\molecules\footer\StatusBar.tsx */
 .status-bar-container {
-    @apply relative flex h-8 items-stretch justify-between border-t border-gray-400 bg-[#ecedef] px-4 py-0 font-sans text-xs select-none;
+    @apply relative flex min-h-9 items-stretch justify-between border-t px-3 py-0 font-sans text-xs select-none;
+    border-color: var(--border-subtle);
+    background: var(--toolbar-surface);
+    color: var(--text-secondary);
 }
 
 .status-bar-content {
@@ -50,15 +53,19 @@
 }
 
 .status-bar-left {
-    @apply flex w-32 items-center truncate border-r border-gray-400 py-1 pr-2 font-medium text-gray-700;
+    @apply flex w-32 items-center truncate border-r py-1 pr-2 font-medium;
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
 }
 
 .status-bar-right {
-    @apply flex items-center truncate py-1 pl-2 font-medium text-gray-700;
+    @apply flex min-w-0 items-center truncate py-1 pl-2 font-medium;
+    color: var(--text-secondary);
 }
 
 .status-bar-metrics-loading {
-    @apply flex min-w-[590px] flex-row items-center border-l border-gray-400 px-2 py-1 font-sans font-medium;
+    @apply flex min-w-[590px] flex-row items-center border-l px-2 py-1 font-sans font-medium;
+    border-color: var(--border-subtle);
 }
 
 /* src\components\molecules\footer\ZoomToolbar.tsx */
@@ -67,15 +74,20 @@
 }
 
 .zoom-toolbar-metric {
-    @apply flex items-center border-l border-gray-400 px-2 py-1 font-sans font-medium text-gray-700 tabular-nums;
+    @apply flex items-center border-l px-2 py-1 font-sans font-medium tabular-nums;
+    border-color: var(--border-subtle);
+    color: var(--text-secondary);
 }
 
 .zoom-toolbar-input {
-    @apply h-[22px] w-25 rounded border border-gray-400 bg-gray-100 px-[6px] text-right text-xs font-semibold tracking-wider text-black tabular-nums hover:border-black hover:bg-white focus:border-blue-500 focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-none;
+    @apply h-7 w-25 rounded border px-[6px] text-right text-xs font-semibold tracking-wider tabular-nums focus:ring-1 focus:outline-none;
+    border-color: var(--border-strong);
+    background: var(--control-surface);
+    color: var(--text-primary);
 }
 
 .zoom-toolbar-label {
-    @apply text-gray-600;
+    color: var(--text-secondary);
 }
 
 .zoom-toolbar-dot {
@@ -84,7 +96,7 @@
 
 /* src\components\molecules\footer\SelectionToolbar.tsx */
 .selection-toolbar {
-    @apply -ml-1 flex items-end gap-3;
+    @apply flex shrink-0 items-end gap-3;
 }
 
 .selection-col {
@@ -92,7 +104,8 @@
 }
 
 .selection-label {
-    @apply mb-[2px] text-sm font-medium text-black;
+    @apply mb-[2px] text-xs font-medium;
+    color: var(--text-secondary);
 }
 
 .selection-grid {
@@ -100,11 +113,19 @@
 }
 
 .selection-sublabel {
-    @apply mb-1 w-[50px] text-sm font-medium text-black;
+    @apply mb-1 w-[50px] text-xs font-medium;
+    color: var(--text-secondary);
 }
 
 .selection-gear-btn {
-    @apply mr-1 flex h-8 w-8 cursor-pointer items-center justify-center justify-self-end rounded border border-gray-400 bg-gray-100 text-gray-700 transition-colors hover:bg-gray-200 active:bg-gray-400;
+    @apply mr-1 flex h-8 w-8 cursor-pointer items-center justify-center justify-self-end rounded border transition-colors;
+    border-color: var(--border-strong);
+    background: var(--control-surface);
+    color: var(--text-secondary);
+}
+
+.selection-gear-btn:hover {
+    background: var(--control-hover);
 }
 
 .time-format-dropdown-wrapper {
@@ -112,11 +133,19 @@
 }
 
 .time-format-dropdown {
-    @apply absolute right-0 bottom-full z-40 mb-[-1px] max-h-[380px] min-w-[230px] overflow-y-auto border border-gray-400 bg-gray-100 py-0.5 shadow-lg;
+    @apply absolute right-0 bottom-full z-40 mb-[-1px] max-h-[380px] min-w-[230px] overflow-y-auto border py-0.5 shadow-lg;
+    border-color: var(--border-strong);
+    background: var(--panel-surface);
 }
 
 .time-format-item {
-    @apply flex w-full cursor-pointer items-center gap-2 px-3 py-1 text-left text-sm text-black transition-colors duration-75 hover:bg-blue-600 hover:text-white;
+    @apply flex w-full cursor-pointer items-center gap-2 px-3 py-1 text-left text-sm transition-colors duration-75;
+    color: var(--text-primary);
+}
+
+.time-format-item:hover {
+    background: var(--accent-color);
+    color: #fff;
 }
 
 .time-format-check {
@@ -129,7 +158,8 @@
 
 /* src\components\molecules\footer\AudioControlsToolbar.tsx */
 .audio-controls-toolbar {
-    @apply flex flex-wrap items-end font-sans select-none;
+    @apply flex shrink-0 flex-wrap items-end font-sans select-none;
+    color: var(--text-primary);
 }
 
 .audio-control-col {
@@ -137,7 +167,7 @@
 }
 
 .audio-control-col-left-margin {
-    @apply ml-3 flex flex-col gap-1;
+    @apply ml-1 flex flex-col gap-1;
 }
 
 .audio-control-row {
@@ -145,11 +175,11 @@
 }
 
 .audio-control-row-wide {
-    @apply flex items-center gap-4;
+    @apply flex items-center gap-3;
 }
 
 .audio-control-row-right {
-    @apply ml-4 flex items-center gap-4;
+    @apply ml-1 flex items-center gap-3;
 }
 
 .align-self-end {
@@ -161,31 +191,44 @@
 }
 
 .numeric-input-wrapper {
-    @apply flex h-8 items-center justify-center border border-gray-400 bg-white pr-[14px];
+    @apply flex h-8 items-center justify-center border pr-[14px];
+    border-color: var(--border-strong);
+    background: var(--control-surface);
 }
 
 .numeric-input-field {
-    @apply h-full w-full bg-transparent text-right text-base text-black focus:outline-none;
+    @apply h-full w-full bg-transparent text-right text-base focus:outline-none;
+    color: var(--text-primary);
 }
 
 .numeric-caret-container {
-    @apply flex h-8 w-5 flex-col border-y border-r border-gray-400 bg-gray-200;
+    @apply flex h-8 w-5 flex-col border-y border-r;
+    border-color: var(--border-strong);
+    background: var(--panel-muted);
 }
 
 .numeric-caret-btn {
-    @apply flex flex-1 cursor-pointer items-center justify-center hover:bg-gray-300 active:bg-gray-400;
+    @apply flex flex-1 cursor-pointer items-center justify-center;
+    color: var(--text-secondary);
+}
+
+.numeric-caret-btn:hover {
+    background: var(--control-hover);
 }
 
 .numeric-caret-btn-top {
-    @apply border-b border-gray-400;
+    @apply border-b;
+    border-color: var(--border-strong);
 }
 
 .numeric-caret-icon {
-    @apply text-sm text-black;
+    @apply text-sm;
+    color: var(--text-secondary);
 }
 
 .numeric-divider {
-    @apply px-1 text-xl text-black;
+    @apply px-1 text-xl;
+    color: var(--text-secondary);
 }
 
 .snap-container {
@@ -193,16 +236,22 @@
 }
 
 .snap-checkbox {
-    @apply h-4 w-4 cursor-pointer rounded-sm border border-gray-400 font-[500] text-black accent-black focus:ring-0;
+    @apply h-4 w-4 cursor-pointer rounded-sm border font-[500] focus:ring-0;
+    border-color: var(--border-strong);
+    accent-color: var(--accent-color);
 }
 
 .snap-label {
-    @apply ml-1 cursor-pointer text-sm font-medium text-black;
+    @apply ml-1 cursor-pointer text-xs font-medium;
+    color: var(--text-secondary);
 }
 
 /* src\components\molecules\header\button-groups\MenuButtonGroup.tsx */
 .menu-bar {
-    @apply flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-[#e2e8f0] bg-white px-3 py-[2px] text-[12px] text-[#334155];
+    @apply flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-1 px-2 py-[2px] text-[12px];
+    border-color: var(--border-subtle);
+    background: var(--app-chrome);
+    color: var(--text-primary);
 }
 
 .menu-bar-item-wrapper {
@@ -210,19 +259,35 @@
 }
 
 .menu-bar-btn {
-    @apply cursor-pointer rounded px-1.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors duration-150 hover:bg-gray-200 focus:outline-none;
+    @apply cursor-pointer rounded px-2 py-1 text-[11px] font-medium transition-colors duration-150 focus:outline-none;
+    color: var(--text-secondary);
+}
+
+.menu-bar-btn:hover,
+.menu-bar-btn-active {
+    background: var(--control-hover);
+    color: var(--text-primary);
 }
 
 .menu-bar-btn-active {
-    @apply bg-gray-200 text-slate-900;
+    @apply font-semibold;
 }
 
 .menu-bar-dropdown {
-    @apply absolute top-full left-0 z-50 mt-[2px] w-[calc(100%+14rem)] rounded-md border-[1.5px] border-gray-600 bg-white py-1 shadow-md;
+    @apply absolute top-full left-0 z-50 mt-[2px] w-[calc(100%+14rem)] rounded-md border py-1 shadow-lg;
+    border-color: var(--border-strong);
+    background: var(--panel-surface);
+    color: var(--text-primary);
 }
 
 .menu-bar-dropdown-item {
-    @apply flex w-full cursor-pointer items-center py-2 pr-3 pl-[10px] text-left text-xs font-semibold text-gray-800 transition-colors duration-75 hover:bg-blue-600 hover:text-white;
+    @apply flex w-full cursor-pointer items-center py-2 pr-3 pl-[10px] text-left text-xs font-medium transition-colors duration-75;
+    color: var(--text-primary);
+}
+
+.menu-bar-dropdown-item:hover {
+    background: var(--accent-color);
+    color: #fff;
 }
 
 /* src\components\molecules\header\button-groups\WindowControlButtonGroup.tsx */
@@ -331,7 +396,7 @@
 }
 
 .master-mixer-btn {
-    @apply flex h-11 w-16 flex-col items-center justify-center gap-1 px-2 pt-1;
+    @apply flex h-9 w-20 flex-col items-center justify-center gap-0.5 px-2;
 }
 
 .flex-center-w-full {
@@ -343,7 +408,7 @@
 }
 
 .sharing-effects-btn {
-    @apply flex h-6 w-24 items-center gap-1.5 px-2 py-1;
+    @apply flex h-7 w-28 items-center gap-1.5 px-2 py-1;
 }
 
 /* src\components\molecules\header\toolbars\MeterToolbar.tsx */
@@ -353,27 +418,41 @@
 }
 
 .meter-row {
-    @apply flex h-6 items-stretch rounded-sm border border-gray-300 bg-white shadow-sm;
+    @apply flex h-6 items-stretch rounded border;
+    border-color: var(--border-subtle);
+    background: var(--panel-surface);
 }
 
 .meter-btn {
-    @apply flex w-[31px] cursor-pointer items-center justify-center rounded-l-sm border-r border-gray-300 bg-white px-2 transition-all hover:bg-gray-200;
+    @apply flex w-[31px] cursor-pointer items-center justify-center rounded-l border-r px-2 transition-colors;
+    border-color: var(--border-subtle);
+    background: var(--panel-surface);
+}
+
+.meter-btn:hover {
+    background: var(--control-hover);
 }
 
 .meter-btn-icon {
-    @apply text-[14px] text-black;
+    @apply text-[14px];
+    color: var(--text-primary);
 }
 
 .meter-channel-labels {
-    @apply flex w-3.5 flex-col items-center justify-between border-r border-gray-100 bg-gray-50/50 py-0.5 font-mono text-[10px] leading-none text-gray-500 select-none;
+    @apply flex w-3.5 flex-col items-center justify-between border-r py-0.5 font-mono text-[10px] leading-none select-none;
+    border-color: var(--border-subtle);
+    background: var(--panel-muted);
+    color: var(--text-secondary);
 }
 
 .meter-ticks-bg {
-    @apply relative flex flex-1 flex-col justify-center bg-white;
+    @apply relative flex flex-1 flex-col justify-center;
+    background: var(--panel-surface);
 }
 
 .meter-center-line {
-    @apply absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 border-b border-gray-400;
+    @apply absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 border-b;
+    border-color: var(--border-strong);
 }
 
 .meter-level-container {
@@ -410,7 +489,8 @@
 }
 
 .meter-tick-text {
-    @apply font-sans text-xs font-semibold text-black select-none;
+    @apply font-sans text-xs font-semibold select-none;
+    color: var(--text-primary);
 }
 
 .meter-slider-container {
@@ -423,27 +503,47 @@
 
 /* src\components\molecules\header\toolbars\TimelineToolbar.tsx */
 .timeline-toolbar {
-    @apply relative flex h-7 items-stretch border-t border-[#cbd5e1] bg-[#e2e8f0]/40 text-[11px] text-[#475569];
+    @apply relative flex h-7 shrink-0 items-stretch border-t text-[11px];
+    border-color: var(--border-subtle);
+    background: var(--toolbar-surface);
+    color: var(--text-secondary);
 }
 
 .timeline-options-btn {
-    @apply relative flex w-8 cursor-pointer items-center justify-center border-r border-gray-600 text-black hover:bg-gray-200;
+    @apply relative flex w-8 cursor-pointer items-center justify-center border-r;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.timeline-options-btn:hover {
+    background: var(--control-hover);
 }
 
 .timeline-options-dropdown {
-    @apply min-w-[calc(100%+20rem)] rounded-md border-[1.5px] border-gray-600 bg-white py-1 shadow-lg;
+    @apply min-w-[calc(100%+20rem)] rounded-md border py-1 shadow-lg;
+    border-color: var(--border-strong);
+    background: var(--panel-surface);
 }
 
 .timeline-dropdown-item {
-    @apply flex w-full cursor-pointer items-center gap-0 py-[5px] pr-3 pl-[7px] text-left text-[13px] font-medium text-gray-800 transition-colors duration-75 select-none hover:bg-blue-600 hover:text-white;
+    @apply flex w-full cursor-pointer items-center gap-0 py-[5px] pr-3 pl-[7px] text-left text-[13px] font-medium transition-colors duration-75 select-none;
+    color: var(--text-primary);
 }
 
 .timeline-dropdown-item-radio {
-    @apply flex w-full cursor-pointer items-center gap-0 py-[5px] pr-3 pl-[7px] text-left text-[13px] font-medium text-gray-800 transition-colors duration-75 select-none hover:bg-blue-600 hover:text-white;
+    @apply flex w-full cursor-pointer items-center gap-0 py-[5px] pr-3 pl-[7px] text-left text-[13px] font-medium transition-colors duration-75 select-none;
+    color: var(--text-primary);
+}
+
+.timeline-dropdown-item:hover,
+.timeline-dropdown-item-radio:hover {
+    background: var(--accent-color);
+    color: #fff;
 }
 
 .timeline-dropdown-check {
-    @apply mr-[6px] h-3.5 w-3.5 shrink-0 text-gray-800;
+    @apply mr-[6px] h-3.5 w-3.5 shrink-0;
+    color: var(--text-primary);
 }
 
 .timeline-dropdown-item:hover .timeline-dropdown-check,
@@ -452,7 +552,8 @@
 }
 
 .timeline-dropdown-divider {
-    @apply my-1 border-t border-gray-300;
+    @apply my-1 border-t;
+    border-color: var(--border-subtle);
 }
 
 .icon-12px {
@@ -470,11 +571,13 @@
 }
 
 .timeline-subtick-center {
-    @apply h-1.5 bg-gray-600;
+    @apply h-1.5;
+    background: var(--text-secondary);
 }
 
 .timeline-subtick-side {
-    @apply h-1 bg-gray-500;
+    @apply h-1;
+    background: var(--border-strong);
 }
 
 .timeline-tick {
@@ -482,11 +585,13 @@
 }
 
 .timeline-tick-label {
-    @apply absolute bottom-1 -translate-x-1/2 font-mono text-[10px] font-bold whitespace-nowrap text-[#1e293b];
+    @apply absolute bottom-1 -translate-x-1/2 font-mono text-[10px] font-semibold whitespace-nowrap;
+    color: var(--text-primary);
 }
 
 .timeline-tick-line {
-    @apply absolute bottom-[-4px] left-0 h-2 w-[1px] bg-gray-800;
+    @apply absolute bottom-[-4px] left-0 h-2 w-[1px];
+    background: var(--text-secondary);
 }
 
 .timeline-ticks-wrapper {
@@ -513,7 +618,8 @@
 }
 
 .timeline-tick-major {
-    @apply h-2 bg-gray-800;
+    @apply h-2;
+    background: var(--text-secondary);
 }
 
 .timeline-tick-minor-25,
@@ -534,12 +640,14 @@
 }
 
 .timeline-base-line {
-    @apply h-[1px] w-full bg-gray-800;
+    @apply h-[1px] w-full;
+    background: var(--border-strong);
 }
 
 /* src/components/molecules/sidebar/TrackControls.tsx */
 .track-controls-container {
     @apply relative flex w-[78%] flex-1 flex-col justify-between pr-1;
+    color: var(--text-primary);
 }
 
 .track-controls-inner {
@@ -547,7 +655,8 @@
 }
 
 .track-header {
-    @apply flex items-center justify-between pb-[10px];
+    @apply flex items-center justify-between border-b pb-2;
+    border-color: var(--border-subtle);
 }
 
 .track-header-icon-btn {
@@ -559,7 +668,8 @@
 }
 
 .track-title {
-    @apply font-semibold text-gray-700;
+    @apply truncate font-semibold;
+    color: var(--text-primary);
 }
 
 .track-utility-icons {
@@ -571,7 +681,7 @@
 }
 
 .track-effects-btn {
-    @apply col-span-2 mb-[9px];
+    @apply col-span-2 mb-1;
 }
 
 .track-sliders-container {
@@ -584,7 +694,8 @@
 
 /* src\components\molecules\sidebar\SidebarSlider.tsx */
 .track-slider-header {
-    @apply mb-[3px] flex justify-between text-[11px] font-semibold tracking-wider text-gray-500 uppercase;
+    @apply mb-[3px] flex justify-between text-[11px] font-semibold tracking-wider uppercase;
+    color: var(--text-secondary);
 }
 
 .track-slider-track-container {
@@ -592,15 +703,22 @@
 }
 
 .track-slider-icon-btn {
-    @apply flex h-4 w-4 items-center justify-center text-[11px] font-bold text-gray-500 transition-colors duration-150 hover:text-black;
+    @apply flex h-4 w-4 items-center justify-center text-[11px] font-bold transition-colors duration-150;
+    color: var(--text-secondary);
+}
+
+.track-slider-icon-btn:hover {
+    color: var(--text-primary);
 }
 
 .track-slider-bar {
-    @apply pointer-events-none absolute h-[2px] w-full rounded-full bg-gray-500;
+    @apply pointer-events-none absolute h-[2px] w-full rounded-full;
+    background: var(--border-strong);
 }
 
 .track-slider-center-indicator {
-    @apply pointer-events-none absolute left-1/2 z-0 h-4 w-[1px] -translate-x-1/2 bg-gray-500 opacity-60;
+    @apply pointer-events-none absolute left-1/2 z-0 h-4 w-[1px] -translate-x-1/2 opacity-80;
+    background: var(--text-secondary);
 }
 
 .track-slider-ticks-wrapper {
@@ -624,12 +742,19 @@
 }
 
 .track-slider-input {
-    @apply z-10 h-full w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-solid [&::-moz-range-thumb]:border-black [&::-moz-range-thumb]:bg-white hover:[&::-moz-range-thumb]:bg-gray-700 [&::-moz-range-track]:bg-transparent [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:h-[14px] [&::-webkit-slider-thumb]:w-[14px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-black [&::-webkit-slider-thumb]:bg-white hover:[&::-webkit-slider-thumb]:bg-gray-700;
+    @apply z-10 h-full w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-solid [&::-moz-range-thumb]:bg-white [&::-moz-range-track]:bg-transparent [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:h-[14px] [&::-webkit-slider-thumb]:w-[14px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:bg-white;
+    --tw-ring-color: var(--focus-color);
+}
+
+.track-slider-input::-moz-range-thumb,
+.track-slider-input::-webkit-slider-thumb {
+    border-color: var(--accent-color);
 }
 
 /* src/components/molecules/sidebar/TickList.tsx */
 .tick-list-container {
-    @apply flex min-h-0 flex-col justify-between border-b border-gray-400/70 py-3 last:border-b-0;
+    @apply flex min-h-0 flex-col justify-between border-b py-3 last:border-b-0;
+    border-color: var(--border-subtle);
 }
 
 .tick-item-row {
@@ -637,7 +762,8 @@
 }
 
 .tick-value {
-    @apply absolute top-1/2 right-3 -translate-y-1/2 text-right text-xs leading-none tracking-tight text-gray-700 tabular-nums;
+    @apply absolute top-1/2 right-3 -translate-y-1/2 text-right text-xs leading-none tracking-tight tabular-nums;
+    color: var(--text-secondary);
 }
 
 .tick-value-bold {
@@ -649,7 +775,8 @@
 }
 
 .tick-line {
-    @apply absolute right-0 h-[1px] bg-gray-700;
+    @apply absolute right-0 h-[1px];
+    background: var(--text-secondary);
 }
 
 .tick-width-wide {
@@ -662,20 +789,25 @@
 
 /* src\components\molecules\main\TrackHeader.tsx */
 .track-header-bar {
-    @apply flex h-[2rem] cursor-grab items-center justify-between border-b border-gray-300 bg-[#d9e2f3] px-3 py-1;
+    @apply flex h-8 shrink-0 cursor-grab items-center justify-between border-b px-3 py-1;
+    border-color: var(--border-subtle);
+    background: var(--track-header-surface);
 }
 
 .track-header-title {
-    @apply text-xs font-semibold text-[#343843];
+    @apply text-xs font-semibold;
+    color: var(--text-primary);
 }
 
 .track-header-actions {
-    @apply flex space-x-0.5 text-xs font-bold tracking-tighter text-[#343843];
+    @apply flex space-x-0.5 text-xs font-bold tracking-tighter;
+    color: var(--text-secondary);
 }
 
 /* src\components\molecules\main\TrackWaveform.tsx */
 .track-waveform-container {
-    @apply relative flex flex-grow flex-col justify-center bg-slate-100 select-none;
+    @apply relative flex min-h-0 flex-grow flex-col justify-center select-none;
+    background: var(--waveform-surface);
 }
 
 .track-waveform-inner {

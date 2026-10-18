@@ -113,7 +113,7 @@ export default function MeterToolbar() {
 
                 return (
                     <div key={meterIdx} className="meter-row">
-                        <button title={title} className="meter-btn" onClick={toggle}>
+                        <button title={title} aria-pressed={isOn} className="meter-btn" onClick={toggle}>
                             <Icon icon={isOn ? iconOn : iconOff} className="meter-btn-icon" />
                         </button>
 

@@ -49,7 +49,14 @@ export default function ThemeToggler() {
     ] as [string, boolean, IconifyIcon, string, string][];
 
     return (
-        <button id="theme-toggler" onClick={toggle} title={`Switch to ${isDark ? 'light' : 'dark'} mode`} className="theme-toggler-btn">
+        <button
+            id="theme-toggler"
+            onClick={toggle}
+            title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+            aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+            aria-pressed={isDark}
+            className="theme-toggler-btn daw-theme-toggle"
+        >
             <div className="theme-toggler-icon-container">
                 {themeConfigs.map(([id, isVisible, icon, colorClass, rotateClass]) => (
                     <span key={id} className={`theme-toggler-icon ${isVisible ? 'theme-toggler-icon-visible' : rotateClass}`}>

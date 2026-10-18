@@ -19,7 +19,7 @@ export default function DawMain() {
     return (
         <main className="daw-main flex flex-col gap-2 overflow-y-auto p-2">
             {tracks.map((track, index) => (
-                <div key={track.id} className="flex w-full min-h-[350px] items-stretch gap-1">
+                <div key={track.id} className="daw-track-row">
                     <DawSidebar
                         trackId={track.id}
                         trackTitle={track.name}

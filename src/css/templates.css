@@ -5,7 +5,8 @@
 
 .audio-input-label,
 .audio-control-label {
-    @apply mb-[2px] text-sm font-[500] text-black;
+    @apply mb-[2px] text-xs font-medium;
+    color: var(--text-secondary);
 }
 
 .status-text-pretext,
@@ -24,17 +25,32 @@
 .sharing-effects-btn,
 .master-mixer-btn,
 .transport-btn {
-    @apply cursor-pointer border-2 border-gray-300 bg-white shadow-sm transition-all hover:bg-gray-200;
+    @apply cursor-pointer border transition-colors;
+    border-color: var(--border-strong);
+    background: var(--control-surface);
+    color: var(--text-primary);
 }
 
-.header-tool-btn,
-.sharing-effects-btn,
-.master-mixer-btn {
-    @apply rounded-sm text-gray-800;
+.header-tool-btn:hover,
+.sharing-effects-btn:hover,
+.master-mixer-btn:hover,
+.transport-btn:hover {
+    background: var(--control-hover);
 }
 
 .header-tool-btn {
-    @apply h-6 w-6;
+    @apply h-7 w-7 rounded;
+}
+
+.transport-btn {
+    @apply h-9 w-9 rounded-md;
+}
+
+.header-tool-btn:active,
+.sharing-effects-btn:active,
+.master-mixer-btn:active,
+.transport-btn:active {
+    transform: translateY(1px);
 }
 
 .dropdown-btn,
@@ -48,14 +64,45 @@
 
 .track-header-icon-btn,
 .track-slider-icon-btn {
-    @apply cursor-pointer text-center font-bold text-gray-600 hover:text-black;
+    @apply cursor-pointer text-center font-bold transition-colors;
+    color: var(--text-secondary);
+}
+
+.track-header-icon-btn:hover,
+.track-slider-icon-btn:hover {
+    color: var(--text-primary);
 }
 
 .track-state-btn,
 .track-view-btn {
-    @apply cursor-pointer rounded-sm border border-gray-400 bg-white py-[2px] text-center text-[10px] font-medium text-black shadow-sm transition-colors hover:bg-gray-200;
+    @apply min-h-7 cursor-pointer rounded border px-2 py-[2px] text-center text-[10px] font-semibold transition-colors;
+    border-color: var(--border-strong);
+    background: var(--control-surface);
+    color: var(--text-primary);
+}
+
+.track-state-btn:hover,
+.track-view-btn:hover {
+    background: var(--control-hover);
 }
 
 .track-state-btn-active {
-    @apply bg-amber-500 font-bold text-white border-amber-600 hover:bg-amber-600;
+    @apply border-transparent font-bold text-white;
+    background: var(--accent-color);
+}
+
+.track-state-btn-mute.track-state-btn-active {
+    background: #b83b46;
+}
+
+.track-state-btn-active:hover {
+    filter: brightness(1.08);
+}
+
+.transport-container,
+.tools-toolbar-grid,
+.edit-toolbar-grid,
+.sharing-effects-container {
+    border-right: 1px solid var(--border-subtle);
+    padding-right: 8px;
 }

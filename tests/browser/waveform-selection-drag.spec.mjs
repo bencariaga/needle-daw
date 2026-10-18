@@ -6,6 +6,8 @@ async function openWaveformWithOffsetFixture(page) {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
     await page.locator('canvas').waitFor({ state: 'visible' });
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     return page.evaluate(async (tailSamples) => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
@@ -75,13 +77,13 @@ test('manager drag survives container leave and selects the final offset-clip sa
             clipEnd: state.trackStartOffset + state.audioBuffer.duration,
             range,
             leaveCount: window.__waveformMouseLeaveCount,
-            selectedTail: Array.from(state.audioBuffer.getChannelData(0).slice(range[1] - 8, range[1])),
+            selectedTail: range ? Array.from(state.audioBuffer.getChannelData(0).slice(range[1] - 8, range[1])) : null,
         };
     });
 
     expect(result.leaveCount).toBeGreaterThan(0);
-    expect(result.selectionEnd).toBe(result.clipEnd);
     expect(result.range).toEqual([5833, 6000]);
+    expect(result.selectionEnd).toBe(result.clipEnd);
     expect(result.selectedTail).toEqual(finalSamples);
 
     const selectionAfterMouseUp = await page.evaluate(async () => {

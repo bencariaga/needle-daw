@@ -104,6 +104,7 @@ export default function TransportToolbar() {
                     <button
                         key={index}
                         title={title}
+                        aria-pressed={isButtonActive}
                         onClick={() => handleAction(title)}
                         className={`transport-btn cursor-pointer transition ${isButtonActive ? 'bg-black/10 dark:bg-white/10 shadow-inner' : 'hover:bg-black/5 dark:hover:bg-white/5'}`}
                     >

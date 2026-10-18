@@ -75,13 +75,40 @@
     @apply flex h-[20px] items-center justify-center leading-normal font-semibold tracking-normal whitespace-nowrap;
 }
 
+.daw-theme-toggle {
+    @apply h-7 w-8 shrink-0 rounded border p-0 shadow-none transition-colors;
+    border-color: var(--border-subtle);
+    background: var(--control-surface);
+    color: var(--text-secondary);
+}
+
+.daw-theme-toggle:hover {
+    border-color: var(--border-strong);
+    background: var(--control-hover);
+}
+
+.daw-theme-toggle .theme-toggler-icon-container {
+    @apply h-5 w-5;
+}
+
+.daw-theme-toggle .theme-toggler-label {
+    display: none;
+}
+
 .icon-lg {
     @apply text-lg;
 }
 
 /* src\components\atoms\TimeDisplay.tsx */
 .time-display-container {
-    @apply flex h-8 w-50 cursor-pointer items-center justify-between rounded-md border border-gray-900 bg-gray-800 pr-2 pl-3 text-white transition-colors hover:bg-black;
+    @apply flex h-8 w-50 cursor-pointer items-center justify-between rounded-md border pr-2 pl-3 transition-colors;
+    border-color: var(--border-strong);
+    background: var(--time-field-surface);
+    color: var(--time-field-text);
+}
+
+.time-display-container:hover {
+    border-color: var(--accent-color);
 }
 
 .time-display-cells {
@@ -93,33 +120,45 @@
 }
 
 .time-display-label {
-    @apply font-sans text-xs font-medium text-white/60;
+    @apply font-sans text-xs font-medium;
+    color: var(--text-secondary);
 }
 
 .time-display-caret {
-    @apply mr-1 text-xl text-white;
+    @apply mr-1 text-xl;
+    color: var(--text-secondary);
 }
 
 /* src\components\atoms\input\AudioControlsToolbarInput.tsx */
 .audio-input-wrapper {
-    @apply flex h-8 items-center overflow-hidden rounded-l-sm border border-gray-400 bg-gray-100;
+    @apply flex h-8 items-center overflow-hidden rounded-l-sm border;
+    border-color: var(--border-strong);
+    background: var(--control-surface);
 }
 
 .audio-input-field {
-    @apply bg-transparent text-center text-sm font-[500] text-black focus:outline-none;
+    @apply bg-transparent text-center text-sm font-[500] focus:outline-none;
+    color: var(--text-primary);
 }
 
 /* src\components\atoms\Stepper.tsx */
 .stepper-container {
-    @apply flex h-full w-5 flex-col border-l border-gray-400;
+    @apply flex h-full w-5 flex-col border-l;
+    border-color: var(--border-strong);
 }
 
 .stepper-btn {
-    @apply flex flex-1 cursor-pointer items-center justify-center text-black transition-colors hover:bg-gray-200 active:bg-gray-400;
+    @apply flex flex-1 cursor-pointer items-center justify-center transition-colors;
+    color: var(--text-secondary);
+}
+
+.stepper-btn:hover {
+    background: var(--control-hover);
 }
 
 .stepper-btn-top {
-    @apply border-b border-gray-400;
+    @apply border-b;
+    border-color: var(--border-strong);
 }
 
 .stepper-icon {
@@ -128,15 +167,24 @@
 
 /* src\components\atoms\dropdown\DropdownButton.tsx */
 .dropdown-btn {
-    @apply flex h-8 cursor-pointer items-center justify-between border border-gray-400 bg-gray-100 pr-2 pl-4 transition-colors hover:bg-gray-200 active:bg-gray-400;
+    @apply flex h-8 cursor-pointer items-center justify-between border pr-2 pl-4 transition-colors;
+    border-color: var(--border-strong);
+    background: var(--control-surface);
+    color: var(--text-primary);
+}
+
+.dropdown-btn:hover {
+    background: var(--control-hover);
 }
 
 .dropdown-btn-text {
-    @apply text-[clamp(11px,0.5vw+10px,14px)] font-[500] whitespace-nowrap text-black;
+    @apply text-[clamp(11px,0.5vw+10px,14px)] font-[500] whitespace-nowrap;
+    color: var(--text-primary);
 }
 
 .dropdown-btn-icon {
-    @apply mr-1 text-xl text-black;
+    @apply mr-1 text-xl;
+    color: var(--text-secondary);
 }
 
 /* src\components\atoms\dropdown\DropdownMenu.tsx */
