@@ -2,7 +2,7 @@
  * macro.ts – zoomed-out waveform renderer (samplesPerPixel > 1)
  *
  * Performance strategy (Audacity WaveDataCache pattern):
- *   • Cache 4096-sample and 65536-sample min/max/RMS summaries once per buffer.
+ *   • Cache 512-sample and 65536-sample min/max/RMS summaries once per buffer.
  *   • Zoomed-out frames combine cached full blocks and inspect raw samples only
  *     at block boundaries; closer views read the original samples directly.
  */

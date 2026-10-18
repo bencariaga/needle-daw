@@ -79,7 +79,6 @@ export const setAudioBuffer = (val: AudioBuffer | null) => {
     cacheDirty = true; // new buffer → invalidate cache
     waveformCache = null;
     window.dispatchEvent(new CustomEvent('channel-layout-update'));
-    window.dispatchEvent(new CustomEvent('channel-layout-update'));
 };
 export const setAudioSource = (val: AudioBufferSourceNode | null) => (audioSource = val);
 export const setGainNode = (val: GainNode | null) => (gainNode = val);
