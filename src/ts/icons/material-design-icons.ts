@@ -9,6 +9,7 @@ export const skipBackwardIcon = getIcon(mdiIcons, 'skip-backward');
 export const skipForwardIcon = getIcon(mdiIcons, 'skip-forward');
 export const repeatIcon = getIcon(mdiIcons, 'repeat');
 export const cogIcon = getIcon(mdiIcons, 'cog');
+export const equalizerIcon = getIcon(mdiIcons, 'equalizer');
 export const volumeHighIcon = getIcon(mdiIcons, 'volume-high');
 export const volumeOffIcon = getIcon(mdiIcons, 'volume-off');
 export const powerPlugIcon = getIcon(mdiIcons, 'power-plug');

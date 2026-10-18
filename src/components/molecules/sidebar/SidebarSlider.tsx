@@ -19,7 +19,7 @@ export default function SidebarSlider({ value, onChange, min, max, step = 1, typ
     const actualMin = min ?? -limit;
     const actualMax = max ?? limit;
 
-    const snapToCenter = (val: number): number => (Math.abs(val) <= 1 ? 0 : val);
+    const snapToCenter = (val: number): number => (Math.abs(val) < 1 ? 0 : val);
 
     const handleStep = useCallback(
         (changeAmount: number, isWheel: boolean = false) => {

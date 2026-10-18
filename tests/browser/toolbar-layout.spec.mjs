@@ -1,0 +1,311 @@
+import { expect, test } from '@playwright/test';
+
+const viewports = [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+];
+
+const buttonNames = ['Master Mixer', 'Import Audio', 'Audio Setup', 'Get Effects'];
+
+async function openWorkspace(page) {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.daw-track-row').waitFor({ state: 'visible' });
+}
+
+async function setTheme(page, theme) {
+    const isDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+    if (isDark !== (theme === 'dark')) await page.locator('#theme-toggler').click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('theme-switching'))).toBe(false);
+}
+
+async function measureHeaderRows(page) {
+    return page.locator('.daw-header-toolbars').evaluate((container) => {
+        const style = getComputedStyle(container);
+        const contentLeft = container.getBoundingClientRect().left + parseFloat(style.paddingLeft);
+        const contentRight = container.getBoundingClientRect().right - parseFloat(style.paddingRight);
+        const contentCenter = (contentLeft + contentRight) / 2;
+        const rows = [];
+
+        for (const child of container.children) {
+            const rect = child.getBoundingClientRect();
+            let row = rows.find((candidate) => rect.top < candidate.bottom && rect.bottom > candidate.top);
+            if (!row) {
+                row = { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+                rows.push(row);
+            } else {
+                row.left = Math.min(row.left, rect.left);
+                row.right = Math.max(row.right, rect.right);
+                row.top = Math.min(row.top, rect.top);
+                row.bottom = Math.max(row.bottom, rect.bottom);
+            }
+        }
+
+        return {
+            contentCenter,
+            rows: rows.map(({ left, right, top, bottom }) => ({ left, right, top, bottom, center: (left + right) / 2 })),
+            root: document.querySelector('.main-page-container').getBoundingClientRect().toJSON(),
+            header: document.querySelector('.daw-header').getBoundingClientRect().toJSON(),
+        };
+    });
+}
+
+test('sharing and effects controls form an accessible, functional 2 by 2 grid', async ({ page }) => {
+    await openWorkspace(page);
+
+    const sharing = page.locator('.sharing-effects-container');
+    const buttons = sharing.getByRole('button');
+    await expect(buttons).toHaveCount(4);
+    expect(await buttons.evaluateAll((elements) => elements.map((element) => element.getAttribute('aria-label')))).toEqual(buttonNames);
+
+    const grid = await sharing.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const children = Array.from(element.children);
+        return {
+            columns: style.gridTemplateColumns.split(' ').length,
+            rows: style.gridTemplateRows.split(' ').length,
+            rects: children.map((child) => {
+                const rect = child.getBoundingClientRect();
+                const icon = child.querySelector('svg');
+                return {
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width,
+                    height: rect.height,
+                    textFits: child.scrollWidth <= child.clientWidth,
+                    text: child.querySelector('span').textContent.trim(),
+                    iconHidden: icon.getAttribute('aria-hidden'),
+                    iconWidth: icon.getBoundingClientRect().width,
+                    iconHeight: icon.getBoundingClientRect().height,
+                };
+            }),
+        };
+    });
+    expect(grid.columns).toBe(2);
+    expect(grid.rows).toBe(2);
+    expect(grid.rects.map((button) => button.text)).toEqual(buttonNames);
+    expect(new Set(grid.rects.map((button) => button.width)).size).toBe(1);
+    expect(new Set(grid.rects.map((button) => button.height))).toEqual(new Set([36]));
+    expect(grid.rects.every((button) => button.textFits && button.iconHidden === 'true' && button.iconWidth === 16 && button.iconHeight === 16)).toBe(true);
+
+    await page.evaluate(() => {
+        window.__toolbarEvents = [];
+        window.addEventListener('open-compressor-window', () => window.__toolbarEvents.push('compressor'));
+        window.addEventListener('open-eq-window', () => window.__toolbarEvents.push('effects'));
+    });
+    await page.getByRole('button', { name: 'Get Effects' }).click();
+    expect(await page.evaluate(() => window.__toolbarEvents)).toEqual(['effects']);
+    await page.locator('.fixed.inset-0.z-50').getByRole('button', { name: '✕' }).click();
+    await page.getByRole('button', { name: 'Master Mixer' }).click();
+    expect(await page.evaluate(() => window.__toolbarEvents)).toEqual(['effects', 'compressor']);
+    await page.locator('.fixed.inset-0.z-50').getByRole('button', { name: '✕' }).click();
+
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const fileChooser = await fileChooserPromise;
+    expect(await fileChooser.element().getAttribute('accept')).toContain('audio/*');
+
+    await page.getByRole('button', { name: 'Audio Setup' }).click();
+    await expect(page.getByRole('button', { name: 'Audio Setup' })).toBeVisible();
+});
+
+test('header rows and footer groups align responsively without losing overflow access', async ({ page }) => {
+    await openWorkspace(page);
+
+    for (const theme of ['light', 'dark']) {
+        await setTheme(page, theme);
+        for (const viewport of viewports) {
+            await page.setViewportSize(viewport);
+            const header = await measureHeaderRows(page);
+            expect(header.header.x).toBe(header.root.x);
+            expect(header.header.width).toBe(header.root.width);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+            expect(header.rows.length).toBeGreaterThan(0);
+            for (const row of header.rows) {
+                expect(Math.abs(row.center - header.contentCenter), `${theme} ${viewport.width}x${viewport.height} header row center`).toBeLessThanOrEqual(2);
+                expect(row.left).toBeGreaterThanOrEqual(header.root.left - 1);
+                expect(row.right).toBeLessThanOrEqual(header.root.right + 1);
+            }
+
+            const sharingButtons = await page.locator('.sharing-effects-container button').evaluateAll((elements) => elements.map((element) => {
+                const rect = element.getBoundingClientRect();
+                return {
+                    x: rect.x,
+                    y: rect.y,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                    width: rect.width,
+                    height: rect.height,
+                    textFits: element.scrollWidth <= element.clientWidth,
+                };
+            }));
+            expect(sharingButtons).toHaveLength(4);
+            expect(sharingButtons.every((rect) =>
+                rect.width > 0 && rect.height === 36 && rect.x >= -1 && rect.right <= viewport.width + 1 && rect.textFits,
+            )).toBe(true);
+            expect(sharingButtons[0].y).toBe(sharingButtons[1].y);
+            expect(sharingButtons[2].y).toBe(sharingButtons[3].y);
+            expect(sharingButtons[0].x).toBe(sharingButtons[2].x);
+            expect(sharingButtons[1].x).toBe(sharingButtons[3].x);
+
+            const footer = await page.locator('.daw-footer-container').evaluate((element) => {
+                const rect = element.getBoundingClientRect();
+                const controls = element.children[0].getBoundingClientRect();
+                const selection = element.children[1].getBoundingClientRect();
+                return {
+                    left: rect.left,
+                    width: rect.width,
+                    clientWidth: element.clientWidth,
+                    scrollWidth: element.scrollWidth,
+                    controlsLeft: controls.left,
+                    controlsRight: controls.right,
+                    selectionLeft: selection.left,
+                    selectionRight: selection.right,
+                    gap: parseFloat(getComputedStyle(element).columnGap),
+                    justify: getComputedStyle(element).justifyContent,
+                };
+            });
+            expect(footer.left).toBe(0);
+            expect(footer.width).toBe(viewport.width);
+            expect(footer.justify).toBe('space-evenly');
+            expect(footer.scrollWidth).toBeGreaterThanOrEqual(footer.clientWidth);
+            expect(footer.controlsRight).toBeLessThanOrEqual(footer.selectionLeft);
+            expect(footer.controlsLeft).toBeGreaterThanOrEqual(footer.left);
+            expect(footer.selectionRight).toBeGreaterThan(footer.selectionLeft);
+        }
+    }
+
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const wideFooter = await page.locator('.daw-footer-container').evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const controls = element.children[0].getBoundingClientRect();
+        const selection = element.children[1].getBoundingClientRect();
+        const styles = getComputedStyle(element);
+        return {
+            leading: controls.left - rect.left - parseFloat(styles.paddingLeft),
+            between: selection.left - controls.right,
+            trailing: rect.right - selection.right - parseFloat(styles.paddingRight),
+            gap: parseFloat(styles.columnGap),
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+        };
+    });
+    expect(wideFooter.scrollWidth).toBe(wideFooter.clientWidth);
+    expect(Math.abs(wideFooter.leading - wideFooter.trailing)).toBeLessThanOrEqual(1);
+    expect(Math.abs((wideFooter.between - wideFooter.gap) - wideFooter.leading)).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const footerRegion = page.getByRole('region', { name: 'Audio controls and selection' });
+    await footerRegion.focus();
+    const maxScroll = await footerRegion.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(maxScroll).toBeGreaterThan(0);
+    await footerRegion.press('ArrowRight');
+    await expect.poll(() => footerRegion.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await footerRegion.press('End');
+    await expect.poll(() => footerRegion.evaluate((element) => element.scrollLeft)).toBe(maxScroll);
+    await footerRegion.press('Home');
+    await expect.poll(() => footerRegion.evaluate((element) => element.scrollLeft)).toBe(0);
+});
+
+test('track and meter sliders share thumb geometry, theme contrast, keyboard and pointer behavior', async ({ page }) => {
+    await openWorkspace(page);
+    const gain = page.getByRole('slider', { name: 'Volume level' });
+    const pan = page.getByRole('slider', { name: 'Panning position' });
+    const inputMeter = page.getByRole('slider', { name: 'Input Level Range' });
+    const outputMeter = page.getByRole('slider', { name: 'Output Level Range' });
+
+    for (const theme of ['light', 'dark']) {
+        await setTheme(page, theme);
+        const themeSliderColors = await page.evaluate(() => {
+            const style = getComputedStyle(document.documentElement);
+            return {
+                accent: style.getPropertyValue('--accent-color').trim(),
+                surface: style.getPropertyValue('--control-surface').trim(),
+                hover: style.getPropertyValue('--control-hover').trim(),
+                focus: style.getPropertyValue('--focus-color').trim(),
+            };
+        });
+        expect(themeSliderColors.accent).not.toBe(themeSliderColors.surface);
+        expect(themeSliderColors.hover).not.toBe(themeSliderColors.surface);
+
+        const { styleRules, sourceStyles } = await page.evaluate(() => {
+            const rules = [];
+            const sourceStyles = Array.from(document.querySelectorAll('style'), (style) => style.textContent).join('\n');
+            const collect = (cssRules) => {
+                for (const rule of cssRules) {
+                    const selector = rule.selectorText ?? '';
+                    if (
+                        selector.includes('slider-thumb')
+                        || selector.includes('slider-runnable-track')
+                        || selector.includes('range-track')
+                        || selector.includes('range-progress')
+                        || selector.includes(':focus-visible')
+                        || selector.includes(':disabled')
+                    ) {
+                        rules.push({ selector, style: rule.style.cssText });
+                    }
+                    if (rule.cssRules) collect(rule.cssRules);
+                }
+            };
+            for (const sheet of document.styleSheets) {
+                try {
+                    collect(sheet.cssRules);
+                } catch (error) {
+                    if (sheet.href && !sheet.href.startsWith(location.origin)) continue;
+                    throw error;
+                }
+            }
+            return { styleRules: rules, sourceStyles };
+        });
+
+        const webkitThumbRule = styleRules.find(({ selector }) =>
+            selector.includes('.meter-slider') && selector.includes('.track-slider-input') && selector.includes('::-webkit-slider-thumb'),
+        );
+        expect(webkitThumbRule).toBeTruthy();
+        expect(webkitThumbRule.style).toContain('width: 14px');
+        expect(webkitThumbRule.style).toContain('height: 14px');
+        expect(webkitThumbRule.style).toContain('box-sizing: border-box');
+        expect(webkitThumbRule.style).toContain('border: 2px solid var(--accent-color)');
+        expect(webkitThumbRule.style).toContain('background: var(--control-surface)');
+
+        const webkitTrackRule = styleRules.find(({ selector }) =>
+            selector.includes('.meter-slider') && selector.includes('.track-slider-input') && selector.includes('::-webkit-slider-runnable-track'),
+        );
+        expect(webkitTrackRule).toBeTruthy();
+        expect(webkitTrackRule.style).toContain('height: 4px');
+        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-thumb,\s*\.track-slider-input::\-moz-range-thumb\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;/s);
+        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-track,\s*\.track-slider-input::\-moz-range-track\s*\{[^}]*height:\s*4px;/s);
+        expect(styleRules.some(({ selector, style }) =>
+            selector.includes('.meter-slider:focus-visible') && selector.includes('.track-slider-input:focus-visible') && style.includes('outline: 2px solid var(--focus-color)'),
+        )).toBe(true);
+        expect(styleRules.some(({ selector, style }) =>
+            selector.includes('.meter-slider:disabled') && selector.includes('.track-slider-input:disabled') && style.includes('opacity: 0.5'),
+        )).toBe(true);
+
+        for (const slider of [gain, pan, inputMeter, outputMeter]) {
+            const before = Number(await slider.inputValue());
+            await slider.focus();
+            const max = Number(await slider.getAttribute('max'));
+            const min = Number(await slider.getAttribute('min'));
+            await page.keyboard.press(before < max ? 'ArrowRight' : 'ArrowLeft');
+            const afterKey = Number(await slider.inputValue());
+            expect(afterKey).not.toBe(before);
+            expect(await slider.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+
+            const bounds = await slider.boundingBox();
+            expect(bounds).not.toBeNull();
+            await page.mouse.click(bounds.x + bounds.width * 0.2, bounds.y + bounds.height / 2);
+            const beforeDrag = Number(await slider.inputValue());
+            await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + bounds.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + bounds.height / 2, { steps: 4 });
+            await page.mouse.up();
+            expect(Number(await slider.inputValue())).toBeGreaterThan(beforeDrag);
+            expect(beforeDrag).toBeGreaterThan(min);
+        }
+    }
+});

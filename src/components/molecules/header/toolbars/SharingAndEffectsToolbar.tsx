@@ -1,49 +1,44 @@
-import { fileImportIcon, powerPlugIcon, tuneVerticalIcon, volumeHighIcon } from '@/ts/icons';
+import { cogIcon, equalizerIcon, fileImportIcon, tuneVerticalIcon } from '@/ts/icons';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
 
 export default function SharingAndEffectsToolbar() {
     const handleAction = (title: string) => {
-        if (title === 'Import Audio') {
-            importAudioFile();
-        } else if (title === 'Get Effects') {
-            window.dispatchEvent(new CustomEvent('open-eq-window'));
+        switch (title) {
+            case 'Master Mixer':
+                window.dispatchEvent(new CustomEvent('open-compressor-window'));
+                break;
+            case 'Import Audio':
+                importAudioFile();
+                break;
+            case 'Get Effects':
+                window.dispatchEvent(new CustomEvent('open-eq-window'));
+                break;
         }
     };
 
-    const sharingAndEffectsToolbar = [
-        [fileImportIcon, 'Import Audio'],
-        [volumeHighIcon, 'Audio Setup'],
-        [powerPlugIcon, 'Get Effects'],
-    ] as [IconifyIcon, string][];
+    const sharingAndEffectsToolbar: { icon: IconifyIcon; label: string; title: string }[] = [
+        { icon: tuneVerticalIcon, label: 'Master Mixer', title: 'Master Dynamics / Compressor' },
+        { icon: fileImportIcon, label: 'Import Audio', title: 'Import Audio' },
+        { icon: cogIcon, label: 'Audio Setup', title: 'Audio Setup' },
+        { icon: equalizerIcon, label: 'Get Effects', title: 'Get Effects' },
+    ];
 
     return (
         <div className="sharing-effects-container">
-            <button
-                title="Master Dynamics / Compressor"
-                className="master-mixer-btn"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-compressor-window'))}
-            >
-                <div className="flex-center-w-full">
-                    <Icon icon={tuneVerticalIcon} className="icon-lg" />
-                </div>
-
-                <span className="header-btn-text">Master Mixer</span>
-            </button>
-
-            <div className="sharing-effects-col">
-                {sharingAndEffectsToolbar.map(([icon, title], index) => (
-                    <button
-                        key={index}
-                        title={title}
-                        className="sharing-effects-btn"
-                        onClick={() => handleAction(title)}
-                    >
-                        <Icon icon={icon} className="icon-base" />
-                        <span className="header-btn-text">{title}</span>
-                    </button>
-                ))}
-            </div>
+            {sharingAndEffectsToolbar.map(({ icon, label, title }) => (
+                <button
+                    key={label}
+                    type="button"
+                    title={title}
+                    aria-label={label}
+                    className="sharing-effects-btn"
+                    onClick={() => handleAction(label)}
+                >
+                    <Icon icon={icon} aria-hidden="true" className="sharing-effects-icon" />
+                    <span className="header-btn-text">{label}</span>
+                </button>
+            ))}
         </div>
     );
 }

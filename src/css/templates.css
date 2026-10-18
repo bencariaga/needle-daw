@@ -23,7 +23,6 @@
 
 .header-tool-btn,
 .sharing-effects-btn,
-.master-mixer-btn,
 .transport-btn {
     @apply cursor-pointer border transition-colors;
     border-color: var(--border-strong);
@@ -33,7 +32,6 @@
 
 .header-tool-btn:hover,
 .sharing-effects-btn:hover,
-.master-mixer-btn:hover,
 .transport-btn:hover {
     background: var(--control-hover);
 }
@@ -48,7 +46,6 @@
 
 .header-tool-btn:active,
 .sharing-effects-btn:active,
-.master-mixer-btn:active,
 .transport-btn:active {
     transform: translateY(1px);
 }
