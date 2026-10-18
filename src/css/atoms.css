@@ -76,7 +76,7 @@
 }
 
 .daw-theme-toggle {
-    @apply h-7 w-8 shrink-0 rounded border p-0 shadow-none transition-colors;
+    @apply h-7 w-8 shrink-0 rounded border p-0 shadow-none;
     border-color: var(--border-subtle);
     background: var(--control-surface);
     color: var(--text-secondary);
@@ -85,6 +85,10 @@
 .daw-theme-toggle:hover {
     border-color: var(--border-strong);
     background: var(--control-hover);
+}
+
+.theme-switching .daw-theme-toggle {
+    transition: none !important;
 }
 
 .daw-theme-toggle .theme-toggler-icon-container {

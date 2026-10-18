@@ -1,6 +1,6 @@
 import { moonIcon, sunIcon } from '@/ts/icons';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 type Theme = 'dark' | 'light';
 
@@ -19,25 +19,31 @@ function getInitialTheme(): Theme {
 
 export default function ThemeToggler() {
     const [theme, setTheme] = useState<Theme>(getInitialTheme);
+    const themeSwitchGeneration = useRef(0);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const root = document.documentElement;
-        const themes: Theme[] = ['light', 'dark'];
-
-        for (const t of themes) {
-            if (t !== theme) {
-                root.classList.remove(t);
-                continue;
-            }
-
-            root.classList.add(t);
-        }
+        const generation = ++themeSwitchGeneration.current;
+        root.classList.add('theme-switching');
+        root.classList.toggle('dark', theme === 'dark');
+        root.classList.toggle('light', theme === 'light');
 
         try {
             localStorage.setItem(STORAGE_KEY, theme);
         } catch (error) {
             console.error('Failed to save theme to localStorage:', error);
         }
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if (themeSwitchGeneration.current === generation) root.classList.remove('theme-switching');
+            });
+        });
+
+        return () => {
+            themeSwitchGeneration.current += 1;
+            root.classList.remove('theme-switching');
+        };
     }, [theme]);
 
     const toggle = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));

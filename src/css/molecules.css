@@ -309,12 +309,25 @@
 
 /* src\components\molecules\header\toolbars\EditToolbar.tsx */
 .edit-toolbar-grid {
-    @apply grid w-fit grid-cols-5 grid-rows-2 gap-1 rounded;
+    @apply grid w-fit grid-cols-6 grid-rows-2 gap-1 rounded;
 }
 
 /* src\components\molecules\header\toolbars\EditToolbar.tsx & src\components\molecules\header\toolbars\SharingAndEffectsToolbar.tsx */
 .header-tool-btn {
     @apply flex h-7 w-7 items-center justify-center;
+}
+
+.header-tool-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.42;
+}
+
+.edit-toolbar-brand {
+    @apply flex h-7 w-7 items-center justify-center rounded font-bold;
+    background: var(--accent-color);
+    color: #fff;
+    font-size: 14px;
+    line-height: 1;
 }
 
 .header-btn-text {
@@ -369,14 +382,48 @@
 /* src\components\molecules\header\toolbars\ToolsToolbar.tsx */
 .tools-toolbar-grid {
     @apply grid w-fit grid-cols-2 grid-rows-2 gap-0.5 rounded;
+    flex: 0 0 auto;
 }
 
 .transport-container {
     @apply flex items-center gap-1;
+    flex: 0 0 auto;
 }
 
 .transport-btn {
     @apply flex h-11 w-11 items-center justify-center rounded-md;
+}
+
+.transport-btn .text-gray-700 {
+    color: var(--text-primary);
+}
+
+.transport-btn .text-gray-400 {
+    color: var(--text-secondary);
+}
+
+.transport-btn .text-green-700 {
+    color: var(--transport-positive);
+}
+
+.transport-btn .text-green-500 {
+    color: var(--transport-positive-active);
+}
+
+.transport-btn .text-red-700 {
+    color: var(--transport-negative);
+}
+
+.transport-btn .text-red-500 {
+    color: var(--transport-negative-active);
+}
+
+.transport-btn .text-amber-500 {
+    color: var(--transport-warning);
+}
+
+.transport-btn .text-indigo-600 {
+    color: var(--transport-accent);
 }
 
 .text-gray-700-color {
@@ -393,6 +440,7 @@
 
 .sharing-effects-container {
     @apply flex gap-x-[6px] gap-y-1;
+    flex: 0 0 auto;
 }
 
 .master-mixer-btn {
@@ -413,8 +461,10 @@
 
 /* src\components\molecules\header\toolbars\MeterToolbar.tsx */
 .meter-toolbar-container {
-    @apply flex flex-col justify-center gap-1 self-stretch;
-    width: min(39rem, 100%);
+    @apply flex min-w-0 flex-col justify-center gap-1 self-stretch;
+    flex: 1 1 22rem;
+    min-width: min(100%, 22rem);
+    max-width: 39rem;
 }
 
 .meter-row {
@@ -465,18 +515,20 @@
     background: linear-gradient(to right, #4338ca, #3b82f6, #22d3ee, #10b981, #facc15, #f97316, #dc2626);
 }
 
-/* Gray mask anchored to right edge; 'left' drives how much gradient is revealed.
+/* Theme-colored mask anchored to right edge; 'left' drives how much gradient is revealed.
    left=100% → entire gradient visible (inactive / zero level)
    left=0%   → entire bar covered (silence after activation)
    Active level fills left→right by moving left edge rightward */
 .meter-level-fill {
-    @apply absolute top-0 right-0 bottom-0 bg-[#e5e7eb] transition-none;
+    @apply absolute top-0 right-0 bottom-0 transition-none;
+    background: var(--meter-mask);
     left: 100%;
 }
 
-/* Peak hold line: dark charcoal 2px wide, z-index above fill mask */
+/* Keep the peak-hold line visible above the fill mask in both themes. */
 .meter-level-peak {
-    @apply absolute top-0 bottom-0 z-10 w-[2px] bg-gray-700;
+    @apply absolute top-0 bottom-0 z-10 w-[2px];
+    background: var(--text-primary);
     left: 100%;
 }
 
@@ -489,7 +541,8 @@
 }
 
 .meter-tick-text {
-    @apply font-sans text-xs font-semibold select-none;
+    @apply font-sans font-semibold select-none;
+    font-size: clamp(8px, 0.85vw, 12px);
     color: var(--text-primary);
 }
 
@@ -498,7 +551,81 @@
 }
 
 .meter-slider {
-    @apply h-1 w-full cursor-pointer appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-black [&::-webkit-slider-thumb]:bg-white hover:[&::-webkit-slider-thumb]:bg-gray-700;
+    width: 100%;
+    height: 16px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.meter-slider::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--border-strong);
+}
+
+.meter-slider::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--border-strong);
+}
+
+.meter-slider::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    appearance: none;
+    border: 2px solid var(--accent-color);
+    border-radius: 50%;
+    background: var(--control-surface);
+}
+
+.meter-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--accent-color);
+    border-radius: 50%;
+    background: var(--control-surface);
+}
+
+.meter-slider:hover::-webkit-slider-thumb {
+    background: var(--control-hover);
+}
+
+.meter-slider:hover::-moz-range-thumb {
+    background: var(--control-hover);
+}
+
+.track-slider-input::-moz-range-thumb {
+    border-color: var(--accent-color);
+    background: var(--control-surface);
+}
+
+.track-slider-input::-webkit-slider-thumb {
+    border-color: var(--accent-color);
+    background: var(--control-surface);
+}
+
+.track-slider-input:hover::-moz-range-thumb {
+    background: var(--control-hover);
+}
+
+.track-slider-input:hover::-webkit-slider-thumb {
+    background: var(--control-hover);
+}
+
+@media (max-width: 640px) {
+    .meter-tick-wrapper:nth-child(even) {
+        visibility: hidden;
+    }
+}
+
+@media (min-width: 900px) and (max-width: 1280px) {
+    .meter-toolbar-container {
+        flex-basis: 100%;
+        max-width: none;
+    }
 }
 
 /* src\components\molecules\header\toolbars\TimelineToolbar.tsx */
@@ -562,7 +689,7 @@
 
 .timeline-ticks-container-wrapper {
     @apply absolute top-0 bottom-0 overflow-hidden;
-    left: calc(12rem + 12px);
+    left: calc(var(--track-controls-width) + 12px);
     right: 8px;
 }
 
@@ -744,11 +871,6 @@
 .track-slider-input {
     @apply z-10 h-full w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-solid [&::-moz-range-thumb]:bg-white [&::-moz-range-track]:bg-transparent [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:h-[14px] [&::-webkit-slider-thumb]:w-[14px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:bg-white;
     --tw-ring-color: var(--focus-color);
-}
-
-.track-slider-input::-moz-range-thumb,
-.track-slider-input::-webkit-slider-thumb {
-    border-color: var(--accent-color);
 }
 
 /* src/components/molecules/sidebar/TickList.tsx */

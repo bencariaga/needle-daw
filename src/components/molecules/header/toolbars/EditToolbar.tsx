@@ -3,8 +3,21 @@ import { cutSelection, exportAudio, redo, silenceSelection, trimToSelection, und
 import { clampScroll, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
+import { useEffect, useState } from 'react';
 
 export default function EditToolbar() {
+    const [, setToolbarRevision] = useState(0);
+
+    useEffect(() => {
+        const update = () => setToolbarRevision((revision) => revision + 1);
+        window.addEventListener('waveform-update', update);
+        window.addEventListener('audio-loaded', update);
+        return () => {
+            window.removeEventListener('waveform-update', update);
+            window.removeEventListener('audio-loaded', update);
+        };
+    }, []);
+
     const handleAction = (title: string) => {
         switch (title) {
             case 'Zoom In': {
@@ -76,27 +89,40 @@ export default function EditToolbar() {
         }
     };
 
+    const hasAudio = state.audioBuffer !== null;
+    const hasSelection = hasAudio && state.selectionStart !== state.selectionEnd;
     const editToolbar = [
-        [magnifyPlusIcon, 'Zoom In'],
-        [magnifyMinusIcon, 'Zoom Out'],
-        [magnifyScanIcon, 'Zoom to Selection'],
-        [arrowExpandHorizontalIcon, 'Fit to Width'],
-        [magnifyIcon, 'Zoom Toggle'],
-        [trimAudioOutsideSelectionIcon, 'Trim Audio Outside Selection'],
-        [silenceAudioSelectionIcon, 'Silence Audio Selection'],
-        [scissorsIcon, 'Cut'],
-        [shareFromSquareIcon, 'Share Audio'],
-        [undoIcon, 'Undo'],
-        [redoIcon, 'Redo'],
-    ] as [IconifyIcon, string][];
+        [magnifyPlusIcon, 'Zoom In', !hasAudio || state.zoomLevel >= state.MAX_ZOOM],
+        [magnifyMinusIcon, 'Zoom Out', !hasAudio || state.zoomLevel <= 1],
+        [magnifyScanIcon, 'Zoom to Selection', !hasSelection],
+        [arrowExpandHorizontalIcon, 'Fit to Width', !hasAudio],
+        [magnifyIcon, 'Zoom Toggle', !hasAudio],
+        [trimAudioOutsideSelectionIcon, 'Trim Audio Outside Selection', !hasSelection],
+        [silenceAudioSelectionIcon, 'Silence Audio Selection', !hasSelection],
+        [scissorsIcon, 'Cut', !hasSelection],
+        [shareFromSquareIcon, 'Share Audio', !hasAudio],
+        [undoIcon, 'Undo', state.undoHistory.length === 0],
+        [redoIcon, 'Redo', state.redoHistory.length === 0],
+    ] as [IconifyIcon, string, boolean][];
 
     return (
         <div className="edit-toolbar-grid">
-            {editToolbar.map(([icon, title], index) => (
-                <button key={index} title={title} className="header-tool-btn" onClick={() => handleAction(title)}>
+            {editToolbar.map(([icon, title, isDisabled], index) => (
+                <button
+                    key={index}
+                    type="button"
+                    title={title}
+                    aria-label={title}
+                    disabled={isDisabled}
+                    className="header-tool-btn"
+                    onClick={() => handleAction(title)}
+                >
                     <Icon icon={icon} className="icon-sm" />
                 </button>
             ))}
+            <div className="edit-toolbar-brand" role="img" aria-label="Needle DAW" title="Needle DAW">
+                N
+            </div>
         </div>
     );
 }
