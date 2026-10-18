@@ -27,6 +27,15 @@ async function openWorkspace(page) {
     await page.getByRole('button', { name: 'Continue Session' }).click();
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
     await page.locator('.daw-track-row').waitFor({ state: 'visible' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+    await page.waitForFunction(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const canvas = state.canvasInstance;
+        const buffer = state.audioBuffer;
+        if (!canvas || !buffer || !canvas.isConnected) return false;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        return state.canvasInstance === canvas && state.audioBuffer === buffer && canvas.isConnected;
+    }, null, { timeout: 30_000 });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 

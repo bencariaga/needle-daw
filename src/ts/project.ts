@@ -38,6 +38,7 @@ export interface ProjectModel {
 }
 
 const STORAGE_KEY_PROJECT = 'needle.project.current';
+let projectPickerSequence = 0;
 
 function createDefaultProject(): ProjectModel {
     return {
@@ -257,13 +258,20 @@ export function saveProjectFile(): void {
  */
 export function openProjectFile(): void {
     const input = document.createElement('input');
+    input.id = `project-import-file-${++projectPickerSequence}`;
+    input.name = 'project-file';
     input.type = 'file';
     input.accept = '.needle,.json,application/json';
     input.style.display = 'none';
+    const removeInput = () => input.remove();
+    input.addEventListener('cancel', removeInput);
 
     input.onchange = async () => {
         const file = input.files?.[0];
-        if (!file) return;
+        if (!file) {
+            removeInput();
+            return;
+        }
 
         try {
             const text = await file.text();
@@ -282,7 +290,7 @@ export function openProjectFile(): void {
             console.error('Failed to parse project file:', err);
             alert('Failed to load project file.');
         } finally {
-            document.body.removeChild(input);
+            removeInput();
         }
     };
 

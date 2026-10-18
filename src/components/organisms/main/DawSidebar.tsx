@@ -11,10 +11,14 @@ interface TickItem {
 interface DawSidebarProps {
     trackId?: string;
     trackTitle?: string;
+    trackGainDb?: number;
+    trackPan?: number;
+    trackMuted?: boolean;
+    trackSoloed?: boolean;
     onDelete?: () => void;
 }
 
-export default function DawSidebar({ trackId, trackTitle, onDelete }: DawSidebarProps = {}) {
+export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, onDelete }: DawSidebarProps = {}) {
     const rawTicks = [
         ['1', 'tick-width-wide', true],
         ['0.5', 'tick-width-narrow', false],
@@ -33,17 +37,23 @@ export default function DawSidebar({ trackId, trackTitle, onDelete }: DawSidebar
             setNumChannels(state.audioBuffer ? state.audioBuffer.numberOfChannels : 2);
             setSplitRatio(state.channelSplitRatio);
         };
-        window.addEventListener('waveform-update', handler);
-        window.addEventListener('audio-loaded', handler);
+        window.addEventListener('channel-layout-update', handler);
         return () => {
-            window.removeEventListener('waveform-update', handler);
-            window.removeEventListener('audio-loaded', handler);
+            window.removeEventListener('channel-layout-update', handler);
         };
     }, []);
 
     return (
         <aside className="sidebar-aside">
-            <TrackControls trackId={trackId} trackTitle={trackTitle} onDelete={onDelete} />
+            <TrackControls
+                trackId={trackId}
+                trackTitle={trackTitle}
+                trackGainDb={trackGainDb}
+                trackPan={trackPan}
+                trackMuted={trackMuted}
+                trackSoloed={trackSoloed}
+                onDelete={onDelete}
+            />
 
             <div className="sidebar-ticks-container">
                 <TickHeader />

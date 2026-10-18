@@ -1,9 +1,11 @@
 import { Stepper } from '@/components/atoms/';
 import { DECIMAL_ALLOWED_REGEX, NON_DIGIT_REGEX } from '@/ts/regexes';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 interface AudioControlsToolbarInputProps {
+    name: string;
     label: string;
+    inputLabel: string;
     defaultValue: number | string;
     min: number;
     max: number;
@@ -11,7 +13,8 @@ interface AudioControlsToolbarInputProps {
     isDecimal?: boolean;
 }
 
-export default function AudioControlsToolbarInput({ label, defaultValue, min, max, widthClass, isDecimal = false }: AudioControlsToolbarInputProps) {
+export default function AudioControlsToolbarInput({ name, label, inputLabel, defaultValue, min, max, widthClass, isDecimal = false }: AudioControlsToolbarInputProps) {
+    const inputId = useId();
     const [value, setValue] = useState<number>(Number(defaultValue));
     const [inputValue, setInputValue] = useState<string>(() => (isDecimal ? Number(defaultValue).toFixed(3) : String(defaultValue)));
 
@@ -60,10 +63,12 @@ export default function AudioControlsToolbarInput({ label, defaultValue, min, ma
 
     return (
         <div className="audio-input-container">
-            {label && <span className="audio-input-label">{label}</span>}
+            <label htmlFor={inputId} className={label ? 'audio-input-label' : 'sr-only'}>
+                {label || inputLabel}
+            </label>
 
             <div className="audio-input-wrapper">
-                <input type="text" value={inputValue} onChange={handleInputChange} onBlur={() => handleTextSubmit(inputValue)} onKeyDown={(e) => isEnter(e) && handleTextSubmit(inputValue)} className={`audio-input-field ${widthClass}`} />
+                <input id={inputId} name={name} type="text" autoComplete="off" value={inputValue} onChange={handleInputChange} onBlur={() => handleTextSubmit(inputValue)} onKeyDown={(e) => isEnter(e) && handleTextSubmit(inputValue)} className={`audio-input-field ${widthClass}`} />
                 <Stepper onIncrement={() => changeValue(1)} onDecrement={() => changeValue(-1)} />
             </div>
         </div>

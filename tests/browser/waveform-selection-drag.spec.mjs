@@ -5,8 +5,16 @@ const finalSamples = [0.125, -0.25, 0.375, -0.5, 0.625, -0.75, 0.875, -0.9375];
 async function openWaveformWithOffsetFixture(page) {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
-    await page.locator('canvas').waitFor({ state: 'visible' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.waitForFunction(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const canvas = state.canvasInstance;
+        const buffer = state.audioBuffer;
+        if (!canvas || !buffer || !canvas.isConnected) return false;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        return state.canvasInstance === canvas && state.audioBuffer === buffer && canvas.isConnected;
+    }, null, { timeout: 30_000 });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     return page.evaluate(async (tailSamples) => {

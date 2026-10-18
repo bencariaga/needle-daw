@@ -3,7 +3,50 @@ import { DawSidebar } from '@/components/organisms/main';
 import { plusIcon } from '@/ts/icons';
 import { addTrack, getTracks, removeTrack, type TrackModel } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
+
+interface DawTrackRowProps {
+    trackId: string;
+    name: string;
+    gainDb: number;
+    pan: number;
+    muted: boolean;
+    soloed: boolean;
+    isSelected: boolean;
+    hasWaveform: boolean;
+}
+
+const DawTrackRow = memo(function DawTrackRow({ trackId, name, gainDb, pan, muted, soloed, isSelected, hasWaveform }: DawTrackRowProps) {
+    return (
+        <div className="daw-track-row">
+            <DawSidebar
+                trackId={trackId}
+                trackTitle={name}
+                trackGainDb={gainDb}
+                trackPan={pan}
+                trackMuted={muted}
+                trackSoloed={soloed}
+                onDelete={() => removeTrack(trackId)}
+            />
+
+            <div className="daw-main-track-container flex flex-1 flex-col">
+                <TrackHeader trackId={trackId} title={name} isSelected={isSelected} />
+                {hasWaveform ? (
+                    <TrackWaveform />
+                ) : (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-1 bg-slate-900/60 p-4 text-xs text-slate-300">
+                        <div className="font-semibold text-slate-200">
+                            {name} — {muted ? 'Muted' : soloed ? 'Soloed' : 'Active in Mix'}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                            Gain: {gainDb > 0 ? `+${gainDb}` : gainDb} dB | Pan: {pan === 0 ? 'Center' : pan < 0 ? `${Math.round(Math.abs(pan) * 100)}% L` : `${Math.round(pan * 100)}% R`}
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+});
 
 export default function DawMain() {
     const [tracks, setTracks] = useState<TrackModel[]>(() => getTracks());
@@ -19,34 +62,17 @@ export default function DawMain() {
     return (
         <main className="daw-main flex flex-col gap-2 overflow-y-auto p-2">
             {tracks.map((track, index) => (
-                <div key={track.id} className="daw-track-row">
-                    <DawSidebar
-                        trackId={track.id}
-                        trackTitle={track.name}
-                        onDelete={() => removeTrack(track.id)}
-                    />
-
-                    <div className="daw-main-track-container flex flex-1 flex-col">
-                        <TrackHeader
-                            trackId={track.id}
-                            title={track.name}
-                            isSelected={track.isSelected}
-                        />
-                        {/* The active track renders the full waveform canvas engine */}
-                        {index === 0 ? (
-                            <TrackWaveform />
-                        ) : (
-                            <div className="flex flex-1 flex-col items-center justify-center gap-1 bg-slate-900/60 p-4 text-xs text-slate-300">
-                                <div className="font-semibold text-slate-200">
-                                    {track.name} — {track.muted ? 'Muted' : track.soloed ? 'Soloed' : 'Active in Mix'}
-                                </div>
-                                <div className="text-[11px] text-slate-400">
-                                    Gain: {track.gainDb > 0 ? `+${track.gainDb}` : track.gainDb} dB | Pan: {track.pan === 0 ? 'Center' : track.pan < 0 ? `${Math.round(Math.abs(track.pan) * 100)}% L` : `${Math.round(track.pan * 100)}% R`}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
+                <DawTrackRow
+                    key={track.id}
+                    trackId={track.id}
+                    name={track.name}
+                    gainDb={track.gainDb}
+                    pan={track.pan}
+                    muted={track.muted}
+                    soloed={track.soloed}
+                    isSelected={track.isSelected}
+                    hasWaveform={index === 0}
+                />
             ))}
 
             <div className="flex items-center px-2 py-1">

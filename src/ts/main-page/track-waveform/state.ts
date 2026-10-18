@@ -70,6 +70,7 @@ export let cacheDirty = true; // true → cache must be rebuilt before next draw
 
 // rAF throttle flag: true while a draw is already scheduled
 export let rafPending = false;
+export let waveformFrameId = 0;
 
 // Setters
 export const setAudioCtx = (val: AudioContext | null) => (audioCtx = val);
@@ -77,6 +78,8 @@ export const setAudioBuffer = (val: AudioBuffer | null) => {
     audioBuffer = val;
     cacheDirty = true; // new buffer → invalidate cache
     waveformCache = null;
+    window.dispatchEvent(new CustomEvent('channel-layout-update'));
+    window.dispatchEvent(new CustomEvent('channel-layout-update'));
 };
 export const setAudioSource = (val: AudioBufferSourceNode | null) => (audioSource = val);
 export const setGainNode = (val: GainNode | null) => (gainNode = val);
@@ -128,6 +131,7 @@ export const setShowClipping = (val: boolean) => {
 };
 export const setChannelSplitRatio = (val: number) => {
     channelSplitRatio = Math.max(0.1, Math.min(0.9, val));
+    window.dispatchEvent(new CustomEvent('channel-layout-update'));
     window.dispatchEvent(new CustomEvent('waveform-update'));
 };
 export const setCanvasInstance = (val: HTMLCanvasElement | null) => (canvasInstance = val);
@@ -136,6 +140,7 @@ export const setContainerElement = (val: HTMLDivElement | null) => (containerEle
 export const setWaveformCache = (val: ChannelCache[] | null) => (waveformCache = val);
 export const setCacheDirty = (val: boolean) => (cacheDirty = val);
 export const setRafPending = (val: boolean) => (rafPending = val);
+export const setWaveformFrameId = (val: number) => (waveformFrameId = val);
 
 // Volume / Gain state (persisted via localStorage)
 export let inputVolumeDb = readStorage(STORAGE_KEYS.INPUT_VOLUME_DB, -6);

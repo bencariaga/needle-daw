@@ -1,7 +1,7 @@
 import { checkIcon, ellipsisIcon, penIcon } from '@/ts/icons';
 import { renameTrack, selectTrack } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 interface TrackHeaderProps {
     trackId?: string;
@@ -10,6 +10,7 @@ interface TrackHeaderProps {
 }
 
 export function TrackHeader({ trackId, title = 'Audio Track', isSelected = true }: TrackHeaderProps) {
+    const inputId = useId();
     const [isEditing, setIsEditing] = useState(false);
     const [nameText, setNameText] = useState(title);
 
@@ -27,8 +28,14 @@ export function TrackHeader({ trackId, title = 'Audio Track', isSelected = true 
         >
             {isEditing ? (
                 <div className="flex items-center gap-1">
+                    <label htmlFor={inputId} className="sr-only">
+                        Track name
+                    </label>
                     <input
+                        id={inputId}
+                        name={`track-name-${trackId ?? 'audio'}`}
                         type="text"
+                        autoComplete="off"
                         value={nameText}
                         onChange={(e) => setNameText(e.target.value)}
                         onKeyDown={(e) => {

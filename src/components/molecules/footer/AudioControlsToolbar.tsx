@@ -2,7 +2,7 @@ import { DropdownButton } from '@/components/atoms/dropdown';
 import { AudioControlsToolbarInput } from '@/components/atoms/input';
 import { NON_DIGIT_REGEX, WHITESPACE_REGEX } from '@/ts/regexes';
 
-type InputToolbarTuple = ['input', string, number, number, number, boolean, string];
+type InputToolbarTuple = ['input', string, string, number, number, number, boolean, string];
 type TimeSignatureToolbarTuple = ['time-signature', string, string];
 type ToolbarItemTuple = InputToolbarTuple | TimeSignatureToolbarTuple;
 
@@ -11,10 +11,10 @@ type ControlTypeEnum = 'pitch' | 'formant' | 'musical-scale';
 type ControlTuple = [ControlLabelEnum, string, string, ControlTypeEnum];
 
 const toolbarItems: ToolbarItemTuple[] = [
-    ['input', 'BPM', 120, 60, 240, false, 'w-13'],
-    ['time-signature', 'Time Signature', ''],
-    ['input', 'Cents', 0, 0, 100, false, 'w-10'],
-    ['input', 'Speed', 1.0, 0.0, 4.0, true, 'w-16'],
+    ['input', 'tempo', 'BPM', 120, 60, 240, false, 'w-13'],
+    ['time-signature', 'Time Signature', 'time-signature-numerator'],
+    ['input', 'cents', 'Cents', 0, 0, 100, false, 'w-10'],
+    ['input', 'playback-speed', 'Speed', 1.0, 0.0, 4.0, true, 'w-16'],
 ];
 
 const controls: ControlTuple[] = [
@@ -29,15 +29,19 @@ export default function AudioControlsToolbar() {
     return (
         <div className="audio-controls-toolbar">
             <div className="audio-control-row-wide">
-                {toolbarItems.map(([type, label, defaultValue, min, max, isDecimal, widthClass], key) => {
-                    if (type === 'input') return <AudioControlsToolbarInput key={key} label={label} defaultValue={defaultValue} min={min} max={max} isDecimal={isDecimal} widthClass={widthClass} />;
+                {toolbarItems.map((item, key) => {
+                    if (item[0] === 'input') {
+                        const [, name, label, defaultValue, min, max, isDecimal, widthClass] = item;
+                        return <AudioControlsToolbarInput key={key} name={name} label={label} inputLabel={label} defaultValue={defaultValue} min={min} max={max} isDecimal={isDecimal} widthClass={widthClass} />;
+                    }
 
+                    const [, label, inputName] = item;
                     return (
                         <div key={label} className="audio-control-col">
                             <span className="audio-control-label">{label}</span>
 
                             <div className="audio-control-row">
-                                <AudioControlsToolbarInput label="" defaultValue={4} min={1} max={20} widthClass="w-10" />
+                                <AudioControlsToolbarInput name={inputName} label="" inputLabel="Time signature numerator" defaultValue={4} min={1} max={20} widthClass="w-10" />
 
                                 <span className="numeric-divider mb-1 self-end">/</span>
 

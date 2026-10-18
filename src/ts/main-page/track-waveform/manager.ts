@@ -16,17 +16,18 @@ import { isStereoDividerHit } from '@/ts/main-page/track-waveform/renderer/calcu
 import { clampScroll, resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
-export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (isLoading: boolean) => void): () => void {
+export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (isLoading: boolean) => void, signal?: AbortSignal): () => void {
     if (!container) return () => {};
 
     state.setContainerElement(container);
-    state.setCanvasInstance(document.createElement('canvas'));
-    state.canvasInstance!.className = 'w-full h-full';
-    container.appendChild(state.canvasInstance!);
-    state.setCtx(state.canvasInstance!.getContext('2d'));
-    state.canvasInstance!.style.cursor = 'grab';
+    const canvas = document.createElement('canvas');
+    state.setCanvasInstance(canvas);
+    canvas.className = 'w-full h-full';
+    container.appendChild(canvas);
+    state.setCtx(canvas.getContext('2d'));
+    canvas.style.cursor = 'grab';
 
-    loadAudio(onLoadingStatus);
+    loadAudio(onLoadingStatus, signal);
     resizeCanvas();
 
     const handleResize = () => resizeCanvas();
@@ -218,15 +219,17 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         selectionDrag.dispose();
         listeners.forEach(([target, type, handler, options]) => target.removeEventListener(type, handler, options));
 
-        stop(true);
+        if (container.contains(canvas)) container.removeChild(canvas);
+        if (state.canvasInstance !== canvas) return;
 
+        stop(true);
         state.setFadingIn(false);
         state.setFadingOut(false);
-
         cancelAnimationFrame(state.animationFrameId);
-
-        if (state.canvasInstance && container.contains(state.canvasInstance)) container.removeChild(state.canvasInstance);
-
+        cancelAnimationFrame(state.waveformFrameId);
+        state.setAnimationFrameId(0);
+        state.setWaveformFrameId(0);
+        state.setRafPending(false);
         state.setCanvasInstance(null);
         state.setCtx(null);
         state.setContainerElement(null);

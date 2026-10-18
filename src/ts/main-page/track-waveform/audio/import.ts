@@ -13,6 +13,8 @@ import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { resizeCanvas } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
+let audioPickerSequence = 0;
+
 /**
  * Open a native file picker and decode the chosen audio file into the
  * current AudioContext. Updates state.audioBuffer and redraws the waveform.
@@ -21,14 +23,21 @@ import * as state from '@/ts/main-page/track-waveform/state';
  */
 export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void): void {
     const input = document.createElement('input');
+    input.id = `audio-import-file-${++audioPickerSequence}`;
+    input.name = 'audio-file';
     input.type = 'file';
     // Accept common audio formats supported by Web Audio API
     input.accept = 'audio/*,.mp3,.wav,.ogg,.flac,.aac,.m4a,.opus,.webm';
     input.style.display = 'none';
+    const removeInput = () => input.remove();
+    input.addEventListener('cancel', removeInput);
 
     input.onchange = async () => {
         const file = input.files?.[0];
-        if (!file) return;
+        if (!file) {
+            removeInput();
+            return;
+        }
 
         try {
             onLoadingStatus?.(true);
@@ -59,7 +68,7 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
             console.error('Failed to import audio file:', error instanceof Error ? error.message : error);
         } finally {
             onLoadingStatus?.(false);
-            document.body.removeChild(input);
+            removeInput();
         }
     };
 

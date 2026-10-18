@@ -9,24 +9,34 @@ import { useEffect, useState } from 'react';
 interface TrackControlsProps {
     trackId?: string;
     trackTitle?: string;
+    trackGainDb?: number;
+    trackPan?: number;
+    trackMuted?: boolean;
+    trackSoloed?: boolean;
     onDelete?: () => void;
 }
 
-export default function TrackControls({ trackId, trackTitle, onDelete }: TrackControlsProps = {}) {
-    const currentTrack = getTracks().find((t) => t.id === trackId) || getTracks()[0];
-    const [gainDb, setGainDb] = useState(currentTrack?.gainDb ?? state.trackGainDb);
-    const [pan, setPan] = useState((currentTrack?.pan ?? state.trackPan) * 100);
-    const [muted, setMuted] = useState(currentTrack?.muted ?? state.isMuted);
-    const [soloed, setSoloed] = useState(currentTrack?.soloed ?? state.isSoloed);
+export default function TrackControls({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, onDelete }: TrackControlsProps = {}) {
+    const hasTrackState = trackGainDb !== undefined && trackPan !== undefined && trackMuted !== undefined && trackSoloed !== undefined;
+    const currentTrack = hasTrackState ? undefined : trackId ? getTracks().find((track) => track.id === trackId) : getTracks()[0];
+    const [fallbackGainDb, setFallbackGainDb] = useState(currentTrack?.gainDb ?? state.trackGainDb);
+    const [fallbackPan, setFallbackPan] = useState((currentTrack?.pan ?? state.trackPan) * 100);
+    const [fallbackMuted, setFallbackMuted] = useState(currentTrack?.muted ?? state.isMuted);
+    const [fallbackSoloed, setFallbackSoloed] = useState(currentTrack?.soloed ?? state.isSoloed);
+    const gainDb = trackGainDb ?? fallbackGainDb;
+    const pan = (trackPan ?? fallbackPan / 100) * 100;
+    const muted = trackMuted ?? fallbackMuted;
+    const soloed = trackSoloed ?? fallbackSoloed;
 
     useEffect(() => {
+        if (trackId) return;
         const handler = () => {
-            const trk = getTracks().find((t) => t.id === trackId) || getTracks()[0];
+            const trk = getTracks()[0];
             if (trk) {
-                setGainDb(trk.gainDb);
-                setPan(trk.pan * 100);
-                setMuted(trk.muted);
-                setSoloed(trk.soloed);
+                setFallbackGainDb(trk.gainDb);
+                setFallbackPan(trk.pan * 100);
+                setFallbackMuted(trk.muted);
+                setFallbackSoloed(trk.soloed);
             }
         };
         window.addEventListener('project-update', handler);
@@ -39,43 +49,41 @@ export default function TrackControls({ trackId, trackTitle, onDelete }: TrackCo
 
     const handleGainChange = (val: number | ((prev: number) => number)) => {
         const newVal = typeof val === 'function' ? val(gainDb) : val;
-        setGainDb(newVal);
         if (trackId) {
             setTrackGain(trackId, newVal);
         } else {
+            setFallbackGainDb(newVal);
             setTrackGainDb(newVal);
         }
     };
 
     const handlePanChange = (val: number | ((prev: number) => number)) => {
         const newVal = typeof val === 'function' ? val(pan) : val;
-        setPan(newVal);
         const normalPan = newVal / 100;
         if (trackId) {
             setTrackPan(trackId, normalPan);
         } else {
+            setFallbackPan(newVal);
             setTrackPanDb(normalPan);
         }
     };
 
     const handleMute = () => {
         if (trackId) {
-            const next = toggleTrackMute(trackId);
-            setMuted(next);
+            toggleTrackMute(trackId);
         } else {
             const next = !muted;
-            setMuted(next);
+            setFallbackMuted(next);
             applyMute(next);
         }
     };
 
     const handleSolo = () => {
         if (trackId) {
-            const next = toggleTrackSolo(trackId);
-            setSoloed(next);
+            toggleTrackSolo(trackId);
         } else {
             const next = !soloed;
-            setSoloed(next);
+            setFallbackSoloed(next);
             state.setIsSoloed(next);
         }
     };

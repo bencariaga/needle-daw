@@ -17,7 +17,7 @@ These are direct source observations at the stated commit, not claims that Needl
 
 ## Needle's current adaptation
 
-- Needle uses per-channel 4096- and 65536-sample min/max/RMS caches in [`waveform-data.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts), rather than Audacity's 256/64k thresholds and clip-owned cache.
+- Needle uses per-channel 512- and 65536-sample min/max/RMS caches in [`waveform-data.ts`](../../../../src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts), rather than Audacity's 256/64k thresholds and clip-owned cache. The smaller fine block bounds repeated raw scans at unaligned pixel edges, with higher cache storage than the previous 4096/64k policy.
 - Needle shares pixel/time transforms in [`timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts); `TimelineToolbar.tsx` calculates visible ticks from viewport duration and available width.
 - Needle keeps a single audio buffer rather than Audacity's multi-clip track model. Timeline selections are intersected with that clip's timeline bounds before conversion to buffer-relative sample ranges; the viewport scroll bound now extends through a positively offset clip's timeline end.
 - Needle's cached renderer tests are in [`tests/waveform-data.test.mjs`](../../../../tests/waveform-data.test.mjs). They verify the listed helper behavior, not visual equivalence with Audacity.

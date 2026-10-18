@@ -156,7 +156,11 @@ export function drawWaveform() {
 export function scheduleDrawWaveform(): void {
     if (state.rafPending) return;
     state.setRafPending(true);
-    requestAnimationFrame(drawWaveform);
+    const frameId = requestAnimationFrame(() => {
+        state.setWaveformFrameId(0);
+        drawWaveform();
+    });
+    state.setWaveformFrameId(frameId);
 }
 
 export function resizeCanvas() {

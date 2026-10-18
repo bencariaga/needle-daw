@@ -1,4 +1,4 @@
-export const WAVEFORM_FINE_BLOCK_SIZE = 4096;
+export const WAVEFORM_FINE_BLOCK_SIZE = 512;
 export const WAVEFORM_COARSE_BLOCK_SIZE = 65536;
 
 export interface WaveformCacheLevel {

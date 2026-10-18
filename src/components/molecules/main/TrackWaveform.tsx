@@ -11,9 +11,11 @@ export function TrackWaveform() {
     useEffect(() => {
         if (!waveformRef.current) return;
 
-        const cleanup = initTrackWaveform(waveformRef.current, (status) => setIsLoading(status));
+        const controller = new AbortController();
+        const cleanup = initTrackWaveform(waveformRef.current, (status) => setIsLoading(status), controller.signal);
 
         return () => {
+            controller.abort();
             cleanup();
         };
     }, []);
