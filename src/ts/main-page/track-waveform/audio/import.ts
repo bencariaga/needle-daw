@@ -17,6 +17,11 @@ import * as state from '@/ts/main-page/track-waveform/state';
 let audioPickerSequence = 0;
 let audioImportSequence = 0;
 
+function setImportLoadingStatus(isLoading: boolean, onLoadingStatus?: (isLoading: boolean) => void): void {
+    onLoadingStatus?.(isLoading);
+    window.dispatchEvent(new CustomEvent('audio-import-status', { detail: isLoading }));
+}
+
 /**
  * Open a native file picker and decode the chosen audio file into the
  * current AudioContext. Updates state.audioBuffer and redraws the waveform.
@@ -44,7 +49,7 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
         const importSequence = ++audioImportSequence;
 
         try {
-            onLoadingStatus?.(true);
+            setImportLoadingStatus(true, onLoadingStatus);
 
             initAudio();
             if (!state.audioCtx) throw new Error('AudioContext not available');
@@ -79,7 +84,7 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
                 window.alert('Unable to import audio. Please choose a supported audio file and try again.');
             }
         } finally {
-            if (importSequence === audioImportSequence) onLoadingStatus?.(false);
+            if (importSequence === audioImportSequence) setImportLoadingStatus(false, onLoadingStatus);
             removeInput();
         }
     };

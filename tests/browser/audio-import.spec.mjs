@@ -24,6 +24,62 @@ function makePcm16Wave(sampleRate, durationSeconds) {
     return { wave, sampleCount };
 }
 
+test('toolbar audio import exposes decoding progress until the waveform is updated', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const sampleRate = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        window.__controlledAudioDecode = null;
+        state.audioCtx.decodeAudioData = (data) =>
+            new Promise((resolve, reject) => {
+                window.__controlledAudioDecode = {
+                    data,
+                    resolve,
+                    reject,
+                };
+            });
+        return state.audioCtx.sampleRate;
+    });
+    const { wave, sampleCount } = makePcm16Wave(sampleRate, 0.1);
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'pending-import.wav', mimeType: 'audio/wav', buffer: wave });
+    await page.waitForFunction(() => window.__controlledAudioDecode !== null);
+
+    const importStatus = page.getByRole('status');
+    await expect(importStatus).toHaveText('Importing audio...');
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const buffer = state.audioCtx.createBuffer(1, 800, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).fill(0.375);
+        window.__controlledAudioDecode.resolve(buffer);
+    });
+
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioBuffer?.length ?? 0;
+            }),
+        )
+        .toBe(800);
+    await expect(importStatus).toHaveCount(0);
+    await expect(page.locator('input[name="audio-file"]')).toHaveCount(0);
+    const imported = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            sampleRate: state.audioBuffer.sampleRate,
+            sampleCount: state.audioBuffer.length,
+            sample: state.audioBuffer.getChannelData(0)[0],
+        };
+    });
+    expect(imported).toEqual({ sampleRate, sampleCount: 800, sample: 0.375 });
+});
+
 test('importing audio resets the replaced clip offset and displays the decoded samples', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
