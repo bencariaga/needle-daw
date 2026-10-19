@@ -268,6 +268,94 @@ test('measures first waveform visibility, cache construction, and redraw costs',
             }
             return counts;
         };
+        const measureMinimumZoom = async (buffer, width) => {
+            const samplesPerPixel = buffer.length / width;
+            state.setAudioBuffer(buffer);
+            state.setTrackStartOffset(0);
+            state.setSelectionStart(0);
+            state.setSelectionEnd(0);
+            state.setIsPlaying(false);
+            state.setZoomLevel(1);
+            state.setScrollOffset(0);
+            await frameBoundary();
+
+            const coldDrawTimes = [];
+            for (let repetition = 0; repetition < 5; repetition++) {
+                state.setAudioBuffer(buffer);
+                const start = performance.now();
+                drawWaveform();
+                coldDrawTimes.push(performance.now() - start);
+            }
+            const cache = state.waveformCache;
+            if (!cache || state.cacheDirty || !state.ctx) {
+                throw new Error('Minimum-zoom cold draw did not complete cache construction');
+            }
+
+            let cacheWarmup = buildCaches(buffer, samplesPerPixel, 0, width);
+            const cacheStatsAfterWarmup = cacheStats(cacheWarmup);
+            cacheWarmup = [];
+            const cacheConstructionTimes = [];
+            for (let repetition = 0; repetition < 5; repetition++) {
+                const start = performance.now();
+                let caches = buildCaches(buffer, samplesPerPixel, 0, width);
+                cacheConstructionTimes.push(performance.now() - start);
+                caches = [];
+            }
+
+            const warmDrawTimes = [];
+            for (let repetition = 0; repetition < 21; repetition++) {
+                const start = performance.now();
+                drawWaveform();
+                warmDrawTimes.push(performance.now() - start);
+            }
+
+            const summaryTimes = [];
+            let checksum = 0;
+            const summaryArgs = [buffer, cache, samplesPerPixel, 0, width, 0];
+            summarizeColumns(...summaryArgs);
+            for (let repetition = 0; repetition < 7; repetition++) {
+                const start = performance.now();
+                checksum += summarizeColumns(...summaryArgs);
+                summaryTimes.push(performance.now() - start);
+            }
+
+            const showClipping = state.showClipping;
+            const clippingDisabledDrawTimes = [];
+            let clippingDisabledCanvasCommandCounts = null;
+            state.setShowClipping(false);
+            try {
+                await frameBoundary();
+                for (let repetition = 0; repetition < 21; repetition++) {
+                    const start = performance.now();
+                    drawWaveform();
+                    clippingDisabledDrawTimes.push(performance.now() - start);
+                }
+                clippingDisabledCanvasCommandCounts = countCanvasCommands(state.ctx, drawWaveform);
+            } finally {
+                state.setShowClipping(showClipping);
+                await frameBoundary();
+            }
+
+            const firstRange = getPixelSampleRange(0, 0, samplesPerPixel, 0, buffer.length);
+            const lastRange = getPixelSampleRange(width - 1, 0, samplesPerPixel, 0, buffer.length);
+            return {
+                zoom: state.zoomLevel,
+                samplesPerPixel,
+                visibleSampleRange: { start: firstRange.start, end: lastRange.end },
+                coldDraw: summarize(coldDrawTimes),
+                cacheConstruction: {
+                    warmups: 1,
+                    cache: cacheStatsAfterWarmup,
+                    ...summarize(cacheConstructionTimes),
+                },
+                warmDraw: summarize(warmDrawTimes),
+                perColumnSummary: { ...summarize(summaryTimes), checksum },
+                cache: cacheStats(cache),
+                canvasCommandCounts: countCanvasCommands(state.ctx, drawWaveform),
+                clippingDisabledWarmDraw: summarize(clippingDisabledDrawTimes),
+                clippingDisabledCanvasCommandCounts,
+            };
+        };
         let demoCacheMemoryBytes = 0;
         let demoCachedSamples = 0;
         let demoCachedChunkCount = 0;
@@ -282,6 +370,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
         let demoVisibleSampleRange = null;
         let demoSamplesPerPixelMeasured = 0;
         let demoCanvasDimensions = null;
+        let demoMinimumZoom = null;
 
         try {
             const audioContext = state.audioCtx;
@@ -371,6 +460,10 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                 demoColumnSummaryTimes.push(performance.now() - start);
             }
             demoCanvasCommandCounts = countCanvasCommands(state.ctx, drawWaveform);
+            demoMinimumZoom = await measureMinimumZoom(
+                originalState.audioBuffer,
+                canvas.width,
+            );
 
             const scenariosToRun = [
                 { name: '48kHz-mono-30s', sampleRate: 48000, channels: 1, durationSeconds: 30 },
@@ -596,6 +689,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                 drawWaveform();
                 const rebuiltAfterReplacement = state.waveformCache !== cacheBeforeViewChanges && !state.cacheDirty;
                 const cacheStatsAfterReplacement = cacheStats(state.waveformCache);
+                const minimumZoom = await measureMinimumZoom(buffer, width);
 
                 scenarios.push({
                     name: scenario.name,
@@ -680,6 +774,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                         rebuiltOnNextMacroDraw: rebuiltAfterReplacement,
                         cacheAfterReplacementDraw: cacheStatsAfterReplacement,
                     },
+                    minimumZoom,
                 });
             }
         } finally {
@@ -734,6 +829,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                         commands: demoCanvasCommandCounts,
                     },
                 },
+                minimumZoom: demoMinimumZoom,
             },
             scenarios,
         };

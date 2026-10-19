@@ -142,6 +142,8 @@ test('partial raw edges skip non-finite samples around cached fine blocks', () =
     samples[1025] = -1;
 
     const cache = buildChannelCache(samples);
+    assertSummaryMatches(samples, cache, 0, WAVEFORM_FINE_BLOCK_SIZE, WAVEFORM_FINE_BLOCK_SIZE);
+    assertSummaryMatches(samples, cache, WAVEFORM_FINE_BLOCK_SIZE, WAVEFORM_FINE_BLOCK_SIZE * 2, WAVEFORM_FINE_BLOCK_SIZE);
     assertSummaryMatches(samples, cache, 1, samples.length, WAVEFORM_FINE_BLOCK_SIZE);
 });
 
