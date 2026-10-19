@@ -212,6 +212,185 @@ async function readDownload(download) {
     return Buffer.concat(chunks);
 }
 
+test('stereo paste inserts and replaces exact sample ranges with undo, redo, and persistence', async ({ page, browser }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const sampleRate = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return state.audioCtx.sampleRate;
+    });
+    const leftSamples = [-16384, -8192, 0, 8192, 16384, 24576, -24576, 12345];
+    const rightSamples = [8192, -16384, 24576, -32768, 1, -1, 4096, -12345];
+    const { wave, sampleCount } = makeStereoPcm16Wave(sampleRate, leftSamples, rightSamples);
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).newProject('Paste Project Round Trip'));
+
+    const importChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const importChooser = await importChooserPromise;
+    await importChooser.setFiles({ name: 'paste-source.wav', mimeType: 'audio/wav', buffer: wave });
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioBuffer?.length ?? 0;
+            }),
+        )
+        .toBe(sampleCount);
+
+    const operations = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        const clipOffset = 0.375;
+        const sampleTime = (index) => clipOffset + index / state.audioBuffer.sampleRate;
+        const channels = () => Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) => Array.from(state.audioBuffer.getChannelData(channel)));
+        const timeline = () => ({
+            selectionStart: state.selectionStart,
+            selectionEnd: state.selectionEnd,
+            pauseTime: state.pauseTime,
+            trackStartOffset: state.trackStartOffset,
+        });
+        const originalChannels = channels();
+
+        state.setTrackStartOffset(clipOffset);
+        project.updateTrackProperties('track-1', { startOffset: clipOffset });
+
+        state.setSelectionStart(sampleTime(1));
+        state.setSelectionEnd(sampleTime(4));
+        editing.copySelection();
+        state.setSelectionStart(sampleTime(6));
+        state.setSelectionEnd(sampleTime(6));
+        state.setPauseTime(sampleTime(6));
+        editing.paste();
+        const insertedChannels = channels();
+        const insertedTimeline = timeline();
+
+        editing.undo();
+        const insertionUndo = { channels: channels(), ...timeline() };
+        editing.redo();
+        const insertionRedo = { channels: channels(), ...timeline() };
+
+        state.setSelectionStart(sampleTime(2));
+        state.setSelectionEnd(sampleTime(4));
+        editing.paste();
+        const replacedChannels = channels();
+        const replacedTimeline = timeline();
+
+        editing.undo();
+        const replacementUndo = { channels: channels(), ...timeline() };
+        editing.redo();
+        const replacementRedo = { channels: channels(), ...timeline() };
+
+        return {
+            sampleRate: state.audioBuffer.sampleRate,
+            originalChannels,
+            insertedChannels,
+            insertedTimeline,
+            insertionUndo,
+            insertionRedo,
+            replacedChannels,
+            replacedTimeline,
+            replacementUndo,
+            replacementRedo,
+            project: project.getProject(),
+        };
+    });
+
+    const insertedChannels = operations.originalChannels.map((samples) => [...samples.slice(0, 6), ...samples.slice(1, 4), ...samples.slice(6)]);
+    const replacedChannels = insertedChannels.map((samples) => [...samples.slice(0, 2), ...samples.slice(1, 4), ...samples.slice(4)]);
+    const insertedSelection = [0.375 + 6 / sampleRate, 0.375 + 9 / sampleRate];
+    const replacementSelection = [0.375 + 2 / sampleRate, 0.375 + 5 / sampleRate];
+
+    expect(operations.sampleRate).toBe(sampleRate);
+    expect(operations.originalChannels).toHaveLength(2);
+    expect(operations.originalChannels[0]).not.toEqual(operations.originalChannels[1]);
+    expect(operations.insertedChannels).toEqual(insertedChannels);
+    expect(operations.insertedChannels[0].length).toBe(sampleCount + 3);
+    expect(operations.insertedTimeline).toEqual({
+        selectionStart: insertedSelection[0],
+        selectionEnd: insertedSelection[1],
+        pauseTime: insertedSelection[1],
+        trackStartOffset: 0.375,
+    });
+    expect(operations.insertionUndo).toEqual({
+        channels: operations.originalChannels,
+        selectionStart: insertedSelection[0],
+        selectionEnd: insertedSelection[0],
+        pauseTime: insertedSelection[0],
+        trackStartOffset: 0.375,
+    });
+    expect(operations.insertionRedo).toEqual({
+        channels: insertedChannels,
+        ...operations.insertedTimeline,
+    });
+    expect(operations.replacedChannels).toEqual(replacedChannels);
+    expect(operations.replacedChannels[0].length).toBe(sampleCount + 4);
+    expect(operations.replacedTimeline).toEqual({
+        selectionStart: replacementSelection[0],
+        selectionEnd: replacementSelection[1],
+        pauseTime: replacementSelection[1],
+        trackStartOffset: 0.375,
+    });
+    expect(operations.replacementUndo).toEqual({
+        channels: insertedChannels,
+        selectionStart: 0.375 + 2 / sampleRate,
+        selectionEnd: 0.375 + 4 / sampleRate,
+        pauseTime: insertedSelection[1],
+        trackStartOffset: 0.375,
+    });
+    expect(operations.replacementRedo).toEqual({
+        channels: replacedChannels,
+        ...operations.replacedTimeline,
+    });
+    expect(operations.project.tracks[0].mediaId).toBe('media-track-1');
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const savedBytes = await readDownload(await downloadPromise);
+
+    const reopenedPage = await browser.newPage();
+    await reopenedPage.goto('/');
+    await reopenedPage.getByRole('button', { name: 'Continue Session' }).click();
+    await reopenedPage.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await reopenedPage.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+    const openChooserPromise = reopenedPage.waitForEvent('filechooser');
+    await reopenedPage.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const openChooser = await openChooserPromise;
+    await openChooser.setFiles({
+        name: 'pasted-project.needle',
+        mimeType: 'application/octet-stream',
+        buffer: savedBytes,
+    });
+
+    await expect
+        .poll(() =>
+            reopenedPage.evaluate(async () => {
+                const project = await import('/src/ts/project.ts');
+                return project.getProject().title;
+            }),
+        )
+        .toBe('Paste Project Round Trip');
+    const persisted = await reopenedPage.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            project: project.getProject(),
+            sampleRate: state.audioBuffer?.sampleRate,
+            channels: state.audioBuffer ? Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) => Array.from(state.audioBuffer.getChannelData(channel))) : null,
+            trackStartOffset: state.trackStartOffset,
+        };
+    });
+    expect(persisted.project.tracks[0].mediaId).toBe('media-track-1');
+    expect(persisted.project.tracks[0].startOffset).toBe(0.375);
+    expect(persisted.sampleRate).toBe(sampleRate);
+    expect(persisted.channels).toEqual(replacedChannels);
+    expect(persisted.trackStartOffset).toBe(0.375);
+    await reopenedPage.close();
+});
+
 test('project save and fresh-page reopen preserves exact stereo audio samples', async ({ page, browser }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
