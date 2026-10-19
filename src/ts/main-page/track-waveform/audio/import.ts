@@ -51,6 +51,7 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
             const arrayBuffer = await file.arrayBuffer();
             const buffer = await state.audioCtx.decodeAudioData(arrayBuffer);
 
+            state.setTrackStartOffset(0);
             state.setAudioBuffer(buffer);
             state.setPauseTime(0);
             state.setSelectionStart(0);
