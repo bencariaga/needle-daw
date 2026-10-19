@@ -59,6 +59,7 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
             state.setTrackStartOffset(0);
             state.setAudioBuffer(buffer);
             state.setPauseTime(0);
+            state.setPlaybackStatus('stopped');
             state.setSelectionStart(0);
             state.setSelectionEnd(0);
             state.setScrollOffset(0);

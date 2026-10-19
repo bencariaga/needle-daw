@@ -88,6 +88,125 @@ test('importing audio resets the replaced clip offset and displays the decoded s
     expect(importedAudio.sample).toBeCloseTo(0.25, 4);
 });
 
+test('successful import while playing stops the old source and resets transport state', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        window.__replacementOriginalSource = state.audioSource;
+        window.__replacementSourceStopCalls = 0;
+        const originalStop = state.audioSource.stop.bind(state.audioSource);
+        state.audioSource.stop = (...args) => {
+            window.__replacementSourceStopCalls++;
+            return originalStop(...args);
+        };
+    });
+
+    const sampleRate = await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx.sampleRate);
+    const { wave, sampleCount } = makePcm16Wave(sampleRate, 1.5);
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const fileChooser = await fileChooserPromise;
+    await fileChooser.setFiles({
+        name: 'replacement-while-playing.wav',
+        mimeType: 'audio/wav',
+        buffer: wave,
+    });
+
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioBuffer?.length ?? 0;
+            }),
+        )
+        .toBe(sampleCount);
+
+    const stateAfterImport = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            source: state.audioSource,
+            buffer: state.audioBuffer,
+            isPlaying: state.isPlaying,
+            playbackStatus: state.playbackStatus,
+            pauseTime: state.pauseTime,
+            offset: state.trackStartOffset,
+            sample: state.audioBuffer.getChannelData(0)[Math.floor(state.audioBuffer.length / 2)],
+            oldSourceStopCalls: window.__replacementSourceStopCalls,
+        };
+    });
+    expect(stateAfterImport).toMatchObject({
+        isPlaying: false,
+        playbackStatus: 'stopped',
+        pauseTime: 0,
+        offset: 0,
+        sample: expect.closeTo(0.25, 4),
+        oldSourceStopCalls: 1,
+    });
+    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'false');
+
+    await page.getByRole('button', { name: 'Play' }).click();
+    const resumedPlayback = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            isPlaying: state.isPlaying,
+            playbackStatus: state.playbackStatus,
+            sourceIsNew: state.audioSource !== window.__replacementOriginalSource,
+            sourceUsesNewBuffer: state.audioSource.buffer === state.audioBuffer,
+        };
+    });
+    expect(resumedPlayback).toEqual({
+        isPlaying: true,
+        playbackStatus: 'playing',
+        sourceIsNew: true,
+        sourceUsesNewBuffer: true,
+    });
+    await page.getByRole('button', { name: 'Pause' }).click();
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        window.__pausedReplacementBuffer = state.audioBuffer;
+    });
+    const pausedImportChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const pausedImportChooser = await pausedImportChooserPromise;
+    await pausedImportChooser.setFiles({
+        name: 'replacement-while-paused.wav',
+        mimeType: 'audio/wav',
+        buffer: wave,
+    });
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioBuffer !== window.__pausedReplacementBuffer;
+            }),
+        )
+        .toBe(true);
+
+    const pausedStateAfterImport = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            isPlaying: state.isPlaying,
+            playbackStatus: state.playbackStatus,
+            pauseTime: state.pauseTime,
+        };
+    });
+    expect(pausedStateAfterImport).toEqual({
+        isPlaying: false,
+        playbackStatus: 'stopped',
+        pauseTime: 0,
+    });
+    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('failed import preserves the playing audio and reports a user-facing error', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
