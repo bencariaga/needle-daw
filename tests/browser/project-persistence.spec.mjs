@@ -39,6 +39,120 @@ test('opening a project with no tracks preserves the current project', async ({ 
     expect(dialogMessage).toBe('Invalid Needle DAW project file.');
 });
 
+test('save and fresh-page reopen preserves sample-accurate stereo cut output', async ({ page, browser }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const sampleRate = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return state.audioCtx.sampleRate;
+    });
+    const leftSamples = [-16384, -8192, 0, 8192, 16384, 24576, -24576, 12345];
+    const rightSamples = [8192, -16384, 24576, -32768, 1, -1, 4096, -12345];
+    const { wave, sampleCount } = makeStereoPcm16Wave(sampleRate, leftSamples, rightSamples);
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).newProject('Edited Project Round Trip'));
+
+    const importChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const importChooser = await importChooserPromise;
+    await importChooser.setFiles({ name: 'cut-source.wav', mimeType: 'audio/wav', buffer: wave });
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioBuffer?.length ?? 0;
+            }),
+        )
+        .toBe(sampleCount);
+
+    const setupAndCut = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        const clipOffset = 0.375;
+        const firstCutSample = 2;
+        const endCutSample = 5;
+
+        const originalChannels = Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) => Array.from(state.audioBuffer.getChannelData(channel)));
+        state.setTrackStartOffset(clipOffset);
+        project.updateTrackProperties('track-1', { startOffset: clipOffset });
+        state.setSelectionStart(clipOffset + firstCutSample / state.audioBuffer.sampleRate);
+        state.setSelectionEnd(clipOffset + endCutSample / state.audioBuffer.sampleRate);
+        editing.cutSelection();
+
+        return {
+            sampleRate: state.audioBuffer.sampleRate,
+            originalChannels,
+            channelData: Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) => Array.from(state.audioBuffer.getChannelData(channel))),
+            selectionStart: state.selectionStart,
+            selectionEnd: state.selectionEnd,
+            pauseTime: state.pauseTime,
+            trackStartOffset: state.trackStartOffset,
+            mediaId: project.getProject().tracks[0].mediaId,
+        };
+    });
+    const expectedChannels = setupAndCut.originalChannels.map((samples) => [...samples.slice(0, 2), ...samples.slice(5)]);
+    const cutPoint = 0.375 + 2 / sampleRate;
+    expect(setupAndCut.channelData).toEqual(expectedChannels);
+    expect(setupAndCut.sampleRate).toBe(sampleRate);
+    expect(setupAndCut.trackStartOffset).toBe(0.375);
+    expect(setupAndCut.selectionStart).toBe(cutPoint);
+    expect(setupAndCut.selectionEnd).toBe(cutPoint);
+    expect(setupAndCut.pauseTime).toBe(cutPoint);
+    expect(setupAndCut.mediaId).toBe('media-track-1');
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const savedBytes = await readDownload(await downloadPromise);
+    expect(savedBytes.subarray(0, 8)).toEqual(Buffer.from('NDWPROJ\0'));
+    expect(savedBytes.readUInt32LE(8)).toBe(1);
+
+    const reopenedPage = await browser.newPage();
+    await reopenedPage.goto('/');
+    await reopenedPage.getByRole('button', { name: 'Continue Session' }).click();
+    await reopenedPage.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await reopenedPage.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+    const openChooserPromise = reopenedPage.waitForEvent('filechooser');
+    await reopenedPage.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const openChooser = await openChooserPromise;
+    await openChooser.setFiles({
+        name: 'edited-project.needle',
+        mimeType: 'application/octet-stream',
+        buffer: savedBytes,
+    });
+
+    await expect
+        .poll(() =>
+            reopenedPage.evaluate(async () => {
+                const project = await import('/src/ts/project.ts');
+                return project.getProject().title;
+            }),
+        )
+        .toBe('Edited Project Round Trip');
+    const restored = await reopenedPage.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            project: project.getProject(),
+            sampleRate: state.audioBuffer?.sampleRate,
+            channels: state.audioBuffer?.numberOfChannels,
+            frames: state.audioBuffer?.length,
+            trackStartOffset: state.trackStartOffset,
+            channelData: state.audioBuffer ? Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) => Array.from(state.audioBuffer.getChannelData(channel))) : null,
+        };
+    });
+    expect(restored.project.tracks[0].mediaId).toBe('media-track-1');
+    expect(restored.project.tracks[0].startOffset).toBe(0.375);
+    expect(restored.trackStartOffset).toBe(0.375);
+    expect(restored.sampleRate).toBe(sampleRate);
+    expect(restored.channels).toBe(2);
+    expect(restored.frames).toBe(sampleCount - 3);
+    expect(restored.channelData).toEqual(expectedChannels);
+    await reopenedPage.close();
+});
+
 function makePcm16Wave(sampleRate, durationSeconds, sampleValue) {
     const sampleCount = Math.round(sampleRate * durationSeconds);
     const wave = Buffer.alloc(44 + sampleCount * 2);
