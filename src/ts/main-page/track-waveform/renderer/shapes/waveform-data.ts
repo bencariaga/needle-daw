@@ -286,31 +286,37 @@ export function summarizeWaveformRange(samples: Float32Array, cache: ChannelCach
     let squareSum = 0;
     let count = 0;
     let sampleIndex = sampleStart;
+    const useFineBlocks = samplesPerPixel >= WAVEFORM_FINE_BLOCK_SIZE;
+    const useCoarseBlocks = samplesPerPixel >= WAVEFORM_COARSE_BLOCK_SIZE;
 
     while (sampleIndex < sampleEnd) {
         const samplesLeft = sampleEnd - sampleIndex;
         const useCoarse =
-            samplesPerPixel >= WAVEFORM_COARSE_BLOCK_SIZE &&
+            useCoarseBlocks &&
             sampleIndex % WAVEFORM_COARSE_BLOCK_SIZE === 0 &&
             samplesLeft >= WAVEFORM_COARSE_BLOCK_SIZE;
         const useFine =
-            samplesPerPixel >= WAVEFORM_FINE_BLOCK_SIZE &&
+            useFineBlocks &&
             sampleIndex % WAVEFORM_FINE_BLOCK_SIZE === 0 &&
             samplesLeft >= WAVEFORM_FINE_BLOCK_SIZE;
 
         if (!useCoarse && !useFine) {
-            const value = samples[sampleIndex]!;
-            if (Number.isFinite(value)) {
-                min = Math.min(min, value);
-                max = Math.max(max, value);
-                squareSum += value * value;
-                count++;
-                if (value <= -1 || value >= 1) {
-                    clippedMin = Math.min(clippedMin, value);
-                    clippedMax = Math.max(clippedMax, value);
+            const rawEnd = useFineBlocks
+                ? Math.min(sampleEnd, sampleIndex + WAVEFORM_FINE_BLOCK_SIZE - (sampleIndex % WAVEFORM_FINE_BLOCK_SIZE))
+                : sampleEnd;
+            for (; sampleIndex < rawEnd; sampleIndex++) {
+                const value = samples[sampleIndex]!;
+                if (Number.isFinite(value)) {
+                    min = Math.min(min, value);
+                    max = Math.max(max, value);
+                    squareSum += value * value;
+                    count++;
+                    if (value <= -1 || value >= 1) {
+                        clippedMin = Math.min(clippedMin, value);
+                        clippedMax = Math.max(clippedMax, value);
+                    }
                 }
             }
-            sampleIndex++;
             continue;
         }
 
