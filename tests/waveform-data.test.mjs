@@ -128,6 +128,23 @@ test('fine, coarse, partial, and final cache blocks match raw-sample aggregation
     }
 });
 
+test('partial raw edges skip non-finite samples around cached fine blocks', () => {
+    const samples = new Float32Array(WAVEFORM_FINE_BLOCK_SIZE * 2 + 2);
+    for (let index = 0; index < samples.length; index++) {
+        samples[index] = ((index % 17) - 8) / 8;
+    }
+    samples[1] = Number.NaN;
+    samples[2] = Number.POSITIVE_INFINITY;
+    samples[3] = Number.NEGATIVE_INFINITY;
+    samples[510] = 1.25;
+    samples[511] = -1.5;
+    samples[1024] = Number.NaN;
+    samples[1025] = -1;
+
+    const cache = buildChannelCache(samples);
+    assertSummaryMatches(samples, cache, 1, samples.length, WAVEFORM_FINE_BLOCK_SIZE);
+});
+
 test('lazy waveform chunks build only requested ranges and reuse overlapping chunks', () => {
     const length = WAVEFORM_COARSE_BLOCK_SIZE * 2 + 23;
     const samples = new Float32Array(length);

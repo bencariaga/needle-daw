@@ -287,18 +287,6 @@ export function summarizeWaveformRange(samples: Float32Array, cache: ChannelCach
     let count = 0;
     let sampleIndex = sampleStart;
 
-    const addRawSample = (value: number) => {
-        if (!Number.isFinite(value)) return;
-        min = Math.min(min, value);
-        max = Math.max(max, value);
-        squareSum += value * value;
-        count++;
-        if (value <= -1 || value >= 1) {
-            clippedMin = Math.min(clippedMin, value);
-            clippedMax = Math.max(clippedMax, value);
-        }
-    };
-
     while (sampleIndex < sampleEnd) {
         const samplesLeft = sampleEnd - sampleIndex;
         const useCoarse =
@@ -311,7 +299,17 @@ export function summarizeWaveformRange(samples: Float32Array, cache: ChannelCach
             samplesLeft >= WAVEFORM_FINE_BLOCK_SIZE;
 
         if (!useCoarse && !useFine) {
-            addRawSample(samples[sampleIndex]!);
+            const value = samples[sampleIndex]!;
+            if (Number.isFinite(value)) {
+                min = Math.min(min, value);
+                max = Math.max(max, value);
+                squareSum += value * value;
+                count++;
+                if (value <= -1 || value >= 1) {
+                    clippedMin = Math.min(clippedMin, value);
+                    clippedMax = Math.max(clippedMax, value);
+                }
+            }
             sampleIndex++;
             continue;
         }
