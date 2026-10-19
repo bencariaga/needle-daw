@@ -62,7 +62,7 @@ export default function TransportToolbar() {
             case 'Pause':
                 if (state.isRecording) {
                     stopRecording();
-                } else {
+                } else if (state.isPlaying || state.isFadingOut) {
                     stop(true);
                     state.setPlaybackStatus('paused');
                 }
