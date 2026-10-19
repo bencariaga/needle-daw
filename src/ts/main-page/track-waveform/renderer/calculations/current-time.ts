@@ -1,7 +1,7 @@
 import * as state from '@/ts/main-page/track-waveform/state';
 
 export function getCurrentTime(): number {
-    if (!state.audioCtx || !state.audioBuffer) return state.pauseTime;
+    if (!state.audioCtx) return state.pauseTime;
     const now = state.audioCtx.currentTime;
 
     if (state.isFadingOut) {

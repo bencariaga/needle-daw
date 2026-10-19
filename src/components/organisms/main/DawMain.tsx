@@ -1,6 +1,8 @@
 import { TrackHeader, TrackWaveform } from '@/components/molecules/main';
 import { DawSidebar } from '@/components/organisms/main';
 import { plusIcon } from '@/ts/icons';
+import { stop } from '@/ts/main-page/track-waveform/audio/playback';
+import * as state from '@/ts/main-page/track-waveform/state';
 import { addTrack, getTracks, removeTrack, type TrackModel } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
 import { memo, useEffect, useState } from 'react';
@@ -45,7 +47,10 @@ export default function DawMain() {
             setTracks([...getTracks()]);
         };
         window.addEventListener('project-update', handler);
-        return () => window.removeEventListener('project-update', handler);
+        return () => {
+            window.removeEventListener('project-update', handler);
+            if (state.isPlaying || state.isFadingOut) stop(true);
+        };
     }, []);
 
     return (

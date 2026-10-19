@@ -12,14 +12,16 @@
 
 - [`src/ts/project.ts`](../../../../src/ts/project.ts) owns `ProjectModel`/`TrackModel`, track metadata, local-storage persistence, versioned `.needle` import/export, and mixdown.
 - [`src/components/organisms/main/DawMain.tsx`](../../../../src/components/organisms/main/DawMain.tsx) renders one lane per project track. Each track owns its decoded `AudioBuffer`; the selected track uses the existing interactive waveform manager, while other populated tracks render their own sample data through independent waveform caches. Empty metadata rows display an empty-track state.
-- [`src/components/molecules/main/TrackWaveform.tsx`](../../../../src/components/molecules/main/TrackWaveform.tsx) mounts the interactive manager only for the selected track. The engine in [`src/ts/main-page/track-waveform/`](../../../../src/ts/main-page/track-waveform/) remains singleton-based: track selection swaps its active buffer and edit history, and transport plays only that selected buffer. Track lanes do not imply synchronized simultaneous playback or recording.
+- [`src/components/molecules/main/TrackWaveform.tsx`](../../../../src/components/molecules/main/TrackWaveform.tsx) mounts the interactive manager only for the selected track. The editor and transport clock remain singleton state, while [`audio/playback/controls.ts`](../../../../src/ts/main-page/track-waveform/audio/playback/controls.ts) schedules one source per audible populated track against one `AudioContext.currentTime` snapshot. Each source starts at the shared project position adjusted by its track's `startOffset`; the playhead clock is independent of selected-track changes.
+- Track sources use their own gain and pan nodes, honor the existing mute/solo metadata, and feed the existing master/output and effects chain. Empty and inaudible tracks do not create sources. Pause/stop/restart clean up all sources as a session; project replacement and audio-affecting track mutations stop active playback, while selecting another track does not.
+- Track selection still swaps the active buffer and edit history. Editing and recording remain selected-track operations; synchronized multitrack recording is not implemented.
 - User imports populate the selected empty track or append a separately identified track when the selected track already has audio. Successful edits flow back to the selected track via `state.setAudioBuffer()`; per-track undo/redo arrays are retained while switching tracks.
 - Browser local storage still stores project/track metadata only. `.needle` v2 stores media for every populated track by stable `mediaId`; v1 single-media files remain readable.
 
 ## Audio lifecycle and editing
 
 - [`audio/setup/init-audio.ts`](../../../../src/ts/main-page/track-waveform/audio/setup/init-audio.ts) initializes the browser `AudioContext` and audio nodes. [`audio/setup/load-audio.ts`](../../../../src/ts/main-page/track-waveform/audio/setup/load-audio.ts) loads `/audio/demo.mp3`; [`audio/import.ts`](../../../../src/ts/main-page/track-waveform/audio/import.ts) decodes user-selected audio.
-- [`state.ts`](../../../../src/ts/main-page/track-waveform/state.ts) owns the active `AudioBuffer`, playback nodes/timing, selection, zoom/scroll, track offset, and waveform cache. `setAudioBuffer()` clears and dirties the cache, increments its revision, and notifies the project model so edits update the selected track.
+- [`state.ts`](../../../../src/ts/main-page/track-waveform/state.ts) owns the active editing `AudioBuffer`, scheduled playback sources, shared playback timing, selection, zoom/scroll, track offset, and waveform cache. `setAudioBuffer()` clears and dirties the cache, increments its revision, and notifies the project model so edits update the selected track. `startTime` and `pauseTime` represent project timeline seconds, not the selected buffer's local offset.
 - [`audio/edit.ts`](../../../../src/ts/main-page/track-waveform/audio/edit.ts) implements destructive edits by creating replacement `AudioBuffer`s, then calls `setAudioBuffer()`. Undo/redo retains prior buffers in memory.
 - Playback and transport are in [`audio/playback/`](../../../../src/ts/main-page/track-waveform/audio/playback/); recording, effects, import/export, and buffer transforms are separate modules under [`audio/`](../../../../src/ts/main-page/track-waveform/audio/).
 
@@ -30,7 +32,7 @@ The `.needle` file format embeds each populated track's audio in a versioned bin
 | Capability                       | Current behavior                                                                                                                                                                                                                              | Limitation                                                                                                                              |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Project metadata                 | Track/project metadata remains in `needle.project.current`; `.needle` embeds an ordered project snapshot.                                                                                                                                     | Browser local-storage write failures remain ignored; a browser download event does not prove durable user retention.                    |
-| Track layout and media ownership | Every populated track has a stable ID and a media entry keyed by its track-specific `mediaId`; empty tracks have no media entry.                                                                                                              | The audio engine remains selected-track-only for transport/editing; lanes do not establish synchronized playback or recording.          |
+| Track layout and media ownership | Every populated track has a stable ID and a media entry keyed by its track-specific `mediaId`; empty tracks have no media entry.                                                                                                              | Interactive editing and recording remain selected-track-only; multitrack recording is not implemented.                                  |
 | Audio samples                    | `.needle` v2 stores each decoded `AudioBuffer` as channel-planar little-endian Float32 values, preserving channel order and samples (including edits).                                                                                        | Files are limited to 512 MiB; serialization/opening temporarily require the file bytes and decoded buffers in memory.                   |
 | Opening projects                 | V2 reconstructs all buffers; v1 single-track files remain readable. Legacy raw JSON and JSON wrappers remain readable as metadata-only projects, clear stale active audio, and warn when media is absent.                                     | Selection, playhead, zoom/scroll, and undo/redo remain transient; browser local-storage reload is not audio recovery or crash recovery. |
 | Invalid or missing data          | Empty-track metadata, malformed/truncated containers, unsupported versions, invalid track/media references, invalid payload bounds/dimensions, excess track count, and over-limit files are rejected before active project/audio replacement. | External-media relinking, autosave/recovery, editing-history persistence, and transient UI-state persistence are not included.          |
@@ -45,12 +47,10 @@ Project media is held in memory on each `TrackModel` but is omitted from local s
 
 ## Next multitrack milestones
 
-1. Synchronized multitrack playback and mixing (current transport intentionally plays only the selected track).
-2. Track-level gain, pan, mute, and solo controls wired to playback.
-3. Track reordering and complete create/delete/rename workflows.
-4. Track-aware selection/edit history refinements.
-5. Multitrack export and mixdown validation.
-6. Crash recovery and autosave.
+1. Track reordering and complete create/delete/rename workflows.
+2. Track-aware selection/edit-history refinements.
+3. Multitrack export and mixdown validation.
+4. Crash recovery and autosave.
 
 ## Timeline and waveform rendering
 

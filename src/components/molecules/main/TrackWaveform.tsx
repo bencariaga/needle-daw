@@ -1,8 +1,11 @@
 import { circleNotchIcon } from '@/ts/icons';
 import { initTrackWaveform } from '@/ts/main-page';
 import { getChannelBoundaries } from '@/ts/main-page/track-waveform/renderer/calculations';
+import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations/current-time';
+import { timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { createChannelWaveformCache, getPixelSampleRange, sampleToCanvasY, summarizeCachedWaveformRange, type ChannelWaveformCache } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { getTracks } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
 import { useEffect, useRef, useState } from 'react';
 
@@ -87,7 +90,7 @@ function StaticTrackWaveform({ audioBuffer, startOffset }: TrackWaveformProps & 
                 };
             }
 
-            const timelineDuration = state.audioBuffer?.duration ?? audioBuffer.duration;
+            const timelineDuration = state.audioBuffer?.duration ?? Math.max(...getTracks().map((track) => track.startOffset + (track.audioBuffer?.duration ?? 0)), audioBuffer.duration);
             const virtualWidth = width * state.zoomLevel;
             const samplesPerPixel = (audioBuffer.sampleRate * timelineDuration) / virtualWidth;
             const channelBoundaries = getChannelBoundaries(audioBuffer.numberOfChannels, height, state.channelSplitRatio);
@@ -118,6 +121,16 @@ function StaticTrackWaveform({ audioBuffer, startOffset }: TrackWaveformProps & 
                 context.beginPath();
                 context.moveTo(0, channelBoundaries[channel]!);
                 context.lineTo(width, channelBoundaries[channel]!);
+                context.stroke();
+            }
+
+            const playheadPixel = timeToPixel(getCurrentTime(), timelineDuration, virtualWidth, state.scrollOffset);
+            if (playheadPixel >= 0 && playheadPixel <= width) {
+                context.strokeStyle = '#e11d48';
+                context.lineWidth = 1;
+                context.beginPath();
+                context.moveTo(Math.round(playheadPixel) + 0.5, 0);
+                context.lineTo(Math.round(playheadPixel) + 0.5, height);
                 context.stroke();
             }
         };

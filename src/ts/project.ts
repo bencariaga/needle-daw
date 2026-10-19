@@ -129,6 +129,12 @@ function notifyProjectChanged(): void {
     window.dispatchEvent(new CustomEvent('waveform-update'));
 }
 
+function stopPlaybackForTrackMutation(): void {
+    if (!state.isPlaying && !state.isFadingOut) return;
+    stop(true);
+    state.setPlaybackStatus('paused');
+}
+
 export function getProject(): ProjectModel {
     return currentProject;
 }
@@ -164,6 +170,7 @@ export function addTrack(name?: string): TrackModel {
 }
 
 export function addAudioTrack(audioBuffer: AudioBuffer, name: string): TrackModel {
+    stopPlaybackForTrackMutation();
     const displayName = name.replace(/\.[^.]+$/, '').trim();
     const selectedTrack = getSelectedTrack();
     if (selectedTrack && !selectedTrack.audioBuffer) {
@@ -186,6 +193,7 @@ export function removeTrack(id: string): void {
     if (currentProject.tracks.length <= 1) {
         return;
     }
+    stopPlaybackForTrackMutation();
     const wasSelected = currentProject.selectedTrackId === id;
     currentProject.tracks = currentProject.tracks.filter((t) => t.id !== id);
     trackHistory.delete(id);
@@ -212,7 +220,6 @@ export function selectTrack(id: string): void {
         notifyProjectChanged();
         return;
     }
-    if (state.isPlaying || state.isFadingOut) stop(true);
     if (previousId) {
         trackHistory.set(previousId, { undo: [...state.undoHistory], redo: [...state.redoHistory] });
     }
@@ -239,6 +246,7 @@ export function selectTrack(id: string): void {
 export function setTrackGain(id: string, gainDb: number): void {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (track) {
+        stopPlaybackForTrackMutation();
         track.gainDb = gainDb;
         if (id === currentProject.selectedTrackId || id === currentProject.tracks[0]?.id) {
             state.setTrackGainDb(gainDb);
@@ -250,6 +258,7 @@ export function setTrackGain(id: string, gainDb: number): void {
 export function setTrackPan(id: string, pan: number): void {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (track) {
+        stopPlaybackForTrackMutation();
         track.pan = Math.max(-1, Math.min(1, pan));
         if (id === currentProject.selectedTrackId || id === currentProject.tracks[0]?.id) {
             state.setTrackPan(pan);
@@ -261,6 +270,7 @@ export function setTrackPan(id: string, pan: number): void {
 export function toggleTrackMute(id: string): boolean {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (track) {
+        stopPlaybackForTrackMutation();
         track.muted = !track.muted;
         if (id === currentProject.selectedTrackId || id === currentProject.tracks[0]?.id) {
             state.applyMute(track.muted);
@@ -274,6 +284,7 @@ export function toggleTrackMute(id: string): boolean {
 export function toggleTrackSolo(id: string): boolean {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (track) {
+        stopPlaybackForTrackMutation();
         track.soloed = !track.soloed;
         // Solo logic: check if any track is soloed
         const anySolo = currentProject.tracks.some((t) => t.soloed);
@@ -287,6 +298,9 @@ export function toggleTrackSolo(id: string): boolean {
 export function updateTrackProperties(id: string, updates: Partial<Omit<TrackModel, 'id'>>): void {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (track) {
+        if (['audioBuffer', 'gainDb', 'muted', 'pan', 'soloed', 'startOffset'].some((key) => key in updates)) {
+            stopPlaybackForTrackMutation();
+        }
         Object.assign(track, updates);
         notifyProjectChanged();
     }
@@ -312,6 +326,7 @@ export function newProject(title = 'Untitled Project'): void {
     state.setRedoHistory([]);
     state.setTrackStartOffset(0);
     state.setPauseTime(0);
+    state.setPlaybackStatus('stopped');
     state.setSelectionStart(0);
     state.setSelectionEnd(0);
     notifyProjectChanged();
@@ -341,6 +356,7 @@ window.addEventListener('active-track-offset-change', (event) => {
     const track = getSelectedTrack();
     const offset = (event as CustomEvent<number>).detail;
     if (!track?.audioBuffer || !finiteNumber(offset) || offset < 0) return;
+    if (track.startOffset !== offset) stopPlaybackForTrackMutation();
     track.startOffset = offset;
     persistProject();
 });

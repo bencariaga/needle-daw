@@ -26,6 +26,7 @@
 
 import * as state from '@/ts/main-page/track-waveform/state';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
+import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations/current-time';
 
 export type WarpCurveType = 'linear' | 'logarithmic' | 'ease-in' | 'ease-out' | 's-curve';
 export type WarpMode = 'speed' | 'bpm' | 'duration';
@@ -149,14 +150,7 @@ export function removeWarpMarker(id: string) {
 /**
  * Interpolate speed between two points based on the specified curve.
  */
-export function interpolateSpeed(
-    t: number,
-    t0: number,
-    t1: number,
-    s0: number,
-    s1: number,
-    curve: WarpCurveType,
-): number {
+export function interpolateSpeed(t: number, t0: number, t1: number, s0: number, s1: number, curve: WarpCurveType): number {
     if (t <= t0) return s0;
     if (t >= t1 || t1 === t0) return s1;
 
@@ -216,35 +210,28 @@ export function getWarpSpeedAtTime(t: number): number {
  * Scheduled non-destructively onto audioSource.playbackRate.
  */
 export function applyRealtimeWarpRate() {
-    if (!state.audioSource || !state.audioCtx || !state.isPlaying) return;
+    if (!state.audioCtx || !state.isPlaying) return;
 
-    const audioSource = state.audioSource;
+    const audioSources = state.audioSources.length ? state.audioSources : state.audioSource ? [state.audioSource] : [];
+    if (!audioSources.length) return;
     const now = state.audioCtx.currentTime;
 
-    if (!warpEnabled) {
+    const currentOffset = getCurrentTime();
+    for (const audioSource of audioSources) {
         audioSource.playbackRate.cancelScheduledValues(now);
-        audioSource.playbackRate.setValueAtTime(1.0, now);
-        return;
-    }
+        if (!warpEnabled) {
+            audioSource.playbackRate.setValueAtTime(1.0, now);
+            continue;
+        }
 
-    // Schedule playbackRate automation across control points
-    const currentOffset = state.pauseTime;
-    const points = warpControlPoints;
-
-    audioSource.playbackRate.cancelScheduledValues(now);
-    const initialRate = getWarpSpeedAtTime(currentOffset);
-    audioSource.playbackRate.setValueAtTime(initialRate, now);
-
-    // Schedule points that occur in the future
-    for (let i = 0; i < points.length; i++) {
-        const pt = points[i];
-        if (pt.time > currentOffset) {
-            const timeDelta = pt.time - currentOffset;
-            const targetTime = now + timeDelta;
+        const initialRate = getWarpSpeedAtTime(currentOffset);
+        audioSource.playbackRate.setValueAtTime(initialRate, now);
+        for (const pt of warpControlPoints) {
+            if (pt.time <= currentOffset) continue;
+            const targetTime = now + pt.time - currentOffset;
             if (pt.curve === 'linear') {
                 audioSource.playbackRate.linearRampToValueAtTime(pt.speed, targetTime);
             } else {
-                // Approximate smooth/exponential change
                 audioSource.playbackRate.setTargetAtTime(pt.speed, targetTime - 0.05, 0.05);
             }
         }

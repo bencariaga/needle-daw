@@ -57,7 +57,6 @@ export default function TransportToolbar() {
             case 'Play':
                 if (state.isRecording) stopRecording();
                 play();
-                state.setPlaybackStatus('playing');
                 break;
             case 'Pause':
                 if (state.isRecording) {
@@ -94,20 +93,10 @@ export default function TransportToolbar() {
     return (
         <div className="transport-container">
             {transportToolbar.map(([icon, title, colorClass], index) => {
-                const isButtonActive =
-                    (title === 'Loop' && isLooping) ||
-                    (title === 'Record' && isRecording) ||
-                    (title === 'Play' && playbackStatus === 'playing' && !isRecording) ||
-                    (title === 'Pause' && playbackStatus === 'paused');
+                const isButtonActive = (title === 'Loop' && isLooping) || (title === 'Record' && isRecording) || (title === 'Play' && playbackStatus === 'playing' && !isRecording) || (title === 'Pause' && playbackStatus === 'paused');
 
                 return (
-                    <button
-                        key={index}
-                        title={title}
-                        aria-pressed={isButtonActive}
-                        onClick={() => handleAction(title)}
-                        className={`transport-btn cursor-pointer transition ${isButtonActive ? 'bg-black/10 dark:bg-white/10 shadow-inner' : 'hover:bg-black/5 dark:hover:bg-white/5'}`}
-                    >
+                    <button key={index} title={title} aria-pressed={isButtonActive} onClick={() => handleAction(title)} className={`transport-btn cursor-pointer transition ${isButtonActive ? 'bg-black/10 shadow-inner dark:bg-white/10' : 'hover:bg-black/5 dark:hover:bg-white/5'}`}>
                         <Icon icon={icon} className={iconClass(icon, colorClass)} />
                     </button>
                 );

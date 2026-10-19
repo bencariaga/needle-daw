@@ -269,9 +269,6 @@ test('failed import preserves the playing audio and reports a user-facing error'
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
     await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
 
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute('aria-pressed', 'true');
-
     await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         const buffer = state.audioBuffer;
@@ -282,25 +279,31 @@ test('failed import preserves the playing audio and reports a user-facing error'
             pauseTime: 0.25,
             trackStartOffset: 1.25,
         };
+        state.setTrackStartOffset(1.25);
+        state.setPauseTime(0.375);
+        state.setScrollOffset(12);
+        state.setUndoHistory([historyEntry]);
+        state.setRedoHistory([historyEntry]);
+    });
+
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
         const source = state.audioSource;
+        state.setSelectionStart(1.5);
+        state.setSelectionEnd(2.25);
         const originalStop = source.stop.bind(source);
         window.__failedImportStopCalls = 0;
         source.stop = (...args) => {
             window.__failedImportStopCalls++;
             return originalStop(...args);
         };
-
-        state.setTrackStartOffset(1.25);
-        state.setSelectionStart(1.5);
-        state.setSelectionEnd(2.25);
-        state.setPauseTime(0.375);
-        state.setScrollOffset(12);
-        state.setUndoHistory([historyEntry]);
-        state.setRedoHistory([historyEntry]);
         window.__failedImportBaseline = {
-            buffer,
+            buffer: state.audioBuffer,
             source,
-            sample: buffer.getChannelData(0)[1234],
+            sample: state.audioBuffer.getChannelData(0)[1234],
             selection: [state.selectionStart, state.selectionEnd],
             pauseTime: state.pauseTime,
             scrollOffset: state.scrollOffset,

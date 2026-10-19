@@ -4,191 +4,284 @@ import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { applyRealtimeWarpRate } from '@/ts/main-page/track-waveform/audio/warp';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { getProject, getTracks } from '@/ts/project';
 import { MemoryManager } from '@/ts/memory-manager';
 
 const mm = new MemoryManager();
 
-export function play() {
-    if (state.isPlaying || !state.audioBuffer) return;
+interface PlaybackSource {
+    trackId: string;
+    source: AudioBufferSourceNode;
+    gain: GainNode;
+    panner: StereoPannerNode;
+}
+
+const activeSources: PlaybackSource[] = [];
+let playbackSessionId = 0;
+let playbackEndTime = 0;
+
+function syncSourceState(): void {
+    const sources = activeSources.map(({ source }) => source);
+    state.setAudioSources(sources);
+    const selectedTrackId = getProject().selectedTrackId;
+    state.setAudioSource(activeSources.find(({ trackId }) => trackId === selectedTrackId)?.source ?? sources[0] ?? null);
+}
+
+function disconnectSource(entry: PlaybackSource, stopSource: boolean): void {
+    entry.source.onended = null;
+    if (stopSource) {
+        try {
+            entry.source.stop();
+        } catch {
+            // A source may have ended before it could be stopped.
+        }
+    }
+    entry.source.disconnect();
+    entry.gain.disconnect();
+    entry.panner.disconnect();
+}
+
+function clearPlaybackSources(stopSources: boolean): void {
+    playbackSessionId++;
+    for (const entry of activeSources.splice(0)) disconnectSource(entry, stopSources);
+    state.setAudioSources([]);
+    state.setAudioSource(null);
+}
+
+function audibleTracks() {
+    const tracks = getTracks().filter((track) => track.audioBuffer && track.audioBuffer.length > 0);
+    const hasSolo = tracks.some((track) => track.soloed);
+    return tracks.filter((track) => (hasSolo ? track.soloed : !track.muted));
+}
+
+function timelinePosition(): number {
+    if (!state.audioCtx) return state.pauseTime;
+    const now = state.audioCtx.currentTime;
+    if (state.isFadingOut) {
+        const time = Math.min(now - state.fadeOutStartTime, state.fadeOutDuration);
+        return state.fadeOutStartPauseTime + time - (time * time) / (2 * state.fadeOutDuration);
+    }
+    return state.isPlaying ? now - state.startTime : state.pauseTime;
+}
+
+function finishPlayback(sessionId: number): void {
+    if (sessionId !== playbackSessionId || !state.isPlaying) return;
+    cancelAnimationFrame(state.animationFrameId);
+    clearPlaybackSources(true);
+    state.setPauseTime(0);
+    state.setFadingIn(false);
+    state.setFadingOut(false);
+    state.setIsPlaying(false);
+    state.setPlaybackStatus('stopped');
+    drawWaveform();
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+}
+
+function completeOrLoop(sessionId: number): void {
+    if (sessionId !== playbackSessionId || !state.isPlaying) return;
+    if (state.isLooping) {
+        const hasSelection = state.selectionStart !== state.selectionEnd;
+        const loopTarget = hasSelection ? Math.min(state.selectionStart, state.selectionEnd) : 0;
+        clearPlaybackSources(true);
+        state.setPauseTime(loopTarget);
+        state.setIsPlaying(false);
+        state.setPlaybackStatus('stopped');
+        play();
+        return;
+    }
+    finishPlayback(sessionId);
+}
+
+function updatePlayback(sessionId: number): void {
+    if (sessionId !== playbackSessionId || !state.isPlaying || !state.audioCtx) return;
+
+    const currentTime = state.audioCtx.currentTime - state.startTime;
+    if (currentTime >= playbackEndTime) {
+        completeOrLoop(sessionId);
+        return;
+    }
+
+    const stateId = mm.allocate({ currentTime, pauseTime: state.pauseTime });
+    mm.addRoot(stateId);
+    drawWaveform();
+    mm.removeRoot(stateId);
+    if (mm.getObjectCount() > 50) mm.obliterateAsync();
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+
+    state.setAnimationFrameId(requestAnimationFrame(() => updatePlayback(sessionId)));
+}
+
+export function play(): void {
+    if (state.isPlaying) return;
 
     if (state.isFadingOut) {
-        state.setFadingOut(false);
+        const resumeAt = timelinePosition();
         cancelAnimationFrame(state.animationFrameId);
+        clearPlaybackSources(true);
+        state.setPauseTime(resumeAt);
+        state.setFadingOut(false);
     }
 
     initAudio();
+    const audioCtx = state.audioCtx;
+    const masterGain = state.gainNode;
+    if (!audioCtx || !masterGain) return;
 
-    if (!state.audioCtx || !state.gainNode) return;
+    const tracks = audibleTracks();
+    if (!tracks.length) {
+        state.setIsPlaying(false);
+        state.setPlaybackStatus('stopped');
+        return;
+    }
 
     const hasSelection = state.selectionStart !== state.selectionEnd;
-    const selStart = Math.min(state.selectionStart, state.selectionEnd);
-    const selEnd = Math.max(state.selectionStart, state.selectionEnd);
-    const selectedSamples = hasSelection && state.audioBuffer
-        ? timelineSelectionToSampleRange(selStart, selEnd, state.trackStartOffset, state.audioBuffer.sampleRate, state.audioBuffer.length)
-        : null;
-    if (hasSelection && !selectedSamples) return;
+    const selectionStart = Math.min(state.selectionStart, state.selectionEnd);
+    const selectionEnd = Math.max(state.selectionStart, state.selectionEnd);
+    const selectedSamples = hasSelection && state.audioBuffer ? timelineSelectionToSampleRange(selectionStart, selectionEnd, state.trackStartOffset, state.audioBuffer.sampleRate, state.audioBuffer.length) : null;
+    if (hasSelection && state.audioBuffer && !selectedSamples) return;
 
-    const now = state.audioCtx.currentTime;
-    const offset = selectedSamples && state.audioBuffer
-        ? sampleIndexToTimelineTime(selectedSamples[0], state.trackStartOffset, state.audioBuffer.sampleRate)
-        : state.pauseTime;
-
-    const targetGain = Math.pow(10, state.outputVolumeDb / 20);
-    state.gainNode.gain.cancelScheduledValues(now);
-    state.gainNode.gain.setValueAtTime(0, now);
-    state.gainNode.gain.linearRampToValueAtTime(targetGain, now + state.fadeInDuration);
-
-    state.setAudioSource(state.audioCtx.createBufferSource());
-    state.audioSource!.buffer = state.audioBuffer;
-    state.audioSource!.connect(state.gainNode);
-
-    const { sourceOffset, delay } = selectedSamples && state.audioBuffer
-        ? { sourceOffset: selectedSamples[0] / state.audioBuffer.sampleRate, delay: 0 }
-        : (() => {
-            if (offset < state.trackStartOffset) return { sourceOffset: 0, delay: state.trackStartOffset - offset };
-            if (offset >= state.trackStartOffset + state.audioBuffer.duration) return { sourceOffset: 0, delay: Infinity };
-            return { sourceOffset: offset - state.trackStartOffset, delay: 0 };
-        })();
-
-    if (delay !== Infinity) {
-        if (selectedSamples && state.audioBuffer) {
-            const playDuration = (selectedSamples[1] - selectedSamples[0]) / state.audioBuffer.sampleRate;
-            state.audioSource!.start(now + delay, sourceOffset, playDuration);
-        } else {
-            state.audioSource!.start(now + delay, sourceOffset);
-        }
+    const selectedTimelineStart = selectedSamples && state.audioBuffer ? sampleIndexToTimelineTime(selectedSamples[0], state.trackStartOffset, state.audioBuffer.sampleRate) : selectionStart;
+    const selectedTimelineEnd = selectedSamples && state.audioBuffer ? sampleIndexToTimelineTime(selectedSamples[1], state.trackStartOffset, state.audioBuffer.sampleRate) : selectionEnd;
+    const isResuming = state.playbackStatus === 'paused';
+    const position = isResuming ? state.pauseTime : hasSelection ? selectedTimelineStart : state.pauseTime;
+    const projectEnd = Math.max(...tracks.map((track) => track.startOffset + track.audioBuffer!.duration));
+    playbackEndTime = hasSelection ? Math.min(projectEnd, selectedTimelineEnd) : projectEnd;
+    if (position >= playbackEndTime) {
+        state.setIsPlaying(false);
+        state.setPlaybackStatus('stopped');
+        return;
     }
 
-    state.setStartTime(now - offset);
+    const now = audioCtx.currentTime;
+    const sessionId = ++playbackSessionId;
+    const targetGain = Math.pow(10, state.outputVolumeDb / 20);
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setValueAtTime(0, now);
+    masterGain.gain.linearRampToValueAtTime(targetGain, now + state.fadeInDuration);
+
+    try {
+        for (const track of tracks) {
+            const buffer = track.audioBuffer!;
+            const trackEnd = track.startOffset + buffer.duration;
+            const sourceTimelineStart = Math.max(position, track.startOffset);
+            const sourceTimelineEnd = Math.min(trackEnd, playbackEndTime);
+            if (sourceTimelineStart >= sourceTimelineEnd) continue;
+
+            const source = audioCtx.createBufferSource();
+            const gain = audioCtx.createGain();
+            const panner = audioCtx.createStereoPanner();
+            source.buffer = buffer;
+            gain.gain.value = Math.pow(10, track.gainDb / 20);
+            panner.pan.value = track.pan;
+            source.connect(gain);
+            gain.connect(panner);
+            panner.connect(masterGain);
+
+            const entry: PlaybackSource = { trackId: track.id, source, gain, panner };
+            activeSources.push(entry);
+            source.onended = () => {
+                if (sessionId !== playbackSessionId) return;
+                const sourceIndex = activeSources.indexOf(entry);
+                if (sourceIndex < 0) return;
+                activeSources.splice(sourceIndex, 1);
+                disconnectSource(entry, false);
+                syncSourceState();
+                if (activeSources.length === 0) completeOrLoop(sessionId);
+            };
+
+            const when = now + sourceTimelineStart - position;
+            const sourceOffset = sourceTimelineStart - track.startOffset;
+            source.start(when, sourceOffset);
+            if (hasSelection) source.stop(now + playbackEndTime - position);
+        }
+    } catch (error) {
+        clearPlaybackSources(true);
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setValueAtTime(targetGain, audioCtx.currentTime);
+        state.setIsPlaying(false);
+        state.setPlaybackStatus('stopped');
+        throw error;
+    }
+
+    if (activeSources.length === 0) {
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setValueAtTime(targetGain, now);
+        state.setIsPlaying(false);
+        state.setPlaybackStatus('stopped');
+        return;
+    }
+
+    const selectedTrackId = getProject().selectedTrackId;
+    state.setAudioSources(activeSources.map(({ source }) => source));
+    state.setAudioSource(activeSources.find(({ trackId }) => trackId === selectedTrackId)?.source ?? activeSources[0]!.source);
+    state.setStartTime(now - position);
     state.setIsPlaying(true);
     state.setPlaybackStatus('playing');
-
-    // Apply real-time Time Warp automation if enabled
-    applyRealtimeWarpRate();
-
     state.setFadingIn(true);
     state.setFadeInStartTime(now);
-    state.setFadeInStartPauseTime(offset);
+    state.setFadeInStartPauseTime(position);
 
-    updatePlayback();
+    applyRealtimeWarpRate();
+    drawWaveform();
+    state.setAnimationFrameId(requestAnimationFrame(() => updatePlayback(sessionId)));
+    if (audioCtx.state === 'suspended') {
+        void audioCtx.resume().catch((error: unknown) => {
+            if (sessionId !== playbackSessionId) return;
+            console.error('Unable to resume the audio context:', error);
+            stop(true);
+            state.setPlaybackStatus('stopped');
+        });
+    }
 }
 
-export function stop(immediate = false) {
+export function stop(immediate = false): void {
     if (!state.audioCtx || !state.gainNode) return;
 
     const now = state.audioCtx.currentTime;
-
     if (state.isFadingOut && !state.isPlaying) {
-        const t = Math.min(now - state.fadeOutStartTime, state.fadeOutDuration);
-        const visualPos = state.fadeOutStartPauseTime + t - (t * t) / (2 * state.fadeOutDuration);
+        const currentTime = timelinePosition();
         cancelAnimationFrame(state.animationFrameId);
-        state.setPauseTime(visualPos);
+        clearPlaybackSources(true);
+        state.setPauseTime(currentTime);
         state.setFadingOut(false);
         drawWaveform();
         return;
     }
 
-    if (!state.isPlaying || !state.audioSource) return;
+    if (!state.isPlaying || activeSources.length === 0) return;
 
+    const currentTime = now - state.startTime;
     state.setFadingIn(false);
-
     if (immediate) {
-        try {
-            state.audioSource.stop();
-        } catch (error) {
-            console.warn('Audio source could not be stopped:', error instanceof Error ? error.message : error);
-        }
-
         cancelAnimationFrame(state.animationFrameId);
-        state.setPauseTime(now - state.startTime);
+        clearPlaybackSources(true);
+        state.setPauseTime(currentTime);
         state.setFadingOut(false);
         state.setIsPlaying(false);
+        state.setPlaybackStatus('paused');
         drawWaveform();
         return;
     }
-
-    const currentAudioTime = now - state.startTime;
 
     state.gainNode.gain.cancelScheduledValues(now);
     state.gainNode.gain.setValueAtTime(state.gainNode.gain.value, now);
     state.gainNode.gain.linearRampToValueAtTime(0, now + state.fadeOutDuration);
-
-    try {
-        state.audioSource.stop(now + state.fadeOutDuration);
-    } catch (error) {
-        console.warn('Audio source could not be stopped:', error instanceof Error ? error.message : error);
+    for (const { source } of activeSources) {
+        try {
+            source.stop(now + state.fadeOutDuration);
+        } catch {
+            // A source may have ended before the fade was scheduled.
+        }
     }
 
     cancelAnimationFrame(state.animationFrameId);
-
     state.setFadingOut(true);
     state.setFadeOutStartTime(now);
-    state.setFadeOutStartPauseTime(currentAudioTime);
+    state.setFadeOutStartPauseTime(currentTime);
+    state.setPauseTime(currentTime);
     state.setIsPlaying(false);
-
+    state.setPlaybackStatus('paused');
     animateFadeOut();
 }
 
-export function updatePlayback() {
-    if (!state.isPlaying || !state.audioCtx || !state.audioBuffer) return;
-
-    const currentTime = state.audioCtx.currentTime - state.startTime;
-
-    const hasSelection = state.selectionStart !== state.selectionEnd;
-    const selectedSamples = hasSelection
-        ? timelineSelectionToSampleRange(
-              state.selectionStart,
-              state.selectionEnd,
-              state.trackStartOffset,
-              state.audioBuffer.sampleRate,
-              state.audioBuffer.length,
-          )
-        : null;
-    const clipStart = state.trackStartOffset;
-    const clipEnd = clipStart + state.audioBuffer.duration;
-    const selectionEnd = selectedSamples
-        ? sampleIndexToTimelineTime(selectedSamples[1], clipStart, state.audioBuffer.sampleRate)
-        : null;
-
-    if (currentTime >= clipEnd || (selectionEnd !== null && currentTime >= selectionEnd)) {
-        if (state.isLooping) {
-            // Loop back to selection start or beginning
-            const loopTarget = selectedSamples
-                ? sampleIndexToTimelineTime(selectedSamples[0], clipStart, state.audioBuffer.sampleRate)
-                : clipStart;
-            try {
-                state.audioSource?.stop();
-            } catch {
-                // ignore if already stopped
-            }
-            state.setPauseTime(loopTarget);
-            state.setIsPlaying(false);
-            play();
-            return;
-        }
-
-        state.setPauseTime(selectedSamples
-            ? sampleIndexToTimelineTime(selectedSamples[0], clipStart, state.audioBuffer.sampleRate)
-            : clipStart);
-        state.setFadingIn(false);
-        state.setIsPlaying(false);
-        state.setPlaybackStatus('stopped');
-        drawWaveform();
-        window.dispatchEvent(new CustomEvent('waveform-update'));
-        return;
-    }
-
-    // Allocate current state in MemoryManager to avoid main thread garbage collection overhead
-    const stateId = mm.allocate({ currentTime, pauseTime: state.pauseTime });
-    mm.addRoot(stateId);
-
-    drawWaveform();
-
-    // Release root and trigger sweep if queue grows
-    mm.removeRoot(stateId);
-    if (mm.getObjectCount() > 50) {
-        mm.obliterateAsync();
-    }
-
-    state.setAnimationFrameId(requestAnimationFrame(updatePlayback));
-}
+export { updatePlayback };

@@ -19,7 +19,6 @@ export function handleKeyDown(event: KeyboardEvent) {
             state.setIsLooping(!state.isLooping);
             if (!state.isPlaying) {
                 play();
-                state.setPlaybackStatus('playing');
             }
             return;
         }
@@ -34,7 +33,6 @@ export function handleKeyDown(event: KeyboardEvent) {
             state.setPlaybackStatus('paused');
         } else {
             play();
-            state.setPlaybackStatus('playing');
         }
         return;
     }

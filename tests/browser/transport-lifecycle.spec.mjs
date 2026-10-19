@@ -29,6 +29,7 @@ test('natural playback completion synchronizes transport and permits replay', as
     await page.getByRole('button', { name: 'Continue Session' }).click();
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
     await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).newProject('Natural Playback Completion'));
 
     const sampleRate = await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');

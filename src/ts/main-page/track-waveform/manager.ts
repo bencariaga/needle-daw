@@ -8,7 +8,7 @@
  *    preventing O(60fps × drag) redundant canvas repaints.
  */
 
-import { loadAudio, stop } from '@/ts/main-page/track-waveform/audio';
+import { loadAudio } from '@/ts/main-page/track-waveform/audio';
 import { handleClick, handleKeyDown, handleWheel } from '@/ts/main-page/track-waveform/core';
 import { bindSelectionDragEvents, type SelectionDragBinding } from '@/ts/main-page/track-waveform/core/events/selection-drag';
 import { clientXToClipTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
@@ -71,16 +71,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         // Otherwise, click/drag to select audio range (Audacity standard behavior)
         dragStartX = e.clientX;
         hasMoved = false;
-        const clickTime = clientXToClipTime(
-            e.clientX,
-            rect.left,
-            rect.width,
-            width,
-            duration,
-            totalVirtualWidth,
-            state.scrollOffset,
-            state.trackStartOffset,
-        );
+        const clickTime = clientXToClipTime(e.clientX, rect.left, rect.width, width, duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
         state.setSelectionStart(clickTime);
         state.setSelectionEnd(clickTime);
         state.setPauseTime(clickTime);
@@ -182,16 +173,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
             const rect = state.canvasInstance.getBoundingClientRect();
             const width = state.canvasInstance.width;
             const totalVirtualWidth = width * state.zoomLevel;
-            const currentTime = clientXToClipTime(
-                e.clientX,
-                rect.left,
-                rect.width,
-                width,
-                state.audioBuffer.duration,
-                totalVirtualWidth,
-                state.scrollOffset,
-                state.trackStartOffset,
-            );
+            const currentTime = clientXToClipTime(e.clientX, rect.left, rect.width, width, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
             state.setSelectionEnd(currentTime);
             scheduleDrawWaveform();
         },
@@ -222,12 +204,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         if (container.contains(canvas)) container.removeChild(canvas);
         if (state.canvasInstance !== canvas) return;
 
-        stop(true);
-        state.setFadingIn(false);
-        state.setFadingOut(false);
-        cancelAnimationFrame(state.animationFrameId);
         cancelAnimationFrame(state.waveformFrameId);
-        state.setAnimationFrameId(0);
         state.setWaveformFrameId(0);
         state.setRafPending(false);
         state.setCanvasInstance(null);

@@ -120,7 +120,7 @@ export function calculateSpeedAtProgress(progress: number, curve: TapeCurve, sta
  * Works directly on the active Web Audio playback chain.
  */
 export function triggerRealtimeTapeEffect(customType?: TapeType) {
-    if (!state.audioSource || !state.audioCtx || !state.isPlaying || !state.gainNode) return;
+    if (!state.audioSources.length || !state.audioCtx || !state.isPlaying || !state.gainNode) return;
 
     const type = customType || tapeSettings.type;
     const now = state.audioCtx.currentTime;
@@ -128,17 +128,19 @@ export function triggerRealtimeTapeEffect(customType?: TapeType) {
     const startSpeed = type === 'stop' ? tapeSettings.initialSpeed : 0.05;
     const endSpeed = type === 'stop' ? 0.001 : tapeSettings.initialSpeed;
 
-    const playbackRate = state.audioSource.playbackRate;
-    playbackRate.cancelScheduledValues(now);
-    playbackRate.setValueAtTime(startSpeed, now);
+    for (const source of state.audioSources) {
+        const playbackRate = source.playbackRate;
+        playbackRate.cancelScheduledValues(now);
+        playbackRate.setValueAtTime(startSpeed, now);
 
-    const steps = 30;
-    const stepDuration = duration / steps;
-    for (let i = 1; i <= steps; i++) {
-        const t = now + i * stepDuration;
-        const progress = i / steps;
-        const speed = calculateSpeedAtProgress(progress, tapeSettings.curve, startSpeed, endSpeed);
-        playbackRate.linearRampToValueAtTime(Math.max(0.001, speed), t);
+        const steps = 30;
+        const stepDuration = duration / steps;
+        for (let i = 1; i <= steps; i++) {
+            const t = now + i * stepDuration;
+            const progress = i / steps;
+            const speed = calculateSpeedAtProgress(progress, tapeSettings.curve, startSpeed, endSpeed);
+            playbackRate.linearRampToValueAtTime(Math.max(0.001, speed), t);
+        }
     }
 
     // Independent Volume Envelope
@@ -156,11 +158,14 @@ export function triggerRealtimeTapeEffect(customType?: TapeType) {
 
     // Stop cleanly once deceleration reaches 0%
     if (type === 'stop') {
-        setTimeout(() => {
-            if (state.isPlaying) {
-                stop(true);
-            }
-        }, duration * 1000 + 50);
+        setTimeout(
+            () => {
+                if (state.isPlaying) {
+                    stop(true);
+                }
+            },
+            duration * 1000 + 50,
+        );
     }
 }
 
