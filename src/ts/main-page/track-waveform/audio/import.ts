@@ -11,7 +11,7 @@
 import { stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { resizeCanvas } from '@/ts/main-page/track-waveform/renderer';
-import { associatePrimaryTrackWithAudio } from '@/ts/project';
+import { addAudioTrack } from '@/ts/project';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 let audioPickerSequence = 0;
@@ -24,7 +24,7 @@ function setImportLoadingStatus(isLoading: boolean, onLoadingStatus?: (isLoading
 
 /**
  * Open a native file picker and decode the chosen audio file into the
- * current AudioContext. Updates state.audioBuffer and redraws the waveform.
+ * current AudioContext. Adds it as a new project track and redraws the waveform.
  *
  * @param onLoadingStatus - optional callback to show/hide a loading indicator
  */
@@ -59,14 +59,11 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
             const buffer = await state.audioCtx.decodeAudioData(arrayBuffer);
             if (importSequence !== audioImportSequence) return;
 
-            // Keep the current playback intact unless the replacement decoded successfully.
             if (state.isPlaying || state.isFadingOut) stop(true);
-
+            addAudioTrack(buffer, file.name);
             state.setTrackStartOffset(0);
-            state.setAudioBuffer(buffer);
             state.setPauseTime(0);
             state.setPlaybackStatus('stopped');
-            associatePrimaryTrackWithAudio();
             state.setSelectionStart(0);
             state.setSelectionEnd(0);
             state.setScrollOffset(0);

@@ -4,6 +4,7 @@ import type { ChannelWaveformCache } from '@/ts/main-page/track-waveform/rendere
 // Audio context / nodes
 export let audioCtx: AudioContext | null = null;
 export let audioBuffer: AudioBuffer | null = null;
+export let audioBufferRevision = 0;
 export let audioSource: AudioBufferSourceNode | null = null;
 export let gainNode: GainNode | null = null;
 export let pannerNode: StereoPannerNode | null = null;
@@ -19,7 +20,7 @@ export interface HistoryEntry {
 export let undoHistory: HistoryEntry[] = [];
 export let redoHistory: HistoryEntry[] = [];
 
-// Mute / Solo state (per-track, but currently single track)
+// Mute / solo state for the active track
 export let isMuted = false;
 export let isSoloed = false;
 
@@ -76,9 +77,11 @@ export let waveformFrameId = 0;
 export const setAudioCtx = (val: AudioContext | null) => (audioCtx = val);
 export const setAudioBuffer = (val: AudioBuffer | null) => {
     audioBuffer = val;
+    audioBufferRevision++;
     cacheDirty = true; // new buffer → invalidate cache
     waveformCache = null;
     window.dispatchEvent(new CustomEvent('channel-layout-update'));
+    window.dispatchEvent(new CustomEvent('active-audio-buffer-change', { detail: val }));
 };
 export const setAudioSource = (val: AudioBufferSourceNode | null) => (audioSource = val);
 export const setGainNode = (val: GainNode | null) => (gainNode = val);
@@ -121,7 +124,10 @@ export const setScrollOffset = (val: number) => {
     }
 };
 export const setWaveformMode = (val: 'both' | 'peak' | 'rms') => (waveformMode = val);
-export const setTrackStartOffset = (val: number) => (trackStartOffset = val);
+export const setTrackStartOffset = (val: number) => {
+    trackStartOffset = val;
+    window.dispatchEvent(new CustomEvent('active-track-offset-change', { detail: val }));
+};
 export const setHoverEdge = (val: 'left' | 'right' | null) => (hoverEdge = val);
 export const setShowClipping = (val: boolean) => {
     showClipping = val;
@@ -186,7 +192,7 @@ export const setPlaybackStatus = (val: PlaybackStatus) => {
 // Track-level gain (dB) and stereo pan (-1 to +1).
 // These are separate from outputVolumeDb which is the master output level.
 export let trackGainDb = 0; // 0 dB = unity gain
-export let trackPan = 0;    // 0 = centre, -1 = full left, +1 = full right
+export let trackPan = 0; // 0 = centre, -1 = full left, +1 = full right
 
 /** Compute the effective linear gain: 0 if muted, else trackGainDb → linear */
 function applyEffectiveGain() {

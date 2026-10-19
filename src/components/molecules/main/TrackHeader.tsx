@@ -7,9 +7,10 @@ interface TrackHeaderProps {
     trackId?: string;
     title?: string;
     isSelected?: boolean;
+    duration?: string;
 }
 
-export function TrackHeader({ trackId, title = 'Audio Track', isSelected = true }: TrackHeaderProps) {
+export function TrackHeader({ trackId, title = 'Audio Track', isSelected = true, duration }: TrackHeaderProps) {
     const inputId = useId();
     const [isEditing, setIsEditing] = useState(false);
     const [nameText, setNameText] = useState(title);
@@ -22,10 +23,7 @@ export function TrackHeader({ trackId, title = 'Audio Track', isSelected = true 
     };
 
     return (
-        <div
-            className={`track-header-bar ${isSelected ? 'border-b border-indigo-400/50' : 'opacity-80'}`}
-            onClick={() => trackId && selectTrack(trackId)}
-        >
+        <div className={`track-header-bar ${isSelected ? 'border-b border-indigo-400/50' : 'opacity-80'}`}>
             {isEditing ? (
                 <div className="flex items-center gap-1">
                     <label htmlFor={inputId} className="sr-only">
@@ -51,22 +49,26 @@ export function TrackHeader({ trackId, title = 'Audio Track', isSelected = true 
                 </div>
             ) : (
                 <div className="flex items-center gap-1.5">
-                    <span className="track-header-title select-none">{title}</span>
+                    <button type="button" className="track-header-title select-none" aria-label={`Select track ${title}`} aria-pressed={isSelected} onClick={() => trackId && selectTrack(trackId)}>
+                        {title}
+                    </button>
                     <button
                         title="Rename Track"
                         className="cursor-pointer opacity-40 hover:opacity-100"
                         onClick={(e) => {
                             e.stopPropagation();
                             setIsEditing(true);
-                        }}
-                    >
+                        }}>
                         <Icon icon={penIcon} className="text-[10px]" />
                     </button>
                 </div>
             )}
 
-            <div className="track-header-actions">
-                <Icon icon={ellipsisIcon} />
+            <div className="flex items-center gap-3">
+                {duration && <span className="text-[10px] text-slate-400">{duration}</span>}
+                <div className="track-header-actions">
+                    <Icon icon={ellipsisIcon} />
+                </div>
             </div>
         </div>
     );

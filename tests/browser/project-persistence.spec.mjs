@@ -1,5 +1,55 @@
 import { expect, test } from '@playwright/test';
 
+test('version 1 single-track audio projects remain readable', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const sampleRate = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return state.audioCtx.sampleRate;
+    });
+    const { wave, sampleCount } = makePcm16Wave(sampleRate, 0.1, 4096);
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).newProject('Version One Compatibility'));
+    const importChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const importChooser = await importChooserPromise;
+    await importChooser.setFiles({ name: 'version-one-source.wav', mimeType: 'audio/wav', buffer: wave });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioBuffer?.length ?? 0)).toBe(sampleCount);
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const versionTwoBytes = await readDownload(await downloadPromise);
+    expect(versionTwoBytes.readUInt32LE(8)).toBe(2);
+    const versionOneBytes = Buffer.from(versionTwoBytes);
+    versionOneBytes.writeUInt32LE(1, 8);
+
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'version-one.needle', mimeType: 'application/octet-stream', buffer: versionOneBytes });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/project.ts')).getProject().title)).toBe('Version One Compatibility');
+
+    const restored = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            trackCount: project.getTracks().length,
+            mediaId: project.getTracks()[0].mediaId,
+            channels: state.audioBuffer?.numberOfChannels,
+            frames: state.audioBuffer?.length,
+            sample: state.audioBuffer?.getChannelData(0)[0],
+        };
+    });
+    expect(restored).toMatchObject({
+        trackCount: 1,
+        mediaId: 'media-track-1',
+        channels: 1,
+        frames: sampleCount,
+    });
+    expect(restored.sample).toBeCloseTo(0.125, 4);
+});
+
 test('opening a project with no tracks preserves the current project', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
@@ -107,7 +157,7 @@ test('save and fresh-page reopen preserves sample-accurate stereo cut output', a
     await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
     const savedBytes = await readDownload(await downloadPromise);
     expect(savedBytes.subarray(0, 8)).toEqual(Buffer.from('NDWPROJ\0'));
-    expect(savedBytes.readUInt32LE(8)).toBe(1);
+    expect(savedBytes.readUInt32LE(8)).toBe(2);
 
     const reopenedPage = await browser.newPage();
     await reopenedPage.goto('/');
@@ -404,6 +454,7 @@ test('project save and fresh-page reopen preserves exact stereo audio samples', 
     const leftSamples = [-16384, -8192, 0, 8192, 16384, 24576, -24576, 12345];
     const rightSamples = [8192, -16384, 24576, -32768, 1, -1, 4096, -12345];
     const { wave, sampleCount } = makeStereoPcm16Wave(sampleRate, leftSamples, rightSamples);
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).newProject('Audio Round Trip'));
     const importChooserPromise = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Import Audio' }).click();
     const importChooser = await importChooserPromise;
@@ -430,17 +481,13 @@ test('project save and fresh-page reopen preserves exact stereo audio samples', 
     });
     expect(importedMediaId).toBe('media-track-1');
 
-    await page.evaluate(async () => {
-        const project = await import('/src/ts/project.ts');
-        project.newProject('Audio Round Trip');
-        project.updateTrackProperties('track-1', { startOffset: 2.5 });
-    });
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).updateTrackProperties('track-1', { startOffset: 2.5 }));
     const downloadPromise = page.waitForEvent('download');
     await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
     const download = await downloadPromise;
     const savedProjectBytes = await readDownload(download);
     expect(savedProjectBytes.subarray(0, 8)).toEqual(Buffer.from('NDWPROJ\0'));
-    expect(savedProjectBytes.readUInt32LE(8)).toBe(1);
+    expect(savedProjectBytes.readUInt32LE(8)).toBe(2);
 
     const reopenedPage = await browser.newPage();
     await reopenedPage.goto('/');
@@ -571,6 +618,7 @@ test('truncated and unsupported project files preserve the active project and au
         return state.audioCtx.sampleRate;
     });
     const { wave, sampleCount } = makePcm16Wave(sampleRate, 0.1, 8192);
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).newProject('Keep Active Project'));
     const importChooserPromise = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Import Audio' }).click();
     const importChooser = await importChooserPromise;
@@ -586,11 +634,13 @@ test('truncated and unsupported project files preserve the active project and au
     const original = await page.evaluate(async () => {
         const project = await import('/src/ts/project.ts');
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
-        project.newProject('Keep Active Project');
         project.updateTrackProperties('track-1', { startOffset: 3.25 });
         project.associatePrimaryTrackWithAudio();
         return {
-            project: structuredClone(project.getProject()),
+            project: {
+                ...project.getProject(),
+                tracks: project.getTracks().map(({ audioBuffer: _audioBuffer, ...track }) => track),
+            },
             samples: Array.from(state.audioBuffer.getChannelData(0)),
         };
     });
@@ -600,7 +650,7 @@ test('truncated and unsupported project files preserve the active project and au
     const validProjectFile = await readDownload(await downloadPromise);
     const truncatedPayload = Buffer.from(validProjectFile.subarray(0, validProjectFile.length - 1));
     const unsupportedVersion = Buffer.from(validProjectFile);
-    unsupportedVersion.writeUInt32LE(2, 8);
+    unsupportedVersion.writeUInt32LE(3, 8);
     const mismatchedMediaReference = Buffer.from(validProjectFile);
     const mediaIdMarker = Buffer.from('"mediaId":"media-track-1"');
     const mediaIdOffset = mismatchedMediaReference.indexOf(mediaIdMarker, 16);
@@ -633,7 +683,10 @@ test('truncated and unsupported project files preserve the active project and au
             const project = await import('/src/ts/project.ts');
             const state = await import('/src/ts/main-page/track-waveform/state.ts');
             return {
-                project: project.getProject(),
+                project: {
+                    ...project.getProject(),
+                    tracks: project.getTracks().map(({ audioBuffer: _audioBuffer, ...track }) => track),
+                },
                 samples: Array.from(state.audioBuffer.getChannelData(0)),
             };
         });

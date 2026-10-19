@@ -1,0 +1,281 @@
+import { expect, test } from '@playwright/test';
+
+function makeStereoPcm16Wave(sampleRate, leftSamples, rightSamples) {
+    const frameCount = leftSamples.length;
+    const wave = Buffer.alloc(44 + frameCount * 4);
+    wave.write('RIFF', 0);
+    wave.writeUInt32LE(wave.length - 8, 4);
+    wave.write('WAVE', 8);
+    wave.write('fmt ', 12);
+    wave.writeUInt32LE(16, 16);
+    wave.writeUInt16LE(1, 20);
+    wave.writeUInt16LE(2, 22);
+    wave.writeUInt32LE(sampleRate, 24);
+    wave.writeUInt32LE(sampleRate * 4, 28);
+    wave.writeUInt16LE(4, 32);
+    wave.writeUInt16LE(16, 34);
+    wave.write('data', 36);
+    wave.writeUInt32LE(frameCount * 4, 40);
+    for (let frame = 0; frame < frameCount; frame++) {
+        wave.writeInt16LE(leftSamples[frame], 44 + frame * 4);
+        wave.writeInt16LE(rightSamples[frame], 46 + frame * 4);
+    }
+    return wave;
+}
+
+test('two independent audio buffers render as selectable waveform lanes', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Independent Tracks');
+        const first = state.audioCtx.createBuffer(1, 4, state.audioCtx.sampleRate);
+        first.getChannelData(0).set([0.125, 0.25, 0.375, 0.5]);
+        state.setAudioBuffer(first);
+
+        const second = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        second.getChannelData(0).set([-0.5, -0.25, 0.25, 0.5]);
+        second.getChannelData(1).set([0.75, 0.5, -0.5, -0.75]);
+        const addedTrack = project.addAudioTrack(second, 'Second.wav');
+        project.addTrack('Empty Track');
+        const mixed = project.mixdownProject();
+
+        return {
+            firstTrackId: project.getProject().tracks[0].id,
+            secondTrackId: addedTrack.id,
+            selectedTrackId: project.getProject().selectedTrackId,
+            trackData: project.getTracks().map((track) => ({
+                id: track.id,
+                channelCount: track.audioBuffer?.numberOfChannels,
+                samples: track.audioBuffer ? Array.from(track.audioBuffer.getChannelData(0)) : [],
+            })),
+            mixdown: Array.from({ length: mixed.numberOfChannels }, (_, channel) => Array.from(mixed.getChannelData(channel))),
+        };
+    });
+
+    await expect(page.locator('.daw-track-row[data-has-audio="true"]')).toHaveCount(2);
+    await expect(page.locator('.daw-track-row[data-has-audio="true"] canvas')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Select track Audio Track 1' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Select track Second' })).toHaveAttribute('aria-pressed', 'true');
+    const waveformImages = await page.locator('.daw-track-row[data-has-audio="true"] canvas').evaluateAll((canvases) => canvases.map((canvas) => canvas.toDataURL()));
+    expect(waveformImages[0]).not.toBe(waveformImages[1]);
+    expect(result.selectedTrackId).toBe(result.secondTrackId);
+    expect(result.trackData).toEqual([
+        { id: result.firstTrackId, channelCount: 1, samples: [0.125, 0.25, 0.375, 0.5] },
+        { id: result.secondTrackId, channelCount: 2, samples: [-0.5, -0.25, 0.25, 0.5] },
+        { id: expect.any(String), channelCount: undefined, samples: [] },
+    ]);
+    expect(result.mixdown).toHaveLength(2);
+    for (let frame = 0; frame < 4; frame++) {
+        expect(result.mixdown[0][frame]).toBeCloseTo((result.trackData[0].samples[frame] + result.trackData[1].samples[frame]) / Math.sqrt(2), 6);
+        expect(result.mixdown[1][frame]).toBeCloseTo((result.trackData[0].samples[frame] + [0.75, 0.5, -0.5, -0.75][frame]) / Math.sqrt(2), 6);
+    }
+
+    await page.getByRole('button', { name: 'Select track Audio Track 1' }).click();
+    const switched = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            selectedTrackId: project.getProject().selectedTrackId,
+            samples: Array.from(state.audioBuffer.getChannelData(0)),
+            secondTrackSamples: Array.from(project.getTracks()[1].audioBuffer.getChannelData(0)),
+        };
+    });
+    expect(switched).toEqual({
+        selectedTrackId: result.firstTrackId,
+        samples: [0.125, 0.25, 0.375, 0.5],
+        secondTrackSamples: [-0.5, -0.25, 0.25, 0.5],
+    });
+});
+
+test('additional import preserves, edits, and persists independent track audio', async ({ page, browser }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const sampleRate = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Multitrack Round Trip');
+        const first = state.audioCtx.createBuffer(1, 4, state.audioCtx.sampleRate);
+        first.getChannelData(0).set([0.125, -0.25, 0.5, -0.75]);
+        state.setAudioBuffer(first);
+        project.updateTrackProperties('track-1', { name: 'First Mono' });
+        return state.audioCtx.sampleRate;
+    });
+
+    const leftSamples = [-16384, 8192, 24576, -8192];
+    const rightSamples = [8192, -24576, 4096, 16384];
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
+        name: 'Second Stereo.wav',
+        mimeType: 'audio/wav',
+        buffer: makeStereoPcm16Wave(sampleRate, leftSamples, rightSamples),
+    });
+
+    await expect(page.locator('.daw-track-row[data-has-audio="true"]')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Select track Second Stereo' })).toHaveAttribute('aria-pressed', 'true');
+    const imported = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            tracks: project.getTracks().map((track) => ({
+                id: track.id,
+                name: track.name,
+                sampleRate: track.audioBuffer?.sampleRate,
+                channels: track.audioBuffer?.numberOfChannels,
+                samples: track.audioBuffer ? Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))) : null,
+            })),
+            selectedTrackId: project.getProject().selectedTrackId,
+            activeSamples: Array.from(state.audioBuffer.getChannelData(0)),
+        };
+    });
+    expect(imported.tracks.map(({ name, channels }) => ({ name, channels }))).toEqual([
+        { name: 'First Mono', channels: 1 },
+        { name: 'Second Stereo', channels: 2 },
+    ]);
+    expect(imported.tracks[0].samples).toEqual([[0.125, -0.25, 0.5, -0.75]]);
+    expect(imported.tracks[1].samples).toHaveLength(2);
+    for (let frame = 0; frame < leftSamples.length; frame++) {
+        expect(imported.tracks[1].samples[0][frame]).toBeCloseTo(leftSamples[frame] / 32768, 3);
+        expect(imported.tracks[1].samples[1][frame]).toBeCloseTo(rightSamples[frame] / 32768, 3);
+    }
+    expect(imported.tracks.map((track) => track.sampleRate)).toEqual([sampleRate, sampleRate]);
+    expect(imported.selectedTrackId).toBe(imported.tracks[1].id);
+    expect(imported.activeSamples).toEqual(imported.tracks[1].samples[0]);
+
+    const editResult = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        const firstId = project.getTracks()[0].id;
+        const secondId = project.getTracks()[1].id;
+        const firstBefore = Array.from(project.getTracks()[0].audioBuffer.getChannelData(0));
+
+        state.setSelectionStart(1 / state.audioBuffer.sampleRate);
+        state.setSelectionEnd(3 / state.audioBuffer.sampleRate);
+        editing.cutSelection();
+        const secondAfterCut = Array.from(state.audioBuffer.getChannelData(0));
+        const firstAfterSecondEdit = Array.from(project.getTracks()[0].audioBuffer.getChannelData(0));
+
+        project.selectTrack(firstId);
+        state.setSelectionStart(0);
+        state.setSelectionEnd(1 / state.audioBuffer.sampleRate);
+        editing.cutSelection();
+        const firstAfterCut = Array.from(state.audioBuffer.getChannelData(0));
+        project.selectTrack(secondId);
+        const secondUndo = state.undoHistory.length;
+        editing.undo();
+        editing.redo();
+        const secondAfterRedo = Array.from(state.audioBuffer.getChannelData(0));
+        editing.undo();
+
+        return {
+            firstBefore,
+            firstAfterSecondEdit,
+            firstAfterCut,
+            secondAfterCut,
+            secondAfterRedo,
+            secondAfterUndo: Array.from(state.audioBuffer.getChannelData(0)),
+            secondUndo,
+        };
+    });
+    expect(editResult.firstAfterSecondEdit).toEqual(editResult.firstBefore);
+    expect(editResult.firstAfterCut).toEqual(editResult.firstBefore.slice(1));
+    expect(editResult.secondAfterCut).toEqual(imported.tracks[1].samples[0].filter((_, index) => index !== 1 && index !== 2));
+    expect(editResult.secondUndo).toBe(1);
+    expect(editResult.secondAfterRedo).toEqual(editResult.secondAfterCut);
+    expect(editResult.secondAfterUndo).toEqual(imported.tracks[1].samples[0]);
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const bytes = await readDownload(await downloadPromise);
+    expect(bytes.readUInt32LE(8)).toBe(2);
+
+    const malformedBytes = malformedMediaOffset(bytes);
+    let invalidProjectDialog = '';
+    page.once('dialog', async (dialog) => {
+        invalidProjectDialog = dialog.message();
+        await dialog.accept();
+    });
+    const invalidOpenChooserPromise = page.waitForEvent('filechooser');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const invalidOpenChooser = await invalidOpenChooserPromise;
+    await invalidOpenChooser.setFiles({ name: 'invalid-multitrack.needle', mimeType: 'application/octet-stream', buffer: malformedBytes });
+    await expect(page.locator('input[name="project-file"]')).toHaveCount(0);
+    expect(invalidProjectDialog).toBe('Failed to load project file.');
+    const stateAfterInvalidOpen = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            title: project.getProject().title,
+            tracks: project.getTracks().map((track) => ({
+                id: track.id,
+                samples: Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))),
+            })),
+            activeSamples: Array.from(state.audioBuffer.getChannelData(0)),
+        };
+    });
+    expect(stateAfterInvalidOpen.title).toBe('Multitrack Round Trip');
+    expect(stateAfterInvalidOpen.tracks.map((track) => track.samples)).toEqual([[editResult.firstAfterCut], imported.tracks[1].samples]);
+    expect(stateAfterInvalidOpen.activeSamples).toEqual(imported.tracks[1].samples[0]);
+
+    const reopenedPage = await browser.newPage();
+    await reopenedPage.goto('/');
+    await reopenedPage.getByRole('button', { name: 'Continue Session' }).click();
+    await reopenedPage.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    const openChooserPromise = reopenedPage.waitForEvent('filechooser');
+    await reopenedPage.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const openChooser = await openChooserPromise;
+    await openChooser.setFiles({ name: 'multitrack.needle', mimeType: 'application/octet-stream', buffer: bytes });
+    await expect.poll(() => reopenedPage.evaluate(async () => (await import('/src/ts/project.ts')).getProject().title)).toBe('Multitrack Round Trip');
+
+    const restored = await reopenedPage.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            tracks: project.getTracks().map((track) => ({
+                id: track.id,
+                name: track.name,
+                sampleRate: track.audioBuffer?.sampleRate,
+                channels: track.audioBuffer?.numberOfChannels,
+                samples: track.audioBuffer ? Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))) : null,
+            })),
+            selectedTrackId: project.getProject().selectedTrackId,
+            activeSamples: state.audioBuffer ? Array.from(state.audioBuffer.getChannelData(0)) : null,
+        };
+    });
+    expect(restored.tracks.map(({ id, name, sampleRate: rate, channels, samples }) => ({ id, name, sampleRate: rate, channels, samples }))).toEqual([
+        { id: imported.tracks[0].id, name: 'First Mono', sampleRate, channels: 1, samples: [editResult.firstAfterCut] },
+        { id: imported.tracks[1].id, name: 'Second Stereo', sampleRate, channels: 2, samples: [imported.tracks[1].samples[0], imported.tracks[1].samples[1]] },
+    ]);
+    expect(restored.selectedTrackId).toBe(imported.tracks[1].id);
+    expect(restored.activeSamples).toEqual(imported.tracks[1].samples[0]);
+    await reopenedPage.close();
+});
+
+async function readDownload(download) {
+    const stream = await download.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    return Buffer.concat(chunks);
+}
+
+function malformedMediaOffset(bytes) {
+    const manifestLength = bytes.readUInt32LE(12);
+    const manifest = JSON.parse(bytes.subarray(16, 16 + manifestLength).toString('utf8'));
+    manifest.media[1].byteOffset = 0;
+    const manifestBytes = Buffer.from(JSON.stringify(manifest));
+    const header = Buffer.alloc(16);
+    Buffer.from('NDWPROJ\0').copy(header);
+    header.writeUInt32LE(2, 8);
+    header.writeUInt32LE(manifestBytes.length, 12);
+    return Buffer.concat([header, manifestBytes, bytes.subarray(16 + manifestLength)]);
+}

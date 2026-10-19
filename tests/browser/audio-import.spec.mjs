@@ -80,7 +80,7 @@ test('toolbar audio import exposes decoding progress until the waveform is updat
     expect(imported).toEqual({ sampleRate, sampleCount: 800, sample: 0.375 });
 });
 
-test('importing audio resets the replaced clip offset and displays the decoded samples', async ({ page }) => {
+test('importing audio resets the new track offset and displays the decoded samples', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
@@ -150,8 +150,8 @@ test('successful import while playing stops the old source and resets transport 
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
     await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
 
-    await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         window.__replacementOriginalSource = state.audioSource;
@@ -204,10 +204,10 @@ test('successful import while playing stops the old source and resets transport 
         sample: expect.closeTo(0.25, 4),
         oldSourceStopCalls: 1,
     });
-    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveAttribute('aria-pressed', 'false');
 
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     const resumedPlayback = await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         return {
@@ -223,7 +223,7 @@ test('successful import while playing stops the old source and resets transport 
         sourceIsNew: true,
         sourceUsesNewBuffer: true,
     });
-    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
 
     await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
@@ -259,8 +259,8 @@ test('successful import while playing stops the old source and resets transport 
         playbackStatus: 'stopped',
         pauseTime: 0,
     });
-    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('failed import preserves the playing audio and reports a user-facing error', async ({ page }) => {
@@ -269,8 +269,8 @@ test('failed import preserves the playing audio and reports a user-facing error'
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
     await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
 
-    await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
     await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
@@ -374,7 +374,7 @@ test('failed import preserves the playing audio and reports a user-facing error'
     expect(afterFailure.redoHistory).toEqual(afterFailure.undoHistory);
     expect(dialogMessage).toBe('Unable to import audio. Please choose a supported audio file and try again.');
 
-    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
 });
 
 test('the newest selected import wins when decoding completes out of order', async ({ page }) => {

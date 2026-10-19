@@ -42,9 +42,10 @@ export interface ProjectModel {
 
 const STORAGE_KEY_PROJECT = 'needle.project.current';
 const PROJECT_FILE_MAGIC = new Uint8Array([78, 68, 87, 80, 82, 79, 74, 0]);
-const PROJECT_FILE_VERSION = 1;
+const PROJECT_FILE_VERSION = 2;
 const PROJECT_FILE_HEADER_SIZE = 16;
 const MAX_PROJECT_FILE_SIZE = 512 * 1024 * 1024;
+const MAX_PROJECT_TRACKS = 256;
 let projectPickerSequence = 0;
 
 interface ProjectMediaManifest {
@@ -64,7 +65,7 @@ interface ProjectFileManifest {
 
 interface DecodedProjectFile {
     project: ProjectModel;
-    audioBuffer: AudioBuffer | null;
+    audioBuffers: Map<string, AudioBuffer>;
     legacy: boolean;
 }
 
@@ -107,6 +108,8 @@ let currentProject: ProjectModel = (() => {
     return createDefaultProject();
 })();
 
+const trackHistory = new Map<string, { undo: state.HistoryEntry[]; redo: state.HistoryEntry[] }>();
+
 function persistProject(): void {
     try {
         // Don't serialize non-serializable AudioBuffers into localStorage
@@ -140,8 +143,12 @@ export function getSelectedTrack(): TrackModel | undefined {
 
 export function addTrack(name?: string): TrackModel {
     const trackNumber = currentProject.tracks.length + 1;
+    let id: string;
+    do {
+        id = `track-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    } while (currentProject.tracks.some((track) => track.id === id));
     const newTrack: TrackModel = {
-        id: `track-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        id,
         name: name || `Audio Track ${trackNumber}`,
         gainDb: 0,
         pan: 0,
@@ -156,13 +163,35 @@ export function addTrack(name?: string): TrackModel {
     return newTrack;
 }
 
+export function addAudioTrack(audioBuffer: AudioBuffer, name: string): TrackModel {
+    const displayName = name.replace(/\.[^.]+$/, '').trim();
+    const selectedTrack = getSelectedTrack();
+    if (selectedTrack && !selectedTrack.audioBuffer) {
+        selectedTrack.audioBuffer = audioBuffer;
+        selectedTrack.name = displayName || selectedTrack.name;
+        selectedTrack.mediaId = `media-${selectedTrack.id}`;
+        state.setAudioBuffer(audioBuffer);
+        notifyProjectChanged();
+        return selectedTrack;
+    }
+
+    const track = addTrack(displayName || undefined);
+    track.audioBuffer = audioBuffer;
+    track.mediaId = `media-${track.id}`;
+    selectTrack(track.id);
+    return track;
+}
+
 export function removeTrack(id: string): void {
     if (currentProject.tracks.length <= 1) {
         return;
     }
+    const wasSelected = currentProject.selectedTrackId === id;
     currentProject.tracks = currentProject.tracks.filter((t) => t.id !== id);
-    if (currentProject.selectedTrackId === id) {
-        currentProject.selectedTrackId = currentProject.tracks[0]?.id || null;
+    trackHistory.delete(id);
+    if (wasSelected) {
+        currentProject.selectedTrackId = null;
+        selectTrack(currentProject.tracks[0]!.id);
     }
     notifyProjectChanged();
 }
@@ -176,10 +205,34 @@ export function renameTrack(id: string, newName: string): void {
 }
 
 export function selectTrack(id: string): void {
+    const track = currentProject.tracks.find((t) => t.id === id);
+    if (!track) return;
+    const previousId = currentProject.selectedTrackId;
+    if (previousId === id) {
+        notifyProjectChanged();
+        return;
+    }
+    if (state.isPlaying || state.isFadingOut) stop(true);
+    if (previousId) {
+        trackHistory.set(previousId, { undo: [...state.undoHistory], redo: [...state.redoHistory] });
+    }
     currentProject.selectedTrackId = id;
     for (const track of currentProject.tracks) {
         track.isSelected = track.id === id;
     }
+    state.setAudioBuffer(track.audioBuffer ?? null);
+    state.setTrackStartOffset(track.startOffset);
+    state.setScrollOffset(0);
+    state.setZoomLevel(track.audioBuffer && track.audioBuffer.duration > 15 ? track.audioBuffer.duration / 15 : 1);
+    state.setPauseTime(0);
+    state.setSelectionStart(0);
+    state.setSelectionEnd(0);
+    const history = trackHistory.get(id);
+    state.setUndoHistory(history?.undo ?? []);
+    state.setRedoHistory(history?.redo ?? []);
+    state.setTrackGainDb(track.gainDb);
+    state.setTrackPan(track.pan);
+    state.applyMute(track.muted);
     notifyProjectChanged();
 }
 
@@ -250,20 +303,47 @@ export function setProjectTimeSignature(num: number, den: number): void {
 }
 
 export function newProject(title = 'Untitled Project'): void {
+    if (state.isPlaying || state.isFadingOut) stop(true);
     currentProject = createDefaultProject();
     currentProject.title = title;
+    trackHistory.clear();
+    state.setAudioBuffer(null);
+    state.setUndoHistory([]);
+    state.setRedoHistory([]);
+    state.setTrackStartOffset(0);
+    state.setPauseTime(0);
+    state.setSelectionStart(0);
+    state.setSelectionEnd(0);
     notifyProjectChanged();
 }
 
-/**
- * Associate the active waveform buffer with the row that currently renders it.
- */
+/** Associate the active waveform buffer with the selected project track. */
 export function associatePrimaryTrackWithAudio(): void {
-    const primaryTrack = currentProject.tracks[0];
-    if (!primaryTrack || primaryTrack.mediaId) return;
-    primaryTrack.mediaId = `media-${primaryTrack.id}`;
+    const selectedTrack = getSelectedTrack();
+    if (!selectedTrack || !state.audioBuffer) return;
+    selectedTrack.audioBuffer = state.audioBuffer;
+    selectedTrack.mediaId ??= `media-${selectedTrack.id}`;
     notifyProjectChanged();
 }
+
+window.addEventListener('active-audio-buffer-change', (event) => {
+    const track = getSelectedTrack();
+    if (!track) return;
+    const audioBuffer = (event as CustomEvent<AudioBuffer | null>).detail;
+    track.audioBuffer = audioBuffer;
+    if (audioBuffer) track.mediaId ??= `media-${track.id}`;
+    else delete track.mediaId;
+    persistProject();
+    window.dispatchEvent(new CustomEvent('project-update', { detail: currentProject }));
+});
+
+window.addEventListener('active-track-offset-change', (event) => {
+    const track = getSelectedTrack();
+    const offset = (event as CustomEvent<number>).detail;
+    if (!track?.audioBuffer || !finiteNumber(offset) || offset < 0) return;
+    track.startOffset = offset;
+    persistProject();
+});
 
 function serializableProject(project: ProjectModel): ProjectModel {
     return {
@@ -274,45 +354,39 @@ function serializableProject(project: ProjectModel): ProjectModel {
 
 function createProjectFile(): ArrayBuffer {
     let projectChanged = false;
-    if (state.audioBuffer && currentProject.tracks[0] && !currentProject.tracks[0].mediaId) {
-        currentProject.tracks[0].mediaId = `media-${currentProject.tracks[0].id}`;
-        projectChanged = true;
-    }
-
-    const audioBuffer = state.audioBuffer;
-    const primaryTrack = currentProject.tracks[0];
-    if (!primaryTrack) throw new Error('A project must contain a track.');
-    for (const track of currentProject.tracks.slice(1)) {
-        if (track.mediaId) {
-            delete track.mediaId;
-            projectChanged = true;
-        }
-    }
-
+    if (!currentProject.tracks.length) throw new Error('A project must contain a track.');
+    const selectedTrack = getSelectedTrack();
+    if (selectedTrack && state.audioBuffer) selectedTrack.audioBuffer = state.audioBuffer;
     const media: ProjectMediaManifest[] = [];
     let payloadByteLength = 0;
-    if (audioBuffer) {
-        if (!primaryTrack.mediaId) throw new Error('The active audio has no project track association.');
-        payloadByteLength = audioBuffer.length * audioBuffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
-        if (!Number.isSafeInteger(payloadByteLength) || payloadByteLength < 0) {
-            throw new Error('The active audio is too large to serialize.');
-        }
-        media.push({
-            mediaId: primaryTrack.mediaId,
-            sampleRate: audioBuffer.sampleRate,
-            channels: audioBuffer.numberOfChannels,
-            frameCount: audioBuffer.length,
-            encoding: 'float32le-planar',
-            byteOffset: 0,
-            byteLength: payloadByteLength,
-        });
-    } else {
-        for (const track of currentProject.tracks) {
+    for (const track of currentProject.tracks) {
+        const audioBuffer = track.audioBuffer;
+        if (!audioBuffer) {
             if (track.mediaId) {
                 delete track.mediaId;
                 projectChanged = true;
             }
+            continue;
         }
+        const byteLength = audioBuffer.length * audioBuffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+        if (!Number.isSafeInteger(byteLength) || byteLength < 0 || !Number.isSafeInteger(payloadByteLength + byteLength)) {
+            throw new Error(`Track "${track.name}" is too large to serialize.`);
+        }
+        const mediaId = `media-${track.id}`;
+        if (track.mediaId !== mediaId) {
+            track.mediaId = mediaId;
+            projectChanged = true;
+        }
+        media.push({
+            mediaId,
+            sampleRate: audioBuffer.sampleRate,
+            channels: audioBuffer.numberOfChannels,
+            frameCount: audioBuffer.length,
+            encoding: 'float32le-planar',
+            byteOffset: payloadByteLength,
+            byteLength,
+        });
+        payloadByteLength += byteLength;
     }
     if (projectChanged) notifyProjectChanged();
 
@@ -334,15 +408,17 @@ function createProjectFile(): ArrayBuffer {
     header.setUint32(12, manifestBytes.length, true);
     bytes.set(manifestBytes, PROJECT_FILE_HEADER_SIZE);
 
-    if (audioBuffer) {
-        const payloadStart = PROJECT_FILE_HEADER_SIZE + manifestBytes.length;
-        const samples = new DataView(bytes.buffer, payloadStart, payloadByteLength);
-        let byteOffset = 0;
+    const payloadStart = PROJECT_FILE_HEADER_SIZE + manifestBytes.length;
+    const samples = new DataView(bytes.buffer, payloadStart, payloadByteLength);
+    let mediaOffset = 0;
+    for (const track of currentProject.tracks) {
+        const audioBuffer = track.audioBuffer;
+        if (!audioBuffer) continue;
         for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
             const channelData = audioBuffer.getChannelData(channel);
             for (let frame = 0; frame < channelData.length; frame++) {
-                samples.setFloat32(byteOffset, channelData[frame], true);
-                byteOffset += Float32Array.BYTES_PER_ELEMENT;
+                samples.setFloat32(mediaOffset, channelData[frame], true);
+                mediaOffset += Float32Array.BYTES_PER_ELEMENT;
             }
         }
     }
@@ -391,7 +467,7 @@ function safeInteger(value: unknown): value is number {
 }
 
 function validateProject(value: unknown): ProjectModel | null {
-    if (!isRecord(value) || !Array.isArray(value.tracks) || value.tracks.length === 0) return null;
+    if (!isRecord(value) || !Array.isArray(value.tracks) || value.tracks.length === 0 || value.tracks.length > MAX_PROJECT_TRACKS) return null;
     if (typeof value.id !== 'string' || !value.id || typeof value.title !== 'string') return null;
     if (!finiteNumber(value.sampleRate) || value.sampleRate <= 0) return null;
     if (!finiteNumber(value.tempo) || value.tempo < 20 || value.tempo > 400) return null;
@@ -426,6 +502,9 @@ function validateProject(value: unknown): ProjectModel | null {
     if (value.selectedTrackId !== null && (typeof value.selectedTrackId !== 'string' || !trackIds.has(value.selectedTrackId))) {
         return null;
     }
+    for (const track of tracks) {
+        track.isSelected = track.id === value.selectedTrackId;
+    }
 
     return {
         id: value.id,
@@ -438,31 +517,57 @@ function validateProject(value: unknown): ProjectModel | null {
     };
 }
 
-function validateMediaManifest(value: unknown, project: ProjectModel, payloadLength: number): { valid: true; media: ProjectMediaManifest | null } | { valid: false } {
+function validateV1MediaManifest(value: unknown, project: ProjectModel, payloadLength: number): { valid: true; media: ProjectMediaManifest[] } | { valid: false } {
     if (!Array.isArray(value) || value.length > 1) return { valid: false };
     const references = project.tracks.filter((track) => track.mediaId);
     if (value.length === 0) {
-        return payloadLength === 0 && references.length === 0 ? { valid: true, media: null } : { valid: false };
+        return payloadLength === 0 && references.length === 0 ? { valid: true, media: [] } : { valid: false };
     }
 
     const mediaValue = value[0];
     if (!isRecord(mediaValue)) return { valid: false };
     const { mediaId, sampleRate, channels, frameCount, encoding, byteOffset, byteLength } = mediaValue;
-    if (typeof mediaId !== 'string' || !mediaId || mediaId !== project.tracks[0].mediaId || references.length !== 1 || !finiteNumber(sampleRate) || sampleRate < 3000 || sampleRate > 384000 || !safeInteger(channels) || channels < 1 || channels > 32 || !safeInteger(frameCount) || frameCount < 1 || encoding !== 'float32le-planar' || byteOffset !== 0 || !safeInteger(byteLength) || byteLength !== frameCount * channels * Float32Array.BYTES_PER_ELEMENT || byteLength !== payloadLength) {
+    const byteLengthExpected = safeInteger(frameCount) && safeInteger(channels) ? frameCount * channels * Float32Array.BYTES_PER_ELEMENT : -1;
+    if (typeof mediaId !== 'string' || !mediaId || mediaId !== project.tracks[0]?.mediaId || references.length !== 1 || !finiteNumber(sampleRate) || sampleRate < 3000 || sampleRate > 384000 || !safeInteger(channels) || channels < 1 || channels > 32 || !safeInteger(frameCount) || frameCount < 1 || encoding !== 'float32le-planar' || byteOffset !== 0 || !safeInteger(byteLength) || !Number.isSafeInteger(byteLengthExpected) || byteLength !== byteLengthExpected || byteLength !== payloadLength) {
         return { valid: false };
     }
     return {
         valid: true,
-        media: {
-            mediaId,
-            sampleRate,
-            channels,
-            frameCount,
-            encoding,
-            byteOffset,
-            byteLength,
-        },
+        media: [
+            {
+                mediaId,
+                sampleRate,
+                channels,
+                frameCount,
+                encoding,
+                byteOffset,
+                byteLength,
+            },
+        ],
     };
+}
+
+function validateV2MediaManifest(value: unknown, project: ProjectModel, payloadLength: number): { valid: true; media: ProjectMediaManifest[] } | { valid: false } {
+    if (!Array.isArray(value) || value.length > project.tracks.length) return { valid: false };
+    const trackByMediaId = new Map(project.tracks.filter((track) => track.mediaId).map((track) => [track.mediaId!, track]));
+    if (trackByMediaId.size !== project.tracks.filter((track) => track.mediaId).length || trackByMediaId.size !== value.length) return { valid: false };
+
+    const media: ProjectMediaManifest[] = [];
+    const seenMediaIds = new Set<string>();
+    let expectedOffset = 0;
+    for (const mediaValue of value) {
+        if (!isRecord(mediaValue)) return { valid: false };
+        const { mediaId, sampleRate, channels, frameCount, encoding, byteOffset, byteLength } = mediaValue;
+        const expectedLength = safeInteger(frameCount) && safeInteger(channels) ? frameCount * channels * Float32Array.BYTES_PER_ELEMENT : -1;
+        if (typeof mediaId !== 'string' || !mediaId || seenMediaIds.has(mediaId) || !trackByMediaId.has(mediaId) || !finiteNumber(sampleRate) || sampleRate < 3000 || sampleRate > 384000 || !safeInteger(channels) || channels < 1 || channels > 32 || !safeInteger(frameCount) || frameCount < 1 || encoding !== 'float32le-planar' || byteOffset !== expectedOffset || !safeInteger(byteLength) || !Number.isSafeInteger(expectedLength) || byteLength !== expectedLength || !Number.isSafeInteger(expectedOffset + byteLength) || expectedOffset + byteLength > payloadLength) {
+            return { valid: false };
+        }
+        seenMediaIds.add(mediaId);
+        media.push({ mediaId, sampleRate, channels, frameCount, encoding, byteOffset, byteLength });
+        expectedOffset += byteLength;
+    }
+
+    return expectedOffset === payloadLength ? { valid: true, media } : { valid: false };
 }
 
 function decodeProjectFile(bytes: Uint8Array): DecodedProjectFile {
@@ -471,12 +576,13 @@ function decodeProjectFile(bytes: Uint8Array): DecodedProjectFile {
         const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
         const project = validateProject(isRecord(data) && 'project' in data ? data.project : data);
         if (!project) throw new Error('Invalid legacy project metadata.');
-        return { project, audioBuffer: null, legacy: true };
+        return { project, audioBuffers: new Map(), legacy: true };
     }
 
     if (bytes.length < PROJECT_FILE_HEADER_SIZE) throw new Error('Truncated project header.');
     const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    if (header.getUint32(8, true) !== PROJECT_FILE_VERSION) throw new Error('Unsupported project file version.');
+    const version = header.getUint32(8, true);
+    if (version !== 1 && version !== PROJECT_FILE_VERSION) throw new Error('Unsupported project file version.');
     const manifestLength = header.getUint32(12, true);
     const payloadStart = PROJECT_FILE_HEADER_SIZE + manifestLength;
     if (manifestLength === 0 || payloadStart > bytes.length) throw new Error('Invalid project manifest bounds.');
@@ -485,30 +591,33 @@ function decodeProjectFile(bytes: Uint8Array): DecodedProjectFile {
     if (!isRecord(manifestValue)) throw new Error('Invalid project manifest.');
     const project = validateProject(manifestValue.project);
     if (!project) throw new Error('Invalid project metadata.');
-    if (project.tracks.slice(1).some((track) => track.mediaId)) {
-        throw new Error('This project version supports audio on the primary waveform track only.');
-    }
-
     const payloadLength = bytes.length - payloadStart;
-    const mediaResult = validateMediaManifest(manifestValue.media, project, payloadLength);
+    const mediaResult = version === 1 ? validateV1MediaManifest(manifestValue.media, project, payloadLength) : validateV2MediaManifest(manifestValue.media, project, payloadLength);
     if (!mediaResult.valid) throw new Error('Invalid project media manifest.');
     const media = mediaResult.media;
-    if (!media) return { project, audioBuffer: null, legacy: false };
+    if (!media.length) return { project, audioBuffers: new Map(), legacy: false };
 
     initAudio();
     const audioContext = state.audioCtx;
     if (!audioContext) throw new Error('AudioContext is unavailable.');
-    const audioBuffer = audioContext.createBuffer(media.channels, media.frameCount, media.sampleRate);
     const samples = new DataView(bytes.buffer, bytes.byteOffset + payloadStart, payloadLength);
-    let byteOffset = 0;
-    for (let channel = 0; channel < media.channels; channel++) {
-        const channelData = audioBuffer.getChannelData(channel);
-        for (let frame = 0; frame < media.frameCount; frame++) {
-            channelData[frame] = samples.getFloat32(byteOffset, true);
-            byteOffset += Float32Array.BYTES_PER_ELEMENT;
+    const audioBuffers = new Map<string, AudioBuffer>();
+    for (const mediaItem of media) {
+        const audioBuffer = audioContext.createBuffer(mediaItem.channels, mediaItem.frameCount, mediaItem.sampleRate);
+        let byteOffset = mediaItem.byteOffset;
+        for (let channel = 0; channel < mediaItem.channels; channel++) {
+            const channelData = audioBuffer.getChannelData(channel);
+            for (let frame = 0; frame < mediaItem.frameCount; frame++) {
+                channelData[frame] = samples.getFloat32(byteOffset, true);
+                byteOffset += Float32Array.BYTES_PER_ELEMENT;
+            }
         }
+        audioBuffers.set(mediaItem.mediaId, audioBuffer);
     }
-    return { project, audioBuffer, legacy: false };
+    for (const track of project.tracks) {
+        if (track.mediaId) track.audioBuffer = audioBuffers.get(track.mediaId) ?? null;
+    }
+    return { project, audioBuffers, legacy: false };
 }
 
 /**
@@ -536,8 +645,10 @@ export function openProjectFile(): void {
             const decoded = decodeProjectFile(new Uint8Array(await file.arrayBuffer()));
             if (state.isPlaying || state.isFadingOut) stop(true);
             currentProject = decoded.project;
-            state.setAudioBuffer(decoded.audioBuffer);
-            state.setTrackStartOffset(decoded.audioBuffer ? decoded.project.tracks[0].startOffset : 0);
+            trackHistory.clear();
+            const selectedTrack = getSelectedTrack();
+            state.setAudioBuffer(selectedTrack?.audioBuffer ?? null);
+            state.setTrackStartOffset(selectedTrack?.audioBuffer ? selectedTrack.startOffset : 0);
             state.setPauseTime(0);
             state.setPlaybackStatus('stopped');
             state.setSelectionStart(0);
@@ -547,7 +658,7 @@ export function openProjectFile(): void {
             state.setRedoHistory([]);
             notifyProjectChanged();
             window.dispatchEvent(new CustomEvent('audio-loaded'));
-            if (decoded.legacy || !decoded.audioBuffer) {
+            if (decoded.legacy || decoded.audioBuffers.size === 0) {
                 window.alert('Project loaded without audio samples. Import the source audio to continue.');
             }
         } catch (err) {
@@ -568,45 +679,42 @@ export function openProjectFile(): void {
  */
 export function mixdownProject(): AudioBuffer | null {
     const ctx = state.audioCtx;
-    if (!ctx || !state.audioBuffer) return null;
+    if (!ctx) return null;
 
     const tracks = currentProject.tracks;
+    const audioTracks = tracks.filter((track) => track.audioBuffer);
+    if (!audioTracks.length) return null;
     const hasSolo = tracks.some((t) => t.soloed);
-
-    // Determine the master output length
     const sampleRate = ctx.sampleRate;
-    const primaryBuffer = state.audioBuffer;
-    // duration is implicitly encoded in totalSamples / sampleRate
-    const totalSamples = primaryBuffer.length;
-
+    const totalDuration = Math.max(...audioTracks.map((track) => track.startOffset + track.audioBuffer!.duration));
+    const totalSamples = Math.ceil(totalDuration * sampleRate);
     const masterBuffer = ctx.createBuffer(2, totalSamples, sampleRate);
     const masterL = masterBuffer.getChannelData(0);
     const masterR = masterBuffer.getChannelData(1);
 
-    for (const track of tracks) {
-        // Solo / Mute rules:
-        // If any track is soloed, only soloed tracks sound.
-        // Otherwise, muted tracks do not sound.
+    for (const track of audioTracks) {
         const isAudible = hasSolo ? track.soloed : !track.muted;
         if (!isAudible) continue;
 
-        // Linear gain from dB
         const linearGain = Math.pow(10, track.gainDb / 20);
-
-        // Constant power stereo panning (pan: -1..1)
-        const panAngle = (track.pan + 1) * (Math.PI / 4); // 0 to PI/2
+        const panAngle = (track.pan + 1) * (Math.PI / 4);
         const gainL = Math.cos(panAngle) * linearGain;
         const gainR = Math.sin(panAngle) * linearGain;
+        const buffer = track.audioBuffer!;
+        const sourceL = buffer.getChannelData(0);
+        const sourceR = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : sourceL;
+        const firstOutputFrame = Math.ceil(track.startOffset * sampleRate);
+        const lastOutputFrame = Math.min(totalSamples, Math.ceil((track.startOffset + buffer.duration) * sampleRate));
 
-        // Use track's assigned audioBuffer, or primary active buffer for the main track
-        const buffer = track.audioBuffer || primaryBuffer;
-        const trackL = buffer.getChannelData(0);
-        const trackR = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : trackL;
-
-        const len = Math.min(totalSamples, buffer.length);
-        for (let i = 0; i < len; i++) {
-            masterL[i] += trackL[i] * gainL;
-            masterR[i] += trackR[i] * gainR;
+        for (let frame = firstOutputFrame; frame < lastOutputFrame; frame++) {
+            const sourcePosition = (frame / sampleRate - track.startOffset) * buffer.sampleRate;
+            const sourceIndex = Math.floor(sourcePosition);
+            const fraction = sourcePosition - sourceIndex;
+            const nextIndex = Math.min(sourceIndex + 1, buffer.length - 1);
+            const left = sourceL[sourceIndex]! + fraction * (sourceL[nextIndex]! - sourceL[sourceIndex]!);
+            const right = sourceR[sourceIndex]! + fraction * (sourceR[nextIndex]! - sourceR[sourceIndex]!);
+            masterL[frame] += left * gainL;
+            masterR[frame] += right * gainR;
         }
     }
 
