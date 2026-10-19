@@ -22,6 +22,23 @@
 - [`audio/edit.ts`](../../../../src/ts/main-page/track-waveform/audio/edit.ts) implements destructive edits by creating replacement `AudioBuffer`s, then calls `setAudioBuffer()`. Undo/redo retains prior buffers in memory.
 - Playback and transport are in [`audio/playback/`](../../../../src/ts/main-page/track-waveform/audio/playback/); recording, effects, import/export, and buffer transforms are separate modules under [`audio/`](../../../../src/ts/main-page/track-waveform/audio/).
 
+## Current project persistence contract
+
+The currently supported `.needle` and browser-reload contract is **metadata only**, not audio recovery:
+
+| Capability | Current behavior | Limitation |
+|---|---|---|
+| Project metadata | Project model fields and track metadata are written to `needle.project.current` on project changes and exported in the `.needle` JSON wrapper (`needleDawVersion: "1.0.0"`, `savedAt`, `project`). | Local-storage write errors are ignored; a browser download does not prove that a user retained the file. |
+| Track layout | Track order, IDs, names, gain/pan/mute/solo/collapse flags, selection, and per-track `startOffset` are serialized. | Only the first project row displays the global waveform; per-track audio routing/editing and restoring a track offset into global waveform state are not established. |
+| Audio samples and ownership | Neither local storage nor `.needle` stores `AudioBuffer` samples or a media reference. Audio import sets the global waveform buffer; it does not attach that buffer to the selected `TrackModel`. | Imported or edited audio cannot be recovered from the project file after reload. |
+| Opening projects | Raw project JSON and the `.needle` wrapper are accepted; non-empty track arrays load metadata. Since audio is not embedded, opening clears the prior global audio buffer and audio-dependent selection/playhead/history state, and informs the user to import audio. | The source audio must be manually imported; no track-to-source relinking is implemented. |
+| Reload recovery | The latest metadata is read from local storage when the project module initializes. | Audio, waveform selection, playhead, zoom/scroll, and undo/redo do not recover as project state; this is not crash recovery. |
+| Invalid or missing data | Empty track arrays are rejected without replacing the active project; parse/read failures display an alert. A valid metadata-only file prompts that audio is absent. | Validation is not a complete project schema/version check; the loader currently ignores the wrapper version. Local-storage parse fallback and persistence failures are silent. |
+
+### Media-format direction
+
+For a future portable project contract, prefer a versioned project container with audio embedded as binary media alongside metadata. Browser file handles or external paths can be unavailable, permission-bound, moved, or renamed, so references alone do not provide reliable portability or recovery. Embedding increases project size and memory/processing cost; putting samples in local storage or base64 JSON would also amplify quota and serialization costs. A binary container can avoid base64 overhead, but requires a deliberate format and migration strategy. This is a recommendation, not an implemented capability: until that work exists, `.needle` is explicitly metadata-only and users must retain/re-import their source audio.
+
 ## Timeline and waveform rendering
 
 - [`core/helpers/timeline.ts`](../../../../src/ts/main-page/track-waveform/core/helpers/timeline.ts) owns shared `timeToPixel()` and `pixelToTime()` transforms. The timeline ruler in [`TimelineToolbar.tsx`](../../../../src/components/molecules/header/toolbars/TimelineToolbar.tsx) uses them to position ticks.

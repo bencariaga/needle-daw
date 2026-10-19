@@ -10,6 +10,7 @@
  */
 
 import { encodeWav } from '@/ts/main-page/track-waveform/audio/export';
+import { stop } from '@/ts/main-page/track-waveform/audio/playback';
 import * as state from '@/ts/main-page/track-waveform/state';
 // (readStorage / writeStorage reserved for future per-key persistence)
 
@@ -251,6 +252,7 @@ export function saveProjectFile(): void {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+    window.alert('Project export contains metadata only; audio samples are not included. Import the source audio after opening this project.');
 }
 
 /**
@@ -278,11 +280,23 @@ export function openProjectFile(): void {
             const data = JSON.parse(text);
             const imported = data.project || data;
             if (imported && Array.isArray(imported.tracks) && imported.tracks.length > 0) {
+                if (state.isPlaying || state.isFadingOut) stop(true);
                 currentProject = {
                     ...createDefaultProject(),
                     ...imported,
                 };
+                state.setAudioBuffer(null);
+                state.setTrackStartOffset(0);
+                state.setPauseTime(0);
+                state.setPlaybackStatus('stopped');
+                state.setSelectionStart(0);
+                state.setSelectionEnd(0);
+                state.setScrollOffset(0);
+                state.setUndoHistory([]);
+                state.setRedoHistory([]);
                 notifyProjectChanged();
+                window.dispatchEvent(new CustomEvent('audio-loaded'));
+                window.alert('Project metadata loaded, but audio samples are not included. Import the source audio to continue.');
             } else {
                 alert('Invalid Needle DAW project file.');
             }
