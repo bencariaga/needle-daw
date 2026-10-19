@@ -46,6 +46,8 @@ The end-to-end audio-import regressions are in [`tests/browser/audio-import.spec
 
 Transport lifecycle regressions are in [`tests/browser/transport-lifecycle.spec.mjs`](../../../../tests/browser/transport-lifecycle.spec.mjs) and run with `npm run test:waveform:browser -- --grep "natural playback completion|pausing a stopped transport"`. The natural-completion case uses a short generated WAV, observes actual source `ended` events, and verifies stopped toolbar state plus replay. The pause case checks that Pause is inert while stopped, while active playback can still pause, resume, and stop.
 
+The project-load integrity regression is in [`tests/browser/project-persistence.spec.mjs`](../../../../tests/browser/project-persistence.spec.mjs) and runs with `npm run test:waveform:browser -- --grep "opening a project with no tracks"`. It opens an empty-track `.needle` fixture through the project picker and verifies the invalid file is rejected without replacing the current project.
+
 Failed, overlapping, and cancelled import regressions are also in [`tests/browser/audio-import.spec.mjs`](../../../../tests/browser/audio-import.spec.mjs). Run them with `npm run test:waveform:browser -- --grep "failed import preserves|newest selected import wins|cancelling audio import"`. The failure case uses a real Playwright file picker and active playback; the race case controls decode completion order; the cancellation case dispatches the native picker cancel event through the Import Audio action.
 
 The browser regression for direct-path channel bounds is in [`tests/browser/waveform-channel-bounds.spec.mjs`](../../../../tests/browser/waveform-channel-bounds.spec.mjs) and can be run with `npm run test:waveform:browser -- tests\browser\waveform-channel-bounds.spec.mjs`.

@@ -277,7 +277,7 @@ export function openProjectFile(): void {
             const text = await file.text();
             const data = JSON.parse(text);
             const imported = data.project || data;
-            if (imported && Array.isArray(imported.tracks)) {
+            if (imported && Array.isArray(imported.tracks) && imported.tracks.length > 0) {
                 currentProject = {
                     ...createDefaultProject(),
                     ...imported,
