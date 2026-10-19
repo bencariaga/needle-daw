@@ -169,6 +169,96 @@ test('edit toolbar retains its twelve-cell geometry and functional actions', asy
     expect(await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioBuffer.length)).toBe(1200);
 });
 
+test('Cut toolbar preserves offset stereo samples and restores selection through undo and redo', async ({ page }) => {
+    await openWorkspace(page);
+    await installStereoFixture(page);
+
+    const selectionPoints = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const { drawWaveform } = await import('/src/ts/main-page/track-waveform/renderer.ts');
+        state.setTrackStartOffset(1.375);
+        state.setZoomLevel(2);
+        const canvas = state.canvasInstance;
+        const width = canvas.width;
+        const duration = state.audioBuffer.duration;
+        const virtualWidth = width * state.zoomLevel;
+        const startTime = state.trackStartOffset + 1500 / state.audioBuffer.sampleRate;
+        const endTime = state.trackStartOffset + 3000 / state.audioBuffer.sampleRate;
+        const startCanvasX = (startTime / duration) * virtualWidth;
+        state.setScrollOffset(startCanvasX - 200);
+        drawWaveform();
+
+        const rect = canvas.getBoundingClientRect();
+        const clientXForTime = (time) => {
+            const canvasX = (time / duration) * virtualWidth - state.scrollOffset;
+            return rect.left + (canvasX / width) * rect.width;
+        };
+        return {
+            startX: clientXForTime(startTime),
+            endX: clientXForTime(endTime),
+            y: rect.top + rect.height * 0.25,
+        };
+    });
+    await page.mouse.move(selectionPoints.startX, selectionPoints.y);
+    await page.mouse.down();
+    await page.mouse.move(selectionPoints.endX, selectionPoints.y, { steps: 3 });
+    await page.mouse.up();
+
+    const readEditState = () => page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            length: state.audioBuffer.length,
+            channels: Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) =>
+                Array.from(state.audioBuffer.getChannelData(channel)),
+            ),
+            selectionStart: state.selectionStart,
+            selectionEnd: state.selectionEnd,
+            pauseTime: state.pauseTime,
+            trackStartOffset: state.trackStartOffset,
+        };
+    });
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        state.setPauseTime(2.125);
+    });
+    const before = await readEditState();
+    expect(before.selectionStart).toBe(1.875);
+    expect(before.selectionEnd).toBe(2.375);
+
+    await expect(page.getByRole('button', { name: 'Cut' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Cut' }).click();
+
+    const cutResult = await readEditState();
+    expect(cutResult.length).toBe(4500);
+    expect(cutResult.channels).toEqual(before.channels.map((samples) => [
+        ...samples.slice(0, 1500),
+        ...samples.slice(3000),
+    ]));
+    expect(cutResult.selectionStart).toBe(1.875);
+    expect(cutResult.selectionEnd).toBe(1.875);
+    expect(cutResult.pauseTime).toBe(1.875);
+    expect(cutResult.trackStartOffset).toBe(1.375);
+    await expect(page.getByRole('button', { name: 'Cut' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    const undoResult = await readEditState();
+    expect(undoResult.length).toBe(6000);
+    expect(undoResult.channels).toEqual(before.channels);
+    expect(undoResult.selectionStart).toBe(before.selectionStart);
+    expect(undoResult.selectionEnd).toBe(before.selectionEnd);
+    expect(undoResult.pauseTime).toBe(before.pauseTime);
+    expect(undoResult.trackStartOffset).toBe(before.trackStartOffset);
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Redo' }).click();
+    const redoResult = await readEditState();
+    expect(redoResult).toEqual(cutResult);
+    await expect(page.getByRole('button', { name: 'Redo' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+});
+
 test('track height, ruler alignment, and header geometry hold across supported viewports and zoom limits', async ({ page }) => {
     await openWorkspace(page);
     await installStereoFixture(page);
