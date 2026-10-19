@@ -155,6 +155,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
             createChannelWaveformCache,
             ensureWaveformRangeCached,
             getPixelSampleRange,
+            summarizeCachedWaveformRange,
         } = await import('/src/ts/main-page/track-waveform/renderer/shapes/waveform-data.ts');
         const originalState = {
             audioBuffer: state.audioBuffer,
@@ -198,15 +199,74 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                 cachedChunkCount: chunks.length,
             };
         };
-        const buildCaches = (buffer, samplesPerPixel, scrollOffset, width) => {
+        const buildCaches = (buffer, samplesPerPixel, scrollOffset, width, clipStartSamplePosition = 0) => {
             return Array.from({ length: buffer.numberOfChannels }, (_, channelIndex) => {
                 const samples = buffer.getChannelData(channelIndex);
                 const cache = createChannelWaveformCache(samples);
-                const first = getPixelSampleRange(0, scrollOffset, samplesPerPixel, 0, samples.length);
-                const last = getPixelSampleRange(width - 1, scrollOffset, samplesPerPixel, 0, samples.length);
+                const first = getPixelSampleRange(0, scrollOffset, samplesPerPixel, clipStartSamplePosition, samples.length);
+                const last = getPixelSampleRange(width - 1, scrollOffset, samplesPerPixel, clipStartSamplePosition, samples.length);
                 ensureWaveformRangeCached(samples, cache, first.start, last.end);
                 return cache;
             });
+        };
+        const summarizeColumns = (
+            buffer,
+            caches,
+            samplesPerPixel,
+            scrollOffset,
+            width,
+            clipStartSamplePosition,
+        ) => {
+            let checksum = 0;
+            for (let channelIndex = 0; channelIndex < buffer.numberOfChannels; channelIndex++) {
+                const samples = buffer.getChannelData(channelIndex);
+                for (let pixel = 0; pixel < width; pixel++) {
+                    const range = getPixelSampleRange(
+                        pixel,
+                        scrollOffset,
+                        samplesPerPixel,
+                        clipStartSamplePosition,
+                        samples.length,
+                    );
+                    const summary = summarizeCachedWaveformRange(
+                        samples,
+                        caches[channelIndex],
+                        range.start,
+                        range.end,
+                        samplesPerPixel,
+                    );
+                    checksum += summary.min + summary.max + summary.rms + summary.count;
+                }
+            }
+            return checksum;
+        };
+        const countCanvasCommands = (context, draw) => {
+            const methods = [
+                'clearRect', 'fillRect', 'stroke', 'beginPath', 'moveTo', 'lineTo',
+                'save', 'clip', 'restore',
+            ];
+            const counts = Object.fromEntries(methods.map((method) => [method, 0]));
+            const countedContext = new Proxy(context, {
+                get(target, property) {
+                    const value = Reflect.get(target, property, target);
+                    if (typeof value !== 'function') return value;
+                    if (!(property in counts)) return value.bind(target);
+                    return (...args) => {
+                        counts[property]++;
+                        return value.apply(target, args);
+                    };
+                },
+                set(target, property, value) {
+                    return Reflect.set(target, property, value, target);
+                },
+            });
+            state.setCtx(countedContext);
+            try {
+                draw();
+            } finally {
+                state.setCtx(context);
+            }
+            return counts;
         };
         let demoCacheMemoryBytes = 0;
         let demoCachedSamples = 0;
@@ -214,6 +274,14 @@ test('measures first waveform visibility, cache construction, and redraw costs',
         let demoInitialCacheStats = null;
         const demoCacheBuildTimes = [];
         const demoColdDrawTimes = [];
+        const demoWarmDrawTimes = [];
+        const demoColumnSummaryTimes = [];
+        let demoColumnSummaryChecksum = 0;
+        let demoCanvasCommandCounts = null;
+        let demoVisibleColumns = 0;
+        let demoVisibleSampleRange = null;
+        let demoSamplesPerPixelMeasured = 0;
+        let demoCanvasDimensions = null;
 
         try {
             const audioContext = state.audioCtx;
@@ -223,12 +291,32 @@ test('measures first waveform visibility, cache construction, and redraw costs',
             }
 
             const width = canvas.width;
+            demoCanvasDimensions = { width: canvas.width, height: canvas.height };
+            demoVisibleColumns = width * originalState.audioBuffer.numberOfChannels;
             const demoSamplesPerPixel = originalState.audioBuffer.length / (width * originalState.zoom);
+            demoSamplesPerPixelMeasured = demoSamplesPerPixel;
+            const demoClipStartSample = originalState.trackStartOffset * originalState.audioBuffer.sampleRate;
+            const demoFirstRange = getPixelSampleRange(
+                0,
+                originalState.scroll,
+                demoSamplesPerPixel,
+                demoClipStartSample,
+                originalState.audioBuffer.length,
+            );
+            const demoLastRange = getPixelSampleRange(
+                width - 1,
+                originalState.scroll,
+                demoSamplesPerPixel,
+                demoClipStartSample,
+                originalState.audioBuffer.length,
+            );
+            demoVisibleSampleRange = { start: demoFirstRange.start, end: demoLastRange.end };
             let demoWarmupCaches = buildCaches(
                 originalState.audioBuffer,
                 demoSamplesPerPixel,
                 originalState.scroll,
                 width,
+                demoClipStartSample,
             );
             const demoWarmupStats = cacheStats(demoWarmupCaches);
             demoCacheMemoryBytes = demoWarmupStats.cacheMemoryBytes;
@@ -245,6 +333,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                     demoSamplesPerPixel,
                     originalState.scroll,
                     width,
+                    demoClipStartSample,
                 );
                 demoCacheBuildTimes.push(performance.now() - start);
                 caches = [];
@@ -258,6 +347,30 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                 drawWaveform();
                 demoColdDrawTimes.push(performance.now() - start);
             }
+            const demoCaches = state.waveformCache;
+            if (!demoCaches || !state.ctx) throw new Error('The demo macro draw did not initialize its cache or canvas context');
+            for (let repetition = 0; repetition < 21; repetition++) {
+                const start = performance.now();
+                drawWaveform();
+                demoWarmDrawTimes.push(performance.now() - start);
+            }
+            const demoSummaryArgs = [
+                originalState.audioBuffer,
+                demoCaches,
+                demoSamplesPerPixel,
+                originalState.scroll,
+                width,
+                originalState.trackStartOffset * originalState.audioBuffer.sampleRate,
+            ];
+            summarizeColumns(...demoSummaryArgs);
+            for (let repetition = 0; repetition < 7; repetition++) {
+                const start = performance.now();
+                demoColumnSummaryChecksum += summarizeColumns(
+                    ...demoSummaryArgs,
+                );
+                demoColumnSummaryTimes.push(performance.now() - start);
+            }
+            demoCanvasCommandCounts = countCanvasCommands(state.ctx, drawWaveform);
 
             const scenariosToRun = [
                 { name: '48kHz-mono-30s', sampleRate: 48000, channels: 1, durationSeconds: 30 },
@@ -281,6 +394,14 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                 const width = canvas.width;
                 const initialZoom = Math.max(1, buffer.duration / 15);
                 const initialSamplesPerPixel = sampleCount / (width * initialZoom);
+                const initialFirstRange = getPixelSampleRange(0, 0, initialSamplesPerPixel, 0, sampleCount);
+                const initialLastRange = getPixelSampleRange(
+                    width - 1,
+                    0,
+                    initialSamplesPerPixel,
+                    0,
+                    sampleCount,
+                );
                 let warmupCaches = buildCaches(buffer, initialSamplesPerPixel, 0, width);
                 const initialCacheStats = cacheStats(warmupCaches);
                 warmupCaches = [];
@@ -315,6 +436,79 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                     cacheAfterColdDraw = state.waveformCache;
                     coldDrawCacheStats = cacheStats(state.waveformCache);
                 }
+                const warmDrawTimes = [];
+                for (let repetition = 0; repetition < 21; repetition++) {
+                    const start = performance.now();
+                    drawWaveform();
+                    warmDrawTimes.push(performance.now() - start);
+                }
+
+                const summaryCaches = state.waveformCache;
+                if (!summaryCaches || !state.ctx) throw new Error('The synthetic macro draw did not initialize its cache or canvas context');
+                const columnSummaryTimes = [];
+                let columnSummaryChecksum = 0;
+                const summaryArgs = [buffer, summaryCaches, initialSamplesPerPixel, 0, width, 0];
+                summarizeColumns(...summaryArgs);
+                for (let repetition = 0; repetition < 7; repetition++) {
+                    const start = performance.now();
+                    columnSummaryChecksum += summarizeColumns(
+                        ...summaryArgs,
+                    );
+                    columnSummaryTimes.push(performance.now() - start);
+                }
+                const canvasCommandCounts = countCanvasCommands(state.ctx, drawWaveform);
+
+                const profileSamplesPerPixel = 512;
+                const profileZoom = sampleCount / (width * profileSamplesPerPixel);
+                state.setZoomLevel(profileZoom);
+                state.setScrollOffset(0);
+                const cachedZoomDrawTimes = [];
+                for (let repetition = 0; repetition < 21; repetition++) {
+                    const start = performance.now();
+                    drawWaveform();
+                    cachedZoomDrawTimes.push(performance.now() - start);
+                }
+                const cacheAfterCachedZoom = cacheStats(state.waveformCache);
+                const cacheReusedAfterCachedZoom = state.waveformCache === cacheAfterColdDraw;
+
+                const uncachedScrollTimes = [];
+                const uncachedScrollNewSamples = [];
+                const uncachedScrollNewChunks = [];
+                const uncachedScrollWarmTimes = [];
+                const uncachedScrollOffset = Math.max(0, width * profileZoom - width) * 0.45;
+                const uncachedScrollFirstRange = getPixelSampleRange(
+                    0,
+                    uncachedScrollOffset,
+                    profileSamplesPerPixel,
+                    0,
+                    sampleCount,
+                );
+                const uncachedScrollLastRange = getPixelSampleRange(
+                    width - 1,
+                    uncachedScrollOffset,
+                    profileSamplesPerPixel,
+                    0,
+                    sampleCount,
+                );
+                for (let repetition = 0; repetition < 5; repetition++) {
+                    state.setAudioBuffer(buffer);
+                    state.setZoomLevel(profileZoom);
+                    state.setScrollOffset(0);
+                    drawWaveform();
+                    const cacheBeforeScroll = cacheStats(state.waveformCache);
+                    state.setScrollOffset(uncachedScrollOffset);
+                    const start = performance.now();
+                    drawWaveform();
+                    uncachedScrollTimes.push(performance.now() - start);
+                    const cacheAfterScroll = cacheStats(state.waveformCache);
+                    uncachedScrollNewSamples.push(cacheAfterScroll.cachedSamples - cacheBeforeScroll.cachedSamples);
+                    uncachedScrollNewChunks.push(cacheAfterScroll.cachedChunkCount - cacheBeforeScroll.cachedChunkCount);
+                    for (let warmup = 0; warmup < 3; warmup++) drawWaveform();
+                    const warmStart = performance.now();
+                    drawWaveform();
+                    uncachedScrollWarmTimes.push(performance.now() - warmStart);
+                }
+                const cacheAfterUncachedScrollProfile = state.waveformCache;
 
                 const container = state.containerElement;
                 if (!container) throw new Error('The waveform container is unavailable');
@@ -394,7 +588,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                 }
 
                 const cacheBeforeViewChanges = state.waveformCache;
-                const cacheReusedAfterViews = cacheBeforeViewChanges === cacheAfterColdDraw && !state.cacheDirty;
+                const cacheReusedAfterViews = cacheBeforeViewChanges === cacheAfterUncachedScrollProfile && !state.cacheDirty;
                 state.setAudioBuffer(buffer);
                 const invalidated = state.waveformCache === null && state.cacheDirty;
                 state.setZoomLevel(initialZoom);
@@ -411,6 +605,7 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                     samplesPerChannel: sampleCount,
                     audioBufferBytes: sampleCount * scenario.channels * Float32Array.BYTES_PER_ELEMENT,
                     initialViewportSamplesPerPixel: initialSamplesPerPixel,
+                    initialVisibleSampleRange: { start: initialFirstRange.start, end: initialLastRange.end },
                     initialViewportCache: initialCacheStats,
                     canvas: { width, height: canvas.height },
                     cacheConstruction: {
@@ -423,6 +618,43 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                         warmups: 0,
                         cacheAfterDraw: coldDrawCacheStats,
                         ...summarize(coldDrawTimes),
+                    },
+                    warmMacroDraw: {
+                        includes: 'synchronous drawWaveform with the initial viewport chunks already cached',
+                        warmups: 0,
+                        ...summarize(warmDrawTimes),
+                    },
+                    profileStages: {
+                        visibleColumns: width * scenario.channels,
+                        perColumnSummary: {
+                            includes: 'production pixel-range mapping and summarizeCachedWaveformRange for every channel/column with chunks already cached; excludes Canvas calls',
+                            ...summarize(columnSummaryTimes),
+                            checksum: columnSummaryChecksum,
+                        },
+                        canvasCommandCounts: {
+                            includes: 'diagnostic counted draw; wrappers count calls but this draw is not timed',
+                            commands: canvasCommandCounts,
+                        },
+                    },
+                    cachedZoomRedraw: {
+                        includes: 'zoom to the existing 512-samples-per-pixel macro view at scroll zero, entirely inside the initial cached region',
+                        samplesPerPixel: profileSamplesPerPixel,
+                        reusedColdDrawCache: cacheReusedAfterCachedZoom,
+                        cacheAfterView: cacheAfterCachedZoom,
+                        ...summarize(cachedZoomDrawTimes),
+                    },
+                    uncachedScrollRedraw: {
+                        includes: 'reset cache, draw the existing 512-samples-per-pixel view at scroll zero, then time scrolling to 45% of that view’s scroll range',
+                        samplesPerPixel: profileSamplesPerPixel,
+                        scrollOffset: uncachedScrollOffset,
+                        visibleSampleRange: {
+                            start: uncachedScrollFirstRange.start,
+                            end: uncachedScrollLastRange.end,
+                        },
+                        newlyCachedSamples: uncachedScrollNewSamples,
+                        newlyCachedChunks: uncachedScrollNewChunks,
+                        cold: summarize(uncachedScrollTimes),
+                        warmAtNewRegion: summarize(uncachedScrollWarmTimes),
                     },
                     resizeAndDraw: {
                         includes: 'alternate waveform container widths, backing canvas resize, scroll clamp, and synchronous draw',
@@ -468,6 +700,9 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                 channels: originalState.audioBuffer.numberOfChannels,
                 durationSeconds: originalState.audioBuffer.duration,
                 samplesPerChannel: originalState.audioBuffer.length,
+                samplesPerPixel: demoSamplesPerPixelMeasured,
+                canvas: demoCanvasDimensions,
+                visibleSampleRange: demoVisibleSampleRange,
                 cacheMemoryBytes: demoCacheMemoryBytes,
                 cachedSamples: demoCachedSamples,
                 cachedChunkCount: demoCachedChunkCount,
@@ -481,6 +716,23 @@ test('measures first waveform visibility, cache construction, and redraw costs',
                     includes: 'setAudioBuffer invalidation followed by synchronous drawWaveform initial-viewport chunk construction and canvas command submission',
                     warmups: 0,
                     ...summarize(demoColdDrawTimes),
+                },
+                warmMacroDraw: {
+                    includes: 'synchronous drawWaveform with the initial viewport chunks already cached',
+                    warmups: 0,
+                    ...summarize(demoWarmDrawTimes),
+                },
+                profileStages: {
+                    visibleColumns: demoVisibleColumns,
+                    perColumnSummary: {
+                        includes: 'production pixel-range mapping and summarizeCachedWaveformRange for every channel/column with chunks already cached; excludes Canvas calls',
+                        ...summarize(demoColumnSummaryTimes),
+                        checksum: demoColumnSummaryChecksum,
+                    },
+                    canvasCommandCounts: {
+                        includes: 'diagnostic counted draw; wrappers count calls but this draw is not timed',
+                        commands: demoCanvasCommandCounts,
+                    },
                 },
             },
             scenarios,
@@ -504,6 +756,18 @@ test('measures first waveform visibility, cache construction, and redraw costs',
         );
         expect(scenario.coldMacroDraw.cacheAfterDraw.cachedSamples).toBeGreaterThan(0);
         expect(scenario.redraws.views.every((view) => view.timedRedrawAddedSamples === 0)).toBe(true);
+        expect(scenario.warmMacroDraw.repetitions).toBe(21);
+        expect(scenario.profileStages.perColumnSummary.repetitions).toBe(7);
+        expect(scenario.profileStages.perColumnSummary.checksum).toBeGreaterThan(0);
+        expect(scenario.profileStages.canvasCommandCounts.commands.fillRect).toBeGreaterThan(0);
+        expect(scenario.cachedZoomRedraw.reusedColdDrawCache).toBe(true);
+        expect(scenario.cachedZoomRedraw.cacheAfterView.cachedSamples).toBe(
+            scenario.coldMacroDraw.cacheAfterDraw.cachedSamples,
+        );
+        expect(scenario.uncachedScrollRedraw.newlyCachedSamples.every((count) => count > 0)).toBe(true);
+        expect(scenario.uncachedScrollRedraw.newlyCachedChunks.every((count) => count > 0)).toBe(true);
+        expect(scenario.uncachedScrollRedraw.cold.repetitions).toBe(5);
+        expect(scenario.uncachedScrollRedraw.warmAtNewRegion.repetitions).toBe(5);
         expect(scenario.cacheConstruction.repetitions).toBe(7);
         expect(scenario.coldMacroDraw.repetitions).toBe(5);
         expect(scenario.resizeAndDraw.repetitions).toBe(21);
