@@ -63,16 +63,42 @@ function makePcm16Wave(sampleRate, durationSeconds, sampleValue) {
     return { wave, sampleCount };
 }
 
-async function readDownload(download) {
-    const stream = await download.createReadStream();
-    let contents = '';
-    for await (const chunk of stream) {
-        contents += chunk.toString();
+function makeStereoPcm16Wave(sampleRate, leftSamples, rightSamples) {
+    const sampleCount = leftSamples.length;
+    if (rightSamples.length !== sampleCount) throw new Error('Channel lengths must match');
+    const wave = Buffer.alloc(44 + sampleCount * 4);
+
+    wave.write('RIFF', 0);
+    wave.writeUInt32LE(wave.length - 8, 4);
+    wave.write('WAVE', 8);
+    wave.write('fmt ', 12);
+    wave.writeUInt32LE(16, 16);
+    wave.writeUInt16LE(1, 20);
+    wave.writeUInt16LE(2, 22);
+    wave.writeUInt32LE(sampleRate, 24);
+    wave.writeUInt32LE(sampleRate * 4, 28);
+    wave.writeUInt16LE(4, 32);
+    wave.writeUInt16LE(16, 34);
+    wave.write('data', 36);
+    wave.writeUInt32LE(sampleCount * 4, 40);
+    for (let index = 0; index < sampleCount; index++) {
+        wave.writeInt16LE(leftSamples[index], 44 + index * 4);
+        wave.writeInt16LE(rightSamples[index], 46 + index * 4);
     }
-    return contents;
+
+    return { wave, sampleCount };
 }
 
-test('metadata-only project save and reopen warn about unavailable audio', async ({ page }) => {
+async function readDownload(download) {
+    const stream = await download.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) {
+        chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+}
+
+test('project save and fresh-page reopen preserves exact stereo audio samples', async ({ page, browser }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
@@ -82,7 +108,9 @@ test('metadata-only project save and reopen warn about unavailable audio', async
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         return state.audioCtx.sampleRate;
     });
-    const { wave, sampleCount } = makePcm16Wave(sampleRate, 0.1, 8192);
+    const leftSamples = [-16384, -8192, 0, 8192, 16384, 24576, -24576, 12345];
+    const rightSamples = [8192, -16384, 24576, -32768, 1, -1, 4096, -12345];
+    const { wave, sampleCount } = makeStereoPcm16Wave(sampleRate, leftSamples, rightSamples);
     const importChooserPromise = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Import Audio' }).click();
     const importChooser = await importChooserPromise;
@@ -99,55 +127,117 @@ test('metadata-only project save and reopen warn about unavailable audio', async
             }),
         )
         .toBe(sampleCount);
-
-    const alertMessages = [];
-    page.on('dialog', async (dialog) => {
-        alertMessages.push(dialog.message());
-        await dialog.accept();
+    const expectedChannels = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) => Array.from(state.audioBuffer.getChannelData(channel)));
     });
+    const importedMediaId = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getProject().tracks[0].mediaId;
+    });
+    expect(importedMediaId).toBe('media-track-1');
 
     await page.evaluate(async () => {
         const project = await import('/src/ts/project.ts');
-        project.newProject('Round Trip Project');
+        project.newProject('Audio Round Trip');
         project.updateTrackProperties('track-1', { startOffset: 2.5 });
     });
     const downloadPromise = page.waitForEvent('download');
     await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
     const download = await downloadPromise;
-    const savedProjectText = await readDownload(download);
-    const savedProject = JSON.parse(savedProjectText);
-    expect(savedProject.project.title).toBe('Round Trip Project');
-    expect(savedProject.project.tracks[0].startOffset).toBe(2.5);
-    expect(savedProject.project.tracks[0]).not.toHaveProperty('audioBuffer');
+    const savedProjectBytes = await readDownload(download);
+    expect(savedProjectBytes.subarray(0, 8)).toEqual(Buffer.from('NDWPROJ\0'));
+    expect(savedProjectBytes.readUInt32LE(8)).toBe(1);
 
+    const reopenedPage = await browser.newPage();
+    await reopenedPage.goto('/');
+    await reopenedPage.getByRole('button', { name: 'Continue Session' }).click();
+    await reopenedPage.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await reopenedPage.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const openChooserPromise = reopenedPage.waitForEvent('filechooser');
+    await reopenedPage.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const openChooser = await openChooserPromise;
+    await openChooser.setFiles({
+        name: 'audio-round-trip.needle',
+        mimeType: 'application/octet-stream',
+        buffer: savedProjectBytes,
+    });
+
+    await expect
+        .poll(() =>
+            reopenedPage.evaluate(async () => {
+                const project = await import('/src/ts/project.ts');
+                return project.getProject().title;
+            }),
+        )
+        .toBe('Audio Round Trip');
+
+    const restored = await reopenedPage.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            project: project.getProject(),
+            sampleRate: state.audioBuffer?.sampleRate,
+            channelData: state.audioBuffer ? Array.from({ length: state.audioBuffer.numberOfChannels }, (_, channel) => Array.from(state.audioBuffer.getChannelData(channel))) : null,
+        };
+    });
+    expect(restored.project.tracks[0].mediaId).toBe('media-track-1');
+    expect(restored.project.tracks[0].startOffset).toBe(2.5);
+    expect(restored.sampleRate).toBe(sampleRate);
+    expect(restored.channelData).toEqual(expectedChannels);
+    await reopenedPage.close();
+});
+
+test('legacy metadata projects still load and clear stale audio', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const sampleRate = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return state.audioCtx.sampleRate;
+    });
+    const { wave, sampleCount } = makePcm16Wave(sampleRate, 0.1, 8192);
+    const importChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const importChooser = await importChooserPromise;
+    await importChooser.setFiles({ name: 'legacy-source.wav', mimeType: 'audio/wav', buffer: wave });
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioBuffer?.length ?? 0;
+            }),
+        )
+        .toBe(sampleCount);
+
+    const legacyProject = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        project.newProject('Legacy Metadata Project');
+        project.updateTrackProperties('track-1', { startOffset: 2.5 });
+        return structuredClone(project.getProject());
+    });
     await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
-        const unrelatedBuffer = state.audioCtx.createBuffer(1, state.audioCtx.sampleRate * 2, state.audioCtx.sampleRate);
-        unrelatedBuffer.getChannelData(0).fill(0.75);
-        state.setAudioBuffer(unrelatedBuffer);
         state.setTrackStartOffset(9);
         state.setUndoHistory([]);
         state.setRedoHistory([]);
     });
-    await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
-    await page.evaluate(async () => {
-        const state = await import('/src/ts/main-page/track-waveform/state.ts');
-        const source = state.audioSource;
-        const originalStop = source.stop.bind(source);
-        window.__projectLoadSourceStopCalls = 0;
-        source.stop = (...args) => {
-            window.__projectLoadSourceStopCalls++;
-            return originalStop(...args);
-        };
+
+    const messages = [];
+    page.on('dialog', async (dialog) => {
+        messages.push(dialog.message());
+        await dialog.accept();
     });
-    const openChooserPromise = page.waitForEvent('filechooser');
+    const chooserPromise = page.waitForEvent('filechooser');
     await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
-    const openChooser = await openChooserPromise;
-    await openChooser.setFiles({
-        name: 'round-trip-project.needle',
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
+        name: 'legacy-project.needle',
         mimeType: 'application/json',
-        buffer: Buffer.from(savedProjectText),
+        buffer: Buffer.from(JSON.stringify({ needleDawVersion: '1.0.0', project: legacyProject })),
     });
 
     await expect
@@ -157,32 +247,105 @@ test('metadata-only project save and reopen warn about unavailable audio', async
                 return project.getProject().title;
             }),
         )
-        .toBe('Round Trip Project');
-    await expect(page.locator('input[name="project-file"]')).toHaveCount(0);
-
-    const stateAfterOpen = await page.evaluate(async () => {
-        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        .toBe('Legacy Metadata Project');
+    const result = await page.evaluate(async () => {
         const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
         return {
+            project: project.getProject(),
             audioBuffer: state.audioBuffer,
-            isPlaying: state.isPlaying,
-            playbackStatus: state.playbackStatus,
             trackStartOffset: state.trackStartOffset,
-            pauseTime: state.pauseTime,
             undoCount: state.undoHistory.length,
             redoCount: state.redoHistory.length,
-            sourceStopCalls: window.__projectLoadSourceStopCalls,
-            project: project.getProject(),
         };
     });
-    expect(stateAfterOpen.audioBuffer).toBeNull();
-    expect(stateAfterOpen.isPlaying).toBe(false);
-    expect(stateAfterOpen.playbackStatus).toBe('stopped');
-    expect(stateAfterOpen.sourceStopCalls).toBe(1);
-    expect(stateAfterOpen.trackStartOffset).toBe(0);
-    expect(stateAfterOpen.pauseTime).toBe(0);
-    expect(stateAfterOpen.undoCount).toBe(0);
-    expect(stateAfterOpen.redoCount).toBe(0);
-    expect(stateAfterOpen.project.tracks[0]).toMatchObject({ id: 'track-1', startOffset: 2.5 });
-    expect(alertMessages).toEqual(['Project export contains metadata only; audio samples are not included. Import the source audio after opening this project.', 'Project metadata loaded, but audio samples are not included. Import the source audio to continue.']);
+    expect(result.project.tracks[0].startOffset).toBe(2.5);
+    expect(result.audioBuffer).toBeNull();
+    expect(result.trackStartOffset).toBe(0);
+    expect(result.undoCount).toBe(0);
+    expect(result.redoCount).toBe(0);
+    expect(messages).toEqual(['Project loaded without audio samples. Import the source audio to continue.']);
+});
+
+test('truncated and unsupported project files preserve the active project and audio', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const sampleRate = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return state.audioCtx.sampleRate;
+    });
+    const { wave, sampleCount } = makePcm16Wave(sampleRate, 0.1, 8192);
+    const importChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const importChooser = await importChooserPromise;
+    await importChooser.setFiles({ name: 'active-source.wav', mimeType: 'audio/wav', buffer: wave });
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioBuffer?.length ?? 0;
+            }),
+        )
+        .toBe(sampleCount);
+    const original = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Keep Active Project');
+        project.updateTrackProperties('track-1', { startOffset: 3.25 });
+        project.associatePrimaryTrackWithAudio();
+        return {
+            project: structuredClone(project.getProject()),
+            samples: Array.from(state.audioBuffer.getChannelData(0)),
+        };
+    });
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const validProjectFile = await readDownload(await downloadPromise);
+    const truncatedPayload = Buffer.from(validProjectFile.subarray(0, validProjectFile.length - 1));
+    const unsupportedVersion = Buffer.from(validProjectFile);
+    unsupportedVersion.writeUInt32LE(2, 8);
+    const mismatchedMediaReference = Buffer.from(validProjectFile);
+    const mediaIdMarker = Buffer.from('"mediaId":"media-track-1"');
+    const mediaIdOffset = mismatchedMediaReference.indexOf(mediaIdMarker, 16);
+    expect(mediaIdOffset).toBeGreaterThan(16);
+    mismatchedMediaReference[mediaIdOffset + mediaIdMarker.length - 2] = '2'.charCodeAt(0);
+    const invalidFiles = [
+        { name: 'truncated.needle', buffer: Buffer.from('NDWPROJ\0') },
+        { name: 'truncated-payload.needle', buffer: truncatedPayload },
+        { name: 'missing-media-reference.needle', buffer: mismatchedMediaReference },
+        { name: 'unsupported-version.needle', buffer: unsupportedVersion },
+    ];
+    const messages = [];
+    page.on('dialog', async (dialog) => {
+        messages.push(dialog.message());
+        await dialog.accept();
+    });
+
+    for (const invalidFile of invalidFiles) {
+        const chooserPromise = page.waitForEvent('filechooser');
+        await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+        const chooser = await chooserPromise;
+        await chooser.setFiles({
+            name: invalidFile.name,
+            mimeType: 'application/octet-stream',
+            buffer: invalidFile.buffer,
+        });
+        await expect(page.locator('input[name="project-file"]')).toHaveCount(0);
+
+        const current = await page.evaluate(async () => {
+            const project = await import('/src/ts/project.ts');
+            const state = await import('/src/ts/main-page/track-waveform/state.ts');
+            return {
+                project: project.getProject(),
+                samples: Array.from(state.audioBuffer.getChannelData(0)),
+            };
+        });
+        expect(current.project).toEqual(original.project);
+        expect(current.samples).toEqual(original.samples);
+    }
+    expect(messages).toEqual(Array(4).fill('Failed to load project file.'));
 });

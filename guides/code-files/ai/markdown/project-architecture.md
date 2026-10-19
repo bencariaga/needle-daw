@@ -13,7 +13,7 @@
 - [`src/ts/project.ts`](../../../../src/ts/project.ts) owns `ProjectModel`/`TrackModel`, track metadata, local-storage persistence, `.needle` JSON import/export, and mixdown.
 - [`src/components/organisms/main/DawMain.tsx`](../../../../src/components/organisms/main/DawMain.tsx) renders track rows, but currently attaches the global waveform canvas only to the first row (`index === 0`). Later rows display metadata placeholders; the project model and mixdown support do not establish independent waveform editing or per-track audio routing.
 - [`src/components/molecules/main/TrackWaveform.tsx`](../../../../src/components/molecules/main/TrackWaveform.tsx) mounts the waveform manager. The active waveform engine in [`src/ts/main-page/track-waveform/`](../../../../src/ts/main-page/track-waveform/) uses module-level global audio and view state, so it represents one active `AudioBuffer`, not one canvas/state instance per project track.
-- `TrackModel.audioBuffer` is optional and is deliberately omitted from project JSON/local-storage serialization. A saved project file therefore does not embed its audio samples.
+- `TrackModel.audioBuffer` is optional and remains transient; local storage stores metadata only. Versioned `.needle` files embed the current global waveform buffer and associate it with the first rendered track through `mediaId`.
 
 ## Audio lifecycle and editing
 
@@ -24,20 +24,23 @@
 
 ## Current project persistence contract
 
-The currently supported `.needle` and browser-reload contract is **metadata only**, not audio recovery:
+The `.needle` file format embeds the active waveform audio in a versioned binary container. Browser local storage remains metadata-only:
 
 | Capability | Current behavior | Limitation |
 |---|---|---|
-| Project metadata | Project model fields and track metadata are written to `needle.project.current` on project changes and exported in the `.needle` JSON wrapper (`needleDawVersion: "1.0.0"`, `savedAt`, `project`). | Local-storage write errors are ignored; a browser download does not prove that a user retained the file. |
-| Track layout | Track order, IDs, names, gain/pan/mute/solo/collapse flags, selection, and per-track `startOffset` are serialized. | Only the first project row displays the global waveform; per-track audio routing/editing and restoring a track offset into global waveform state are not established. |
-| Audio samples and ownership | Neither local storage nor `.needle` stores `AudioBuffer` samples or a media reference. Audio import sets the global waveform buffer; it does not attach that buffer to the selected `TrackModel`. | Imported or edited audio cannot be recovered from the project file after reload. |
-| Opening projects | Raw project JSON and the `.needle` wrapper are accepted; non-empty track arrays load metadata. Since audio is not embedded, opening clears the prior global audio buffer and audio-dependent selection/playhead/history state, and informs the user to import audio. | The source audio must be manually imported; no track-to-source relinking is implemented. |
-| Reload recovery | The latest metadata is read from local storage when the project module initializes. | Audio, waveform selection, playhead, zoom/scroll, and undo/redo do not recover as project state; this is not crash recovery. |
-| Invalid or missing data | Empty track arrays are rejected without replacing the active project; parse/read failures display an alert. A valid metadata-only file prompts that audio is absent. | Validation is not a complete project schema/version check; the loader currently ignores the wrapper version. Local-storage parse fallback and persistence failures are silent. |
+| Project metadata | Track/project metadata remains in `needle.project.current`; `.needle` embeds a project snapshot in the v1 manifest. | Local-storage write failures remain ignored; a browser download event does not prove that a user retained the file. |
+| Track layout and media ownership | Track layout and properties are serialized. The active buffer is associated with the first waveform-rendered track using its stable `mediaId`. | Only the first row owns audio in this format; other rows remain metadata placeholders, not independent audio tracks. |
+| Audio samples | `.needle` v1 stores the current decoded `AudioBuffer` samples as channel-planar little-endian Float32 values. This includes edits reflected in the active buffer; it does not preserve original source-file bytes. | Files are limited to 512 MiB; serialization/opening temporarily require the file bytes and decoded buffer in memory. |
+| Opening projects | V1 files validate and reconstruct the buffer before replacing active project/audio state. Legacy raw JSON and JSON wrappers remain readable as metadata-only projects; these clear stale audio and warn that audio is absent. | Selection, playhead, zoom/scroll, and undo/redo remain transient. Browser local-storage reload is not audio recovery or crash recovery. |
+| Invalid or missing data | Empty-track metadata, malformed/truncated containers, unsupported versions, invalid media dimensions/references, and over-limit files are rejected without replacing the active project or buffer. | The current file schema is deliberately limited to one embedded audio payload associated with the primary waveform track. |
 
-### Media-format direction
+### `.needle` v1 binary layout and boundaries
 
-For a future portable project contract, prefer a versioned project container with audio embedded as binary media alongside metadata. Browser file handles or external paths can be unavailable, permission-bound, moved, or renamed, so references alone do not provide reliable portability or recovery. Embedding increases project size and memory/processing cost; putting samples in local storage or base64 JSON would also amplify quota and serialization costs. A binary container can avoid base64 overhead, but requires a deliberate format and migration strategy. This is a recommendation, not an implemented capability: until that work exists, `.needle` is explicitly metadata-only and users must retain/re-import their source audio.
+The fixed 16-byte header contains the 8-byte magic `NDWPROJ\0`, a little-endian uint32 format version (`1`), and a little-endian uint32 UTF-8 manifest length. The manifest contains project metadata and media metadata (`mediaId`, channel count, sample rate, frame count, `float32le-planar` encoding, payload-relative byte offset, and byte length). The remaining bytes are channel-planar IEEE-754 Float32 samples encoded explicitly little-endian.
+
+The reader validates the header/version, manifest/schema, unique track IDs, first-track media association, channel/sample-rate/frame constraints, payload bounds, exact media length, and the 512 MiB file-size cap before allocating the `AudioBuffer`. It reconstructs all samples before stopping playback or committing project state. Unsupported versions and malformed files report an error and preserve the current project/audio. Project save builds the complete file before initiating a browser download; the browser cannot confirm durable user retention.
+
+This is a single-active-waveform persistence slice, not multitrack media routing. External-media relinking, autosave/recovery, editing history, and transient UI-state persistence are not included. Legacy JSON project files remain readable as metadata-only projects and continue to warn when audio must be re-imported.
 
 ## Timeline and waveform rendering
 
@@ -49,7 +52,7 @@ For a future portable project contract, prefer a versioned project container wit
 ## Implemented, partial, and not established
 
 - **Source-confirmed:** a single active decoded buffer can be loaded/imported, edited, played, and drawn to the first waveform row; project metadata supports multiple rows and mixdown.
-- **Partial:** later project rows are UI placeholders rather than independent waveform editors. Project serialization omits audio data.
+- **Partial:** later project rows are UI placeholders rather than independent waveform editors. Browser local storage does not restore audio; `.needle` file persistence currently supports only the active waveform buffer on the primary row.
 - **Not established by this document:** browser-level correctness for arbitrary imported formats, all channel counts, long recordings, effects monitoring, and project round trips. Run task-specific checks before making those claims.
 
 ## When to update

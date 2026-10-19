@@ -11,6 +11,7 @@
 import { stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { resizeCanvas } from '@/ts/main-page/track-waveform/renderer';
+import { associatePrimaryTrackWithAudio } from '@/ts/project';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 let audioPickerSequence = 0;
@@ -60,6 +61,7 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
             state.setAudioBuffer(buffer);
             state.setPauseTime(0);
             state.setPlaybackStatus('stopped');
+            associatePrimaryTrackWithAudio();
             state.setSelectionStart(0);
             state.setSelectionEnd(0);
             state.setScrollOffset(0);
