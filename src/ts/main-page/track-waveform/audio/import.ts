@@ -14,6 +14,7 @@ import { resizeCanvas } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 let audioPickerSequence = 0;
+let audioImportSequence = 0;
 
 /**
  * Open a native file picker and decode the chosen audio file into the
@@ -39,17 +40,21 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
             return;
         }
 
+        const importSequence = ++audioImportSequence;
+
         try {
             onLoadingStatus?.(true);
-
-            // Stop any in-progress playback before replacing the buffer
-            if (state.isPlaying || state.isFadingOut) stop(true);
 
             initAudio();
             if (!state.audioCtx) throw new Error('AudioContext not available');
 
             const arrayBuffer = await file.arrayBuffer();
+            if (importSequence !== audioImportSequence) return;
             const buffer = await state.audioCtx.decodeAudioData(arrayBuffer);
+            if (importSequence !== audioImportSequence) return;
+
+            // Keep the current playback intact unless the replacement decoded successfully.
+            if (state.isPlaying || state.isFadingOut) stop(true);
 
             state.setTrackStartOffset(0);
             state.setAudioBuffer(buffer);
@@ -67,8 +72,11 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
             window.dispatchEvent(new CustomEvent('audio-loaded'));
         } catch (error) {
             console.error('Failed to import audio file:', error instanceof Error ? error.message : error);
+            if (importSequence === audioImportSequence) {
+                window.alert('Unable to import audio. Please choose a supported audio file and try again.');
+            }
         } finally {
-            onLoadingStatus?.(false);
+            if (importSequence === audioImportSequence) onLoadingStatus?.(false);
             removeInput();
         }
     };

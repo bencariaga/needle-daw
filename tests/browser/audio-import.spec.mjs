@@ -87,3 +87,258 @@ test('importing audio resets the replaced clip offset and displays the decoded s
     });
     expect(importedAudio.sample).toBeCloseTo(0.25, 4);
 });
+
+test('failed import preserves the playing audio and reports a user-facing error', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const buffer = state.audioBuffer;
+        const historyEntry = {
+            buffer,
+            selectionStart: 0.5,
+            selectionEnd: 0.75,
+            pauseTime: 0.25,
+            trackStartOffset: 1.25,
+        };
+        const source = state.audioSource;
+        const originalStop = source.stop.bind(source);
+        window.__failedImportStopCalls = 0;
+        source.stop = (...args) => {
+            window.__failedImportStopCalls++;
+            return originalStop(...args);
+        };
+
+        state.setTrackStartOffset(1.25);
+        state.setSelectionStart(1.5);
+        state.setSelectionEnd(2.25);
+        state.setPauseTime(0.375);
+        state.setScrollOffset(12);
+        state.setUndoHistory([historyEntry]);
+        state.setRedoHistory([historyEntry]);
+        window.__failedImportBaseline = {
+            buffer,
+            source,
+            sample: buffer.getChannelData(0)[1234],
+            selection: [state.selectionStart, state.selectionEnd],
+            pauseTime: state.pauseTime,
+            scrollOffset: state.scrollOffset,
+            trackStartOffset: state.trackStartOffset,
+            undoHistory: [...state.undoHistory],
+            redoHistory: [...state.redoHistory],
+        };
+    });
+
+    const dialogPromise = page.waitForEvent('dialog', { timeout: 2000 }).catch(() => null);
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const fileChooser = await fileChooserPromise;
+    await fileChooser.setFiles({
+        name: 'invalid-audio.wav',
+        mimeType: 'audio/wav',
+        buffer: Buffer.from('not an audio file'),
+    });
+    const dialog = await Promise.race([
+        dialogPromise,
+        page
+            .locator('input[name="audio-file"]')
+            .waitFor({ state: 'detached' })
+            .then(() => null),
+    ]);
+    const dialogMessage = dialog?.message() ?? null;
+    await dialog?.accept();
+
+    const afterFailure = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const baseline = window.__failedImportBaseline;
+        return {
+            sameBuffer: state.audioBuffer === baseline.buffer,
+            sameSource: state.audioSource === baseline.source,
+            sample: state.audioBuffer.getChannelData(0)[1234],
+            selection: [state.selectionStart, state.selectionEnd],
+            pauseTime: state.pauseTime,
+            scrollOffset: state.scrollOffset,
+            trackStartOffset: state.trackStartOffset,
+            undoHistory: state.undoHistory,
+            redoHistory: state.redoHistory,
+            isPlaying: state.isPlaying,
+            isFadingOut: state.isFadingOut,
+            playbackStatus: state.playbackStatus,
+            sourceStopCalls: window.__failedImportStopCalls,
+        };
+    });
+
+    expect(afterFailure).toMatchObject({
+        sameBuffer: true,
+        sameSource: true,
+        sample: await page.evaluate(() => window.__failedImportBaseline.sample),
+        selection: [1.5, 2.25],
+        pauseTime: 0.375,
+        scrollOffset: 12,
+        trackStartOffset: 1.25,
+        isPlaying: true,
+        isFadingOut: false,
+        playbackStatus: 'playing',
+        sourceStopCalls: 0,
+    });
+    expect(afterFailure.undoHistory).toEqual([
+        {
+            buffer: expect.any(Object),
+            selectionStart: 0.5,
+            selectionEnd: 0.75,
+            pauseTime: 0.25,
+            trackStartOffset: 1.25,
+        },
+    ]);
+    expect(afterFailure.redoHistory).toEqual(afterFailure.undoHistory);
+    expect(dialogMessage).toBe('Unable to import audio. Please choose a supported audio file and try again.');
+
+    await page.getByRole('button', { name: 'Pause' }).click();
+});
+
+test('the newest selected import wins when decoding completes out of order', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        window.__importDecodeRequests = [];
+        state.audioCtx.decodeAudioData = (data) =>
+            new Promise((resolve, reject) => {
+                window.__importDecodeRequests.push({
+                    marker: new Uint8Array(data)[0],
+                    resolve,
+                    reject,
+                });
+            });
+    });
+
+    const selectFile = async (marker) => {
+        const fileChooserPromise = page.waitForEvent('filechooser');
+        await page.getByRole('button', { name: 'Import Audio' }).click();
+        const fileChooser = await fileChooserPromise;
+        await fileChooser.setFiles({
+            name: `controlled-${marker}.wav`,
+            mimeType: 'audio/wav',
+            buffer: Buffer.from([marker]),
+        });
+        await page.waitForFunction((expectedCount) => window.__importDecodeRequests.length === expectedCount, marker === 1 ? 1 : 2);
+    };
+
+    await selectFile(1);
+    await selectFile(2);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const buffer = state.audioCtx.createBuffer(1, 800, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).fill(0.75);
+        window.__importDecodeRequests[1].resolve(buffer);
+    });
+    await page.waitForFunction(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioBuffer?.length === 800);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const buffer = state.audioCtx.createBuffer(1, 400, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).fill(0.25);
+        window.__importDecodeRequests[0].resolve(buffer);
+    });
+    await page.waitForFunction(() => document.querySelectorAll('input[name="audio-file"]').length === 0);
+
+    const finalBuffer = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            length: state.audioBuffer.length,
+            sample: state.audioBuffer.getChannelData(0)[0],
+        };
+    });
+    expect(finalBuffer).toEqual({ length: 800, sample: 0.75 });
+});
+
+test('cancelling audio import preserves the current state without reporting an error', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const historyEntry = {
+            buffer: state.audioBuffer,
+            selectionStart: 0.5,
+            selectionEnd: 0.75,
+            pauseTime: 0.25,
+            trackStartOffset: 1.25,
+        };
+        state.setTrackStartOffset(1.25);
+        state.setSelectionStart(0.5);
+        state.setSelectionEnd(0.75);
+        state.setPauseTime(0.25);
+        state.setScrollOffset(12);
+        state.setUndoHistory([historyEntry]);
+        state.setRedoHistory([historyEntry]);
+        window.__cancelImportBaseline = {
+            buffer: state.audioBuffer,
+            selection: [state.selectionStart, state.selectionEnd],
+            pauseTime: state.pauseTime,
+            scrollOffset: state.scrollOffset,
+            trackStartOffset: state.trackStartOffset,
+            undoHistory: [...state.undoHistory],
+            redoHistory: [...state.redoHistory],
+        };
+        window.__cancelImportAlertCount = 0;
+        window.__cancelImportErrorCount = 0;
+        window.__cancelImportOriginalClick = HTMLInputElement.prototype.click;
+        window.__cancelImportOriginalAlert = window.alert;
+        window.__cancelImportOriginalConsoleError = console.error;
+        HTMLInputElement.prototype.click = function () {
+            this.dispatchEvent(new Event('cancel'));
+        };
+        window.alert = () => {
+            window.__cancelImportAlertCount++;
+        };
+        console.error = () => {
+            window.__cancelImportErrorCount++;
+        };
+    });
+
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const cancellationResult = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const baseline = window.__cancelImportBaseline;
+        HTMLInputElement.prototype.click = window.__cancelImportOriginalClick;
+        window.alert = window.__cancelImportOriginalAlert;
+        console.error = window.__cancelImportOriginalConsoleError;
+        return {
+            sameBuffer: state.audioBuffer === baseline.buffer,
+            selection: [state.selectionStart, state.selectionEnd],
+            pauseTime: state.pauseTime,
+            scrollOffset: state.scrollOffset,
+            trackStartOffset: state.trackStartOffset,
+            undoHistory: state.undoHistory,
+            redoHistory: state.redoHistory,
+            alertCount: window.__cancelImportAlertCount,
+            errorCount: window.__cancelImportErrorCount,
+            remainingPickers: document.querySelectorAll('input[name="audio-file"]').length,
+        };
+    });
+
+    expect(cancellationResult).toMatchObject({
+        sameBuffer: true,
+        selection: [0.5, 0.75],
+        pauseTime: 0.25,
+        scrollOffset: 12,
+        trackStartOffset: 1.25,
+        alertCount: 0,
+        errorCount: 0,
+        remainingPickers: 0,
+    });
+    expect(cancellationResult.undoHistory).toEqual(cancellationResult.redoHistory);
+});
