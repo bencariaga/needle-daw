@@ -14,6 +14,16 @@ export interface ChannelCache extends WaveformCacheLevel {
     coarse: WaveformCacheLevel;
 }
 
+export interface CachedWaveformChunk {
+    samples: Float32Array;
+    cache: ChannelCache;
+}
+
+export interface ChannelWaveformCache {
+    sourceSamples: Float32Array;
+    chunks: Map<number, CachedWaveformChunk>;
+}
+
 export interface WaveformSummary {
     min: number;
     max: number;
@@ -21,6 +31,10 @@ export interface WaveformSummary {
     count: number;
     clippedMin: number;
     clippedMax: number;
+}
+
+export function createChannelWaveformCache(samples: Float32Array): ChannelWaveformCache {
+    return { sourceSamples: samples, chunks: new Map() };
 }
 
 function createCacheLevel(blockCount: number): WaveformCacheLevel {
@@ -139,6 +153,104 @@ export function buildChannelCache(samples: Float32Array): ChannelCache {
     }
 
     return { ...fine, coarse };
+}
+
+export function ensureWaveformRangeCached(
+    samples: Float32Array,
+    cache: ChannelWaveformCache,
+    start: number,
+    end: number,
+): number {
+    if (cache.sourceSamples !== samples) {
+        cache.sourceSamples = samples;
+        cache.chunks.clear();
+    }
+
+    if (!Number.isFinite(start) || !Number.isFinite(end) || samples.length === 0) return 0;
+
+    const sampleStart = Math.max(0, Math.min(samples.length, Math.ceil(start)));
+    const sampleEnd = Math.max(sampleStart, Math.min(samples.length, Math.ceil(end)));
+    let sampleIndex = sampleStart;
+    let newlyCachedSamples = 0;
+
+    while (sampleIndex < sampleEnd) {
+        const chunkIndex = Math.floor(sampleIndex / WAVEFORM_COARSE_BLOCK_SIZE);
+        const chunkStart = chunkIndex * WAVEFORM_COARSE_BLOCK_SIZE;
+        const chunkEnd = Math.min(chunkStart + WAVEFORM_COARSE_BLOCK_SIZE, samples.length);
+
+        if (!cache.chunks.has(chunkIndex)) {
+            const chunkSamples = samples.subarray(chunkStart, chunkEnd);
+            cache.chunks.set(chunkIndex, {
+                samples: chunkSamples,
+                cache: buildChannelCache(chunkSamples),
+            });
+            newlyCachedSamples += chunkSamples.length;
+        }
+
+        sampleIndex = Math.min(sampleEnd, chunkEnd);
+    }
+
+    return newlyCachedSamples;
+}
+
+export function summarizeCachedWaveformRange(
+    samples: Float32Array,
+    cache: ChannelWaveformCache,
+    start: number,
+    end: number,
+    samplesPerPixel: number,
+): WaveformSummary {
+    const sampleStart = Math.max(0, Math.min(samples.length, Math.ceil(start)));
+    const sampleEnd = Math.max(sampleStart, Math.min(samples.length, Math.ceil(end)));
+    if (samplesPerPixel < WAVEFORM_FINE_BLOCK_SIZE) {
+        return summarizeRawSamples(samples, sampleStart, sampleEnd);
+    }
+
+    ensureWaveformRangeCached(samples, cache, sampleStart, sampleEnd);
+
+    let min = Infinity;
+    let max = -Infinity;
+    let clippedMin = Infinity;
+    let clippedMax = -Infinity;
+    let squareSum = 0;
+    let count = 0;
+    let sampleIndex = sampleStart;
+
+    while (sampleIndex < sampleEnd) {
+        const chunkIndex = Math.floor(sampleIndex / WAVEFORM_COARSE_BLOCK_SIZE);
+        const chunkStart = chunkIndex * WAVEFORM_COARSE_BLOCK_SIZE;
+        const chunk = cache.chunks.get(chunkIndex);
+        if (!chunk) throw new Error(`Waveform cache chunk ${chunkIndex} was not initialized`);
+
+        const chunkEnd = Math.min(sampleEnd, chunkStart + chunk.samples.length);
+        const summary = summarizeWaveformRange(
+            chunk.samples,
+            chunk.cache,
+            sampleIndex - chunkStart,
+            chunkEnd - chunkStart,
+            samplesPerPixel,
+        );
+
+        if (summary.count > 0) {
+            min = Math.min(min, summary.min);
+            max = Math.max(max, summary.max);
+            squareSum += summary.rms ** 2 * summary.count;
+            count += summary.count;
+            clippedMin = Math.min(clippedMin, summary.clippedMin);
+            clippedMax = Math.max(clippedMax, summary.clippedMax);
+        }
+
+        sampleIndex = chunkEnd;
+    }
+
+    return {
+        min: count > 0 ? min : 0,
+        max: count > 0 ? max : 0,
+        rms: count > 0 ? Math.sqrt(squareSum / count) : 0,
+        count,
+        clippedMin,
+        clippedMax,
+    };
 }
 
 export function getPixelSampleRange(

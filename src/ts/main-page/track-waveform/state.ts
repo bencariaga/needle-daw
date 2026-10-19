@@ -1,5 +1,5 @@
 import { readStorage, STORAGE_KEYS, writeStorage } from '@/ts/storage';
-import type { ChannelCache } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
+import type { ChannelWaveformCache } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
 
 // Audio context / nodes
 export let audioCtx: AudioContext | null = null;
@@ -61,11 +61,11 @@ export let ctx: CanvasRenderingContext2D | null = null;
 export let containerElement: HTMLDivElement | null = null;
 
 // ---------------------------------------------------------------------------
-// Per-channel sample summaries, reused at every zoom level and invalidated
-// only when the source AudioBuffer changes.
+// Per-channel summaries for requested macro-view chunks; replacement buffers
+// invalidate them, while zoom and scroll preserve already-built chunks.
 // ---------------------------------------------------------------------------
 
-export let waveformCache: ChannelCache[] | null = null;
+export let waveformCache: ChannelWaveformCache[] | null = null;
 export let cacheDirty = true; // true → cache must be rebuilt before next draw
 
 // rAF throttle flag: true while a draw is already scheduled
@@ -136,7 +136,7 @@ export const setChannelSplitRatio = (val: number) => {
 export const setCanvasInstance = (val: HTMLCanvasElement | null) => (canvasInstance = val);
 export const setCtx = (val: CanvasRenderingContext2D | null) => (ctx = val);
 export const setContainerElement = (val: HTMLDivElement | null) => (containerElement = val);
-export const setWaveformCache = (val: ChannelCache[] | null) => (waveformCache = val);
+export const setWaveformCache = (val: ChannelWaveformCache[] | null) => (waveformCache = val);
 export const setCacheDirty = (val: boolean) => (cacheDirty = val);
 export const setRafPending = (val: boolean) => (rafPending = val);
 export const setWaveformFrameId = (val: number) => (waveformFrameId = val);

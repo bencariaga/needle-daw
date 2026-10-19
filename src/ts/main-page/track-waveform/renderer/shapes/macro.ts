@@ -1,15 +1,12 @@
 /**
  * macro.ts – zoomed-out waveform renderer (samplesPerPixel > 1)
  *
- * Performance strategy (Audacity WaveDataCache pattern):
- *   • Cache 512-sample and 65536-sample min/max/RMS summaries once per buffer.
- *   • Zoomed-out frames combine cached full blocks and inspect raw samples only
- *     at block boundaries; closer views read the original samples directly.
+ * Cache fixed-size sample chunks on demand and reuse their summaries across views.
  */
 
 import type { WaveformDrawParams } from '@/ts/main-page/track-waveform/renderer/shapes/micro';
-import { buildChannelCache, getPixelSampleRange, sampleToCanvasY, summarizeWaveformRange } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
-import type { ChannelCache } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
+import { createChannelWaveformCache, getPixelSampleRange, sampleToCanvasY, summarizeCachedWaveformRange } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
+import type { ChannelWaveformCache } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 function ensureCache(numChannels: number): void {
@@ -21,9 +18,9 @@ function ensureCache(numChannels: number): void {
         return;
     }
 
-    const caches: ChannelCache[] = [];
+    const caches: ChannelWaveformCache[] = [];
     for (let c = 0; c < numChannels; c++) {
-        caches.push(buildChannelCache(state.audioBuffer.getChannelData(c)));
+        caches.push(createChannelWaveformCache(state.audioBuffer.getChannelData(c)));
     }
 
     state.setWaveformCache(caches);
@@ -52,7 +49,7 @@ export function drawMacroDetailWaveform({ width, yOffset, channelHeight, amp, sa
         );
         if (startSample >= endSample) continue;
 
-        const summary = summarizeWaveformRange(channelData, cache, startSample, endSample, samplesPerPixel);
+        const summary = summarizeCachedWaveformRange(channelData, cache, startSample, endSample, samplesPerPixel);
         if (summary.count === 0) continue;
 
         const peakTop = sampleToCanvasY(summary.max, yOffset + amp, amp, yOffset, channelHeight);

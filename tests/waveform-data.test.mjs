@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     buildChannelCache,
+    createChannelWaveformCache,
+    ensureWaveformRangeCached,
     getPixelSampleRange,
     sampleToCanvasY,
+    summarizeCachedWaveformRange,
     summarizeWaveformRange,
     WAVEFORM_COARSE_BLOCK_SIZE,
     WAVEFORM_FINE_BLOCK_SIZE,
@@ -43,6 +46,10 @@ function summarizeRaw(samples, start, end) {
 function assertSummaryMatches(samples, cache, start, end, samplesPerPixel) {
     const actual = summarizeWaveformRange(samples, cache, start, end, samplesPerPixel);
     const expected = summarizeRaw(samples, start, end);
+    assertSummaryValuesMatch(actual, expected);
+}
+
+function assertSummaryValuesMatch(actual, expected) {
     assert.equal(actual.min, expected.min);
     assert.equal(actual.max, expected.max);
     assert.ok(Math.abs(actual.rms - expected.rms) < 1e-6);
@@ -119,6 +126,91 @@ test('fine, coarse, partial, and final cache blocks match raw-sample aggregation
     for (const [start, end, samplesPerPixel] of ranges) {
         assertSummaryMatches(samples, cache, start, end, samplesPerPixel);
     }
+});
+
+test('lazy waveform chunks build only requested ranges and reuse overlapping chunks', () => {
+    const length = WAVEFORM_COARSE_BLOCK_SIZE * 2 + 23;
+    const samples = new Float32Array(length);
+    for (let index = 0; index < samples.length; index++) {
+        samples[index] = ((index % 19) - 9) / 9;
+    }
+    samples[WAVEFORM_COARSE_BLOCK_SIZE - 2] = -1.5;
+    samples[WAVEFORM_COARSE_BLOCK_SIZE + 2] = 1.25;
+    samples[samples.length - 1] = -1.75;
+
+    const cache = createChannelWaveformCache(samples);
+    assert.equal(cache.chunks.size, 0);
+    assert.equal(ensureWaveformRangeCached(samples, cache, 10, 20), WAVEFORM_COARSE_BLOCK_SIZE);
+    assert.deepEqual([...cache.chunks.keys()], [0]);
+    assert.equal(ensureWaveformRangeCached(samples, cache, 20, 30), 0);
+
+    const crossingSummary = summarizeCachedWaveformRange(
+        samples,
+        cache,
+        WAVEFORM_COARSE_BLOCK_SIZE - WAVEFORM_FINE_BLOCK_SIZE,
+        WAVEFORM_COARSE_BLOCK_SIZE + WAVEFORM_FINE_BLOCK_SIZE,
+        WAVEFORM_COARSE_BLOCK_SIZE,
+    );
+    const crossingExpected = summarizeRaw(
+        samples,
+        WAVEFORM_COARSE_BLOCK_SIZE - WAVEFORM_FINE_BLOCK_SIZE,
+        WAVEFORM_COARSE_BLOCK_SIZE + WAVEFORM_FINE_BLOCK_SIZE,
+    );
+    assertSummaryValuesMatch(crossingSummary, crossingExpected);
+    assert.deepEqual([...cache.chunks.keys()], [0, 1]);
+
+    const finalSummary = summarizeCachedWaveformRange(
+        samples,
+        cache,
+        WAVEFORM_COARSE_BLOCK_SIZE * 2,
+        samples.length,
+        WAVEFORM_COARSE_BLOCK_SIZE,
+    );
+    assertSummaryValuesMatch(finalSummary, summarizeRaw(samples, WAVEFORM_COARSE_BLOCK_SIZE * 2, samples.length));
+    assert.equal(cache.chunks.get(2).samples.length, 23);
+    assert.deepEqual([...cache.chunks.keys()], [0, 1, 2]);
+});
+
+test('lazy waveform summaries match raw data for clipped, empty, and sub-summary ranges', () => {
+    const samples = new Float32Array([0.25, -0.5, 1.25, -1.5, 0]);
+    const cache = createChannelWaveformCache(samples);
+
+    assert.deepEqual(
+        summarizeCachedWaveformRange(samples, cache, -3, 5, 1),
+        summarizeRaw(samples, 0, samples.length),
+    );
+    assert.equal(cache.chunks.size, 0);
+    assert.deepEqual(
+        summarizeCachedWaveformRange(samples, cache, 2, 4, WAVEFORM_FINE_BLOCK_SIZE),
+        summarizeRaw(samples, 2, 4),
+    );
+    assert.equal(cache.chunks.size, 1);
+    assert.deepEqual(
+        summarizeCachedWaveformRange(samples, cache, 3, 3, WAVEFORM_FINE_BLOCK_SIZE),
+        { min: 0, max: 0, rms: 0, count: 0, clippedMin: Infinity, clippedMax: -Infinity },
+    );
+    assert.equal(ensureWaveformRangeCached(samples, cache, 100, 200), 0);
+});
+
+test('lazy waveform cache drops summaries when its channel sample source changes', () => {
+    const firstSamples = new Float32Array(WAVEFORM_COARSE_BLOCK_SIZE + 5).fill(0.25);
+    const secondSamples = new Float32Array(firstSamples.length).fill(-0.75);
+    const cache = createChannelWaveformCache(firstSamples);
+    summarizeCachedWaveformRange(firstSamples, cache, 0, WAVEFORM_FINE_BLOCK_SIZE, WAVEFORM_FINE_BLOCK_SIZE);
+    assert.deepEqual([...cache.chunks.keys()], [0]);
+
+    const summary = summarizeCachedWaveformRange(
+        secondSamples,
+        cache,
+        0,
+        WAVEFORM_FINE_BLOCK_SIZE,
+        WAVEFORM_FINE_BLOCK_SIZE,
+    );
+    assert.equal(summary.min, -0.75);
+    assert.equal(summary.max, -0.75);
+    assert.equal(summary.rms, 0.75);
+    assert.equal(cache.sourceSamples, secondSamples);
+    assert.deepEqual([...cache.chunks.keys()], [0]);
 });
 
 test('sample-to-canvas mapping bounds over-range values to the channel', () => {
