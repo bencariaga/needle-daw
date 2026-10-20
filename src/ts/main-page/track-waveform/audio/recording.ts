@@ -17,12 +17,15 @@ import * as state from '@/ts/main-page/track-waveform/state';
 let mediaStream: MediaStream | null = null;
 let scriptProcessorNode: ScriptProcessorNode | null = null;
 let mediaStreamSourceNode: MediaStreamAudioSourceNode | null = null;
+let silentGainNode: GainNode | null = null;
 let recordedLeftChunks: Float32Array[] = [];
 let recordedRightChunks: Float32Array[] = [];
 let recordingSampleRate = 44100;
+let discardedTakeAwaitingRecoveryNotice = false;
 
 window.addEventListener('audio-context-recovery-start', () => {
     if (!state.isRecording) return;
+    discardedTakeAwaitingRecoveryNotice = true;
     state.setIsRecording(false);
     state.setPlaybackStatus('stopped');
     cleanupRecordingResources();
@@ -30,6 +33,17 @@ window.addEventListener('audio-context-recovery-start', () => {
     recordedRightChunks = [];
     state.setStatusRightText('Audio closed during recording; the uncommitted take was discarded.');
     window.dispatchEvent(new CustomEvent('waveform-update'));
+});
+
+window.addEventListener('audio-context-recovered', () => {
+    if (!discardedTakeAwaitingRecoveryNotice) return;
+    discardedTakeAwaitingRecoveryNotice = false;
+    state.setStatusRightText('Recording interrupted; the uncommitted take was discarded. Audio output restored. Press Play to continue.');
+});
+
+window.addEventListener('audio-context-recovery-failed', () => {
+    if (!discardedTakeAwaitingRecoveryNotice) return;
+    state.setStatusRightText('Recording interrupted; the uncommitted take was discarded. Audio output could not be restored. Retry audio recovery.');
 });
 
 export async function startRecording(): Promise<void> {
@@ -76,10 +90,10 @@ export async function startRecording(): Promise<void> {
 
         mediaStreamSourceNode.connect(scriptProcessorNode);
         // Connect to destination via 0-gain to keep script processor processing
-        const silentGain = state.audioCtx.createGain();
-        silentGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
-        scriptProcessorNode.connect(silentGain);
-        silentGain.connect(state.audioCtx.destination);
+        silentGainNode = state.audioCtx.createGain();
+        silentGainNode.gain.setValueAtTime(0, state.audioCtx.currentTime);
+        scriptProcessorNode.connect(silentGainNode);
+        silentGainNode.connect(state.audioCtx.destination);
 
         state.setIsRecording(true);
         state.setPlaybackStatus('playing');
@@ -167,6 +181,14 @@ function cleanupRecordingResources() {
             // The owning context may already be closed.
         }
         mediaStreamSourceNode = null;
+    }
+    if (silentGainNode) {
+        try {
+            silentGainNode.disconnect();
+        } catch {
+            // The owning context may already be closed.
+        }
+        silentGainNode = null;
     }
     if (mediaStream) {
         mediaStream.getTracks().forEach((track) => track.stop());

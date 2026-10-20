@@ -69,6 +69,7 @@ export function initAudio(): AudioContext {
         state.setPlaybackStatus('stopped');
         state.setAudioRecoveryAvailable(true);
         state.setStatusRightText('Audio output could not be restored. Retry audio recovery.');
+        if (recovering) window.dispatchEvent(new CustomEvent('audio-context-recovery-failed'));
         window.dispatchEvent(new CustomEvent('waveform-update'));
         if (audioCtx) {
             audioCtx.onstatechange = null;

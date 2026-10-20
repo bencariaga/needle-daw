@@ -33,6 +33,8 @@ class MeterToolbarManager {
     private connectedGainNode: GainNode | null = null;
 
     private isInputActive = false;
+    private isInputStarting = false;
+    private inputStartId = 0;
     private isOutputActive = false;
 
     private inputCallback: ((levels: MeterLevels) => void) | null = null;
@@ -69,23 +71,50 @@ class MeterToolbarManager {
 
     public async startInput(callback: (levels: MeterLevels) => void) {
         this.inputCallback = callback;
-        if (this.isInputActive) return;
+        if (this.isInputActive || this.isInputStarting) return;
 
+        this.isInputStarting = true;
+        const startId = ++this.inputStartId;
+        let stream: MediaStream | null = null;
         try {
             initAudio();
-            const ctx = state.audioCtx;
-            if (!ctx) throw new Error('AudioContext not available');
+            let ctx = state.audioCtx;
+            if (!ctx || ctx.state === 'closed') throw new Error('AudioContext not available');
 
             if (ctx.state === 'suspended') await ctx.resume();
+            if (startId !== this.inputStartId) return;
 
-            this.inputStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (startId !== this.inputStartId) {
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+
+            ctx = state.audioCtx;
+            if (!ctx || ctx.state === 'closed') throw new Error('AudioContext is not available for input monitoring.');
+            if (ctx.state === 'suspended') await ctx.resume();
+            if (startId !== this.inputStartId) {
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+
+            ctx = state.audioCtx;
+            if (!ctx || ctx.state === 'closed') throw new Error('AudioContext is not available for input monitoring.');
+            this.inputStream = stream;
             this.createInputNodes(ctx, this.inputStream);
             this.isInputActive = true;
 
             this.ensureLoopRunning();
         } catch (error) {
-            console.warn('Failed to start input level monitoring:', error);
-            this.stopInput();
+            if (startId === this.inputStartId) {
+                console.warn('Failed to start input level monitoring:', error);
+                state.setStatusRightText('Input level monitoring could not be started.');
+                this.stopInput();
+            } else {
+                stream?.getTracks().forEach((track) => track.stop());
+            }
+        } finally {
+            if (startId === this.inputStartId) this.isInputStarting = false;
         }
     }
 
@@ -97,6 +126,8 @@ class MeterToolbarManager {
     }
 
     public stopInput() {
+        this.inputStartId++;
+        this.isInputStarting = false;
         this.isInputActive = false;
         this.inputCallback = null;
         this.disconnectInputNodes();

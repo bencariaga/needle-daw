@@ -568,6 +568,62 @@ test('a closed context recovers its graph and project state without re-decoding 
     });
 });
 
+test('repeated closed-context recovery rebuilds one fresh graph per cycle', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Audio', duration: 3 }]);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const edges = [];
+        const connect = AudioNode.prototype.connect;
+        window.__recoveryCycleEdges = edges;
+        window.__originalCycleConnect = connect;
+        AudioNode.prototype.connect = function (destination, ...args) {
+            edges.push({ source: this, destination });
+            return connect.call(this, destination, ...args);
+        };
+        window.addEventListener('audio-context-recovery-start', () => edges.splice(0));
+        window.__firstClosedContext = state.audioCtx;
+        await state.audioCtx.close();
+    });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx !== window.__firstClosedContext)).toBe(true);
+
+    await page.evaluate(async () => {
+        window.__firstRecoveryContext = (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx;
+    });
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        window.__secondClosedContext = state.audioCtx;
+        await state.audioCtx.close();
+    });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx !== window.__secondClosedContext)).toBe(true);
+
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const eq = await import('/src/ts/main-page/track-waveform/audio/eq.ts');
+        const compressor = await import('/src/ts/main-page/track-waveform/audio/compressor.ts');
+        const context = state.audioCtx;
+        const edges = window.__recoveryCycleEdges;
+        return {
+            distinctContexts: context !== window.__firstClosedContext && context !== window.__secondClosedContext && context !== window.__firstRecoveryContext,
+            nodesUseCurrentContext: [state.gainNode, state.pannerNode, eq.eqInputNode, eq.eqOutputNode, eq.preAnalyserNode, eq.postAnalyserNode, compressor.compInputNode, compressor.compOutputNode, compressor.compressorNode, compressor.dryGainNode, compressor.wetGainNode, compressor.makeupGainNode, compressor.inputAnalyser, compressor.outputAnalyser, compressor.scFilterNode].every((node) => node?.context === context),
+            edgesUseCurrentContext: edges.every(({ source, destination }) => source.context === context && (destination === context.destination || destination.context === context)),
+            uniqueConnectionPairs: !edges.some(({ source, destination }, index) => edges.slice(index + 1).some((edge) => edge.source === source && edge.destination === destination)),
+            sourcesStopped: !state.isPlaying && state.audioSources.length === 0,
+        };
+    });
+    expect(result).toEqual({
+        distinctContexts: true,
+        nodesUseCurrentContext: true,
+        edgesUseCurrentContext: true,
+        uniqueConnectionPairs: true,
+        sourcesStopped: true,
+    });
+    await page.evaluate(() => {
+        AudioNode.prototype.connect = window.__originalCycleConnect;
+    });
+});
+
 test('recovery failures expose a retry action and can be retried without losing the project', async ({ page }) => {
     await enterEditor(page);
     await createProject(page, [{ name: 'Keep Me', duration: 2 }]);
@@ -637,6 +693,185 @@ test('context recovery explicitly aborts and discards an uncommitted recording',
         playbackStatus: 'stopped',
         statusMessage: 'Audio closed during recording; the uncommitted take was discarded.',
         stopRecordingReturns: null,
+    });
+});
+
+test('closing the context during recording releases its graph and preserves the discard notice', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Audio', duration: 2 }]);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const recording = await import('/src/ts/main-page/track-waveform/audio/recording.ts');
+        const context = state.audioCtx;
+        if (context?.state === 'suspended') await context.resume();
+        const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+        const originalCreateMediaStreamSource = context.createMediaStreamSource;
+        const originalCreateGain = context.createGain.bind(context);
+        const originalCreateAnalyser = AudioContext.prototype.createAnalyser;
+        const stoppedTracks = [];
+        const createdGains = [];
+        window.__recordingBuffer = state.audioBuffer;
+        const fakeStream = { getTracks: () => [{ stop: () => stoppedTracks.push(true) }] };
+        navigator.mediaDevices.getUserMedia = async () => fakeStream;
+        context.createMediaStreamSource = () => context.createGain();
+        context.createGain = () => {
+            const gain = originalCreateGain();
+            createdGains.push(gain);
+            return gain;
+        };
+        await recording.startRecording();
+        window.__recordingSilentGain = createdGains[createdGains.length - 1];
+        const originalSilentGainDisconnect = window.__recordingSilentGain.disconnect.bind(window.__recordingSilentGain);
+        window.__recordingSilentGain.disconnect = (...args) => {
+            window.__recordingSilentGainWasDisconnected = true;
+            return originalSilentGainDisconnect(...args);
+        };
+        window.__recordingStoppedTracks = stoppedTracks;
+        window.__originalCreateAnalyser = originalCreateAnalyser;
+        AudioContext.prototype.createAnalyser = function () {
+            throw new Error('simulated DSP graph failure during recording recovery');
+        };
+        await context.close();
+        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+        context.createMediaStreamSource = originalCreateMediaStreamSource;
+    });
+
+    await expect(page.getByRole('button', { name: 'Retry Audio' })).toBeVisible();
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            isRecording: state.isRecording,
+            playbackStatus: state.playbackStatus,
+            takeDiscarded: state.audioBuffer === window.__recordingBuffer,
+            streamStopped: window.__recordingStoppedTracks.length === 1,
+            silentGainDisconnected: window.__recordingSilentGainWasDisconnected === true,
+            message: state.statusRightText,
+        };
+    });
+    expect(result).toEqual({
+        isRecording: false,
+        playbackStatus: 'stopped',
+        takeDiscarded: true,
+        streamStopped: true,
+        silentGainDisconnected: true,
+        message: 'Recording interrupted; the uncommitted take was discarded. Audio output could not be restored. Retry audio recovery.',
+    });
+    await expect(page.getByText(result.message)).toBeVisible();
+});
+
+test('input monitoring reconnects once to a recovered context when permission resolves late', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Audio', duration: 3 }]);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const { meterManager } = await import('/src/ts/main-page/header/meter-toolbar.ts');
+        const originalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        const originalCreateMediaStreamSource = AudioContext.prototype.createMediaStreamSource;
+        window.__inputPermissionResolvers = [];
+        window.__inputPermissionRequests = 0;
+        window.__inputNodeContexts = [];
+        window.__inputStreams = [];
+        window.__makeInputTestStream = () => {
+            const track = {
+                stopped: false,
+                stop() {
+                    this.stopped = true;
+                },
+            };
+            const stream = { track, getTracks: () => [track] };
+            window.__inputStreams.push(stream);
+            return stream;
+        };
+        navigator.mediaDevices.getUserMedia = () => {
+            window.__inputPermissionRequests++;
+            return new Promise((resolve) => window.__inputPermissionResolvers.push(resolve));
+        };
+        AudioContext.prototype.createMediaStreamSource = function () {
+            window.__inputNodeContexts.push(this);
+            if (window.__failInputMonitorReconnect) throw new Error('simulated input-monitor reconnection failure');
+            return this.createGain();
+        };
+        window.__originalInputGetUserMedia = originalGetUserMedia;
+        window.__originalCreateMediaStreamSource = originalCreateMediaStreamSource;
+        const oldContext = state.audioCtx;
+        window.__pendingInputStarts = [meterManager.startInput(() => {}), meterManager.startInput(() => {})];
+        await oldContext.close();
+    });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx?.state)).toBe('running');
+
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const { meterManager } = await import('/src/ts/main-page/header/meter-toolbar.ts');
+        window.__inputPermissionResolvers[0](window.__makeInputTestStream());
+        await Promise.all(window.__pendingInputStarts);
+        const result = {
+            requestCount: window.__inputPermissionRequests,
+            connectedToCurrentContext: window.__inputNodeContexts.length === 1 && window.__inputNodeContexts[0] === state.audioCtx,
+        };
+        meterManager.stopInput();
+        window.__canceledInputStart = meterManager.startInput(() => {});
+        return result;
+    });
+    expect(result).toEqual({ requestCount: 1, connectedToCurrentContext: true });
+    await expect.poll(() => page.evaluate(() => window.__inputPermissionRequests)).toBe(2);
+
+    const canceledResult = await page.evaluate(async () => {
+        const { meterManager } = await import('/src/ts/main-page/header/meter-toolbar.ts');
+        meterManager.stopInput();
+        window.__inputPermissionResolvers[1](window.__makeInputTestStream());
+        await window.__canceledInputStart;
+        const result = {
+            requestCount: window.__inputPermissionRequests,
+            connectedNodeCount: window.__inputNodeContexts.length,
+            bothStreamsStopped: window.__inputStreams.length === 2 && window.__inputStreams.every(({ track }) => track.stopped),
+        };
+        return result;
+    });
+
+    expect(canceledResult).toEqual({ requestCount: 2, connectedNodeCount: 1, bothStreamsStopped: true });
+
+    await page.evaluate(async () => {
+        const { meterManager } = await import('/src/ts/main-page/header/meter-toolbar.ts');
+        window.__thirdInputStart = meterManager.startInput(() => {});
+    });
+    await expect.poll(() => page.evaluate(() => window.__inputPermissionRequests)).toBe(3);
+    await page.evaluate(async () => {
+        window.__inputPermissionResolvers[2](window.__makeInputTestStream());
+        await window.__thirdInputStart;
+        window.__failInputMonitorReconnect = true;
+        window.__contextBeforeInputFailure = (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx;
+        await window.__contextBeforeInputFailure.close();
+    });
+    await expect
+        .poll(() =>
+            page.evaluate(async () => {
+                const state = await import('/src/ts/main-page/track-waveform/state.ts');
+                return state.audioCtx !== window.__contextBeforeInputFailure && state.audioCtx?.state === 'running';
+            }),
+        )
+        .toBe(true);
+    const playbackAfterMonitorFailure = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const { meterManager } = await import('/src/ts/main-page/header/meter-toolbar.ts');
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        playback.play();
+        const result = {
+            isPlaying: state.isPlaying,
+            monitorStreamStopped: window.__inputStreams[2].track.stopped,
+            message: state.statusRightText,
+        };
+        playback.stop(true);
+        meterManager.stopInput();
+        navigator.mediaDevices.getUserMedia = window.__originalInputGetUserMedia;
+        AudioContext.prototype.createMediaStreamSource = window.__originalCreateMediaStreamSource;
+        return result;
+    });
+    expect(playbackAfterMonitorFailure).toEqual({
+        isPlaying: true,
+        monitorStreamStopped: true,
+        message: 'Audio restored; input level monitoring is unavailable.',
     });
 });
 
