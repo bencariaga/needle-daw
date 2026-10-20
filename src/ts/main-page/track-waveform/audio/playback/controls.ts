@@ -111,8 +111,32 @@ function updatePlayback(sessionId: number): void {
     state.setAnimationFrameId(requestAnimationFrame(() => updatePlayback(sessionId)));
 }
 
+function resumeAudioContext(sessionId: number): void {
+    const audioCtx = state.audioCtx;
+    if (!audioCtx || audioCtx.state !== 'suspended') return;
+
+    void audioCtx.resume().catch((error: unknown) => {
+        if (sessionId !== playbackSessionId || !state.isPlaying) return;
+        console.error('Unable to resume the audio context:', error);
+        stop(true);
+        state.setPlaybackStatus('stopped');
+        state.setStatusRightText('Audio output could not be resumed.');
+    });
+}
+
 export function play(): void {
-    if (state.isPlaying) return;
+    if (state.audioCtx?.state === 'closed') {
+        if (state.isPlaying || state.isFadingOut) stop(true);
+        state.setPlaybackStatus('stopped');
+        state.setStatusRightText('Audio output is unavailable. Reload the editor to restore playback.');
+        console.error('Unable to play audio because the audio context is closed.');
+        return;
+    }
+
+    if (state.isPlaying) {
+        resumeAudioContext(playbackSessionId);
+        return;
+    }
 
     if (state.isFadingOut) {
         const resumeAt = timelinePosition();
@@ -224,14 +248,7 @@ export function play(): void {
     applyRealtimeWarpRate();
     drawWaveform();
     state.setAnimationFrameId(requestAnimationFrame(() => updatePlayback(sessionId)));
-    if (audioCtx.state === 'suspended') {
-        void audioCtx.resume().catch((error: unknown) => {
-            if (sessionId !== playbackSessionId) return;
-            console.error('Unable to resume the audio context:', error);
-            stop(true);
-            state.setPlaybackStatus('stopped');
-        });
-    }
+    resumeAudioContext(sessionId);
 }
 
 export function stop(immediate = false): void {

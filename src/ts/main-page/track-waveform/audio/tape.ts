@@ -264,6 +264,7 @@ export function applyRenderedTapeEffect(customType?: TapeType) {
     const rendered = renderTapeBuffer(customType ? { type: customType } : undefined);
     if (!rendered) return;
 
+    if (state.isPlaying || state.isFadingOut) stop(true);
     state.setAudioBuffer(rendered);
     drawWaveform();
     window.dispatchEvent(new CustomEvent('waveform-update'));

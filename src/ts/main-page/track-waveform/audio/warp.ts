@@ -27,6 +27,7 @@
 import * as state from '@/ts/main-page/track-waveform/state';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations/current-time';
+import { stop } from '@/ts/main-page/track-waveform/audio/playback';
 
 export type WarpCurveType = 'linear' | 'logarithmic' | 'ease-in' | 'ease-out' | 's-curve';
 export type WarpMode = 'speed' | 'bpm' | 'duration';
@@ -294,6 +295,7 @@ export function applyRenderedWarp() {
     const rendered = renderWarpedBuffer();
     if (!rendered) return;
 
+    if (state.isPlaying || state.isFadingOut) stop(true);
     state.setAudioBuffer(rendered);
     state.setPauseTime(0);
     state.setSelectionStart(0);

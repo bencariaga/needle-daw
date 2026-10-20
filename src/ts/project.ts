@@ -298,6 +298,9 @@ export function toggleTrackSolo(id: string): boolean {
 export function updateTrackProperties(id: string, updates: Partial<Omit<TrackModel, 'id'>>): void {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (track) {
+        if ('startOffset' in updates && (!finiteNumber(updates.startOffset) || updates.startOffset < 0)) {
+            throw new RangeError('Track start offset must be a finite, non-negative number.');
+        }
         if (['audioBuffer', 'gainDb', 'muted', 'pan', 'soloed', 'startOffset'].some((key) => key in updates)) {
             stopPlaybackForTrackMutation();
         }

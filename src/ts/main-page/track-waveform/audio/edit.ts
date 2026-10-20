@@ -11,14 +11,9 @@
  */
 
 import { stop } from '@/ts/main-page/track-waveform/audio/playback';
-import {
-    removeSampleRange,
-    sampleIndexToTimelineTime,
-    sliceSampleRange,
-    timelineSelectionToSampleRange,
-    timelineTimeToSampleIndex,
-} from '@/ts/main-page/track-waveform/audio/edit-range';
+import { removeSampleRange, sampleIndexToTimelineTime, sliceSampleRange, timelineSelectionToSampleRange, timelineTimeToSampleIndex } from '@/ts/main-page/track-waveform/audio/edit-range';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
+import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations/current-time';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 const MAX_UNDO_STEPS = 50;
@@ -37,7 +32,7 @@ function saveToUndo() {
         buffer: state.audioBuffer,
         selectionStart: state.selectionStart,
         selectionEnd: state.selectionEnd,
-        pauseTime: state.pauseTime,
+        pauseTime: state.isPlaying || state.isFadingOut ? getCurrentTime() : state.pauseTime,
         trackStartOffset: state.trackStartOffset,
     };
     const next = [...state.undoHistory, entry];
@@ -52,12 +47,7 @@ function saveToUndo() {
  * If `fill` is null, the region is zeroed (silence).
  * If `fill` is a Float32Array[], it is pasted in.
  */
-function regionReplace(
-    src: AudioBuffer,
-    startSample: number,
-    endSample: number,
-    fill: Float32Array[] | null,
-): AudioBuffer {
+function regionReplace(src: AudioBuffer, startSample: number, endSample: number, fill: Float32Array[] | null): AudioBuffer {
     if (!state.audioCtx) throw new Error('No AudioContext');
     const numChannels = src.numberOfChannels;
     const newBuf = state.audioCtx.createBuffer(numChannels, src.length, src.sampleRate);
@@ -107,23 +97,14 @@ function regionRemove(src: AudioBuffer, startSample: number, endSample: number):
 /** Map the timeline selection to the active clip's buffer-relative sample range. */
 function selectionSamples(): [number, number] | null {
     if (!state.audioBuffer) return null;
-    return timelineSelectionToSampleRange(
-        state.selectionStart,
-        state.selectionEnd,
-        state.trackStartOffset,
-        state.audioBuffer.sampleRate,
-        state.audioBuffer.length,
-    );
+    return timelineSelectionToSampleRange(state.selectionStart, state.selectionEnd, state.trackStartOffset, state.audioBuffer.sampleRate, state.audioBuffer.length);
 }
 
 /** Apply a new buffer and refresh the display. */
-function applyNewBuffer(buf: AudioBuffer) {
-    const pauseTime = state.pauseTime;
+function applyNewBuffer(buf: AudioBuffer, pauseTime = state.pauseTime) {
     if (state.isPlaying || state.isFadingOut) stop(true);
     state.setPauseTime(pauseTime);
     state.setAudioBuffer(buf);
-    const clipEndTime = state.trackStartOffset + buf.duration;
-    if (state.pauseTime > clipEndTime) state.setPauseTime(clipEndTime);
     drawWaveform();
     window.dispatchEvent(new CustomEvent('waveform-update'));
 }
@@ -139,7 +120,8 @@ export function silenceSelection() {
     if (!range) return;
     saveToUndo();
     const [startSample, endSample] = range;
-    applyNewBuffer(regionReplace(state.audioBuffer, startSample, endSample, null));
+    const pauseTime = state.isPlaying || state.isFadingOut ? getCurrentTime() : state.pauseTime;
+    applyNewBuffer(regionReplace(state.audioBuffer, startSample, endSample, null), pauseTime);
 }
 
 /** Cut: copy selected region to clipboard, then remove it from the buffer. */
@@ -237,7 +219,7 @@ export function undo() {
     state.setSelectionEnd(prev.selectionEnd);
     state.setPauseTime(prev.pauseTime);
     state.setTrackStartOffset(prev.trackStartOffset);
-    applyNewBuffer(prev.buffer);
+    applyNewBuffer(prev.buffer, prev.pauseTime);
 }
 
 /** Redo the last undone operation. */
@@ -264,7 +246,7 @@ export function redo() {
     state.setSelectionEnd(next.selectionEnd);
     state.setPauseTime(next.pauseTime);
     state.setTrackStartOffset(next.trackStartOffset);
-    applyNewBuffer(next.buffer);
+    applyNewBuffer(next.buffer, next.pauseTime);
 }
 
 /** Expose current clipboard existence for UI enable/disable checks. */
@@ -290,9 +272,7 @@ export function paste() {
         insertSample = range[0];
         removeLen = range[1] - range[0];
     } else {
-        const insertTime = state.selectionStart === state.selectionEnd
-            ? state.pauseTime
-            : Math.min(state.selectionStart, state.selectionEnd);
+        const insertTime = state.selectionStart === state.selectionEnd ? state.pauseTime : Math.min(state.selectionStart, state.selectionEnd);
         insertSample = timelineTimeToSampleIndex(insertTime, state.trackStartOffset, rate, state.audioBuffer.length);
     }
 

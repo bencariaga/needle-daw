@@ -299,3 +299,224 @@ test('opening a saved project stops old sources and ignores their stale completi
     expect(loaded.stopCalls).toBe(1);
     expect(loaded.loadedFrames).toBeGreaterThan(0);
 });
+
+test('starting from a nonzero project time schedules only remaining clips at correct offsets', async ({ page }) => {
+    await enterEditor(page);
+    const tracks = await createProject(page, [
+        { name: 'Already Ended', duration: 0.5 },
+        { name: 'Current', duration: 2, startOffset: 1 },
+        { name: 'Empty', empty: true },
+        { name: 'Later', duration: 1, startOffset: 3 },
+    ]);
+    await instrumentSources(page);
+
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        state.setPauseTime(1.25);
+        const now = state.audioCtx.currentTime;
+        playback.play();
+        return {
+            startTime: state.startTime,
+            sources: state.audioSources.length,
+            scheduled: window.__playbackSpy.starts.map(({ trackId, args }) => ({ trackId, when: args[0], offset: args[1] })),
+            now,
+        };
+    });
+
+    expect(result.sources).toBe(2);
+    expect(result.scheduled.map(({ trackId }) => trackId)).toEqual([tracks[1].id, tracks[3].id]);
+    expect(result.scheduled[0].when).toBeCloseTo(result.now, 3);
+    expect(result.scheduled[0].offset).toBeCloseTo(0.25, 3);
+    expect(result.scheduled[1].when - result.now).toBeCloseTo(1.75, 3);
+    expect(result.scheduled[1].offset).toBe(0);
+    expect(result.startTime).toBeCloseTo(result.now - 1.25, 3);
+    await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/audio/playback/index.ts')).stop(true));
+});
+
+test('solo eligibility schedules only soloed audio tracks', async ({ page }) => {
+    await enterEditor(page);
+    const tracks = await createProject(page, [
+        { name: 'Normal', duration: 2 },
+        { name: 'Solo', duration: 2, soloed: true },
+        { name: 'Muted', duration: 2, muted: true },
+    ]);
+    await instrumentSources(page);
+
+    const scheduledTrackIds = await page.evaluate(async () => {
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        playback.play();
+        return window.__playbackSpy.starts.map(({ trackId }) => trackId);
+    });
+
+    expect(scheduledTrackIds).toEqual([tracks[1].id]);
+    await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/audio/playback/index.ts')).stop(true));
+});
+
+test('rendered Warp and Tape replacements stop every active source first', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [
+        { name: 'Primary', duration: 2 },
+        { name: 'Secondary', duration: 2, startOffset: 0.25 },
+    ]);
+    await instrumentSources(page);
+
+    const warpResult = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        const warp = await import('/src/ts/main-page/track-waveform/audio/warp.ts');
+        const originalBuffer = state.audioBuffer;
+        playback.play();
+        warp.applyRenderedWarp();
+        return {
+            replacedBuffer: state.audioBuffer !== originalBuffer,
+            isPlaying: state.isPlaying,
+            sourceCount: state.audioSources.length,
+            stoppedCount: window.__playbackSpy.stops.length,
+        };
+    });
+
+    expect(warpResult).toEqual({ replacedBuffer: true, isPlaying: false, sourceCount: 0, stoppedCount: 2 });
+
+    const tapeResult = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        const tape = await import('/src/ts/main-page/track-waveform/audio/tape.ts');
+        tape.updateTapeSettings({ duration: 0.1 });
+        const originalBuffer = state.audioBuffer;
+        playback.play();
+        tape.applyRenderedTapeEffect();
+        return {
+            replacedBuffer: state.audioBuffer !== originalBuffer,
+            isPlaying: state.isPlaying,
+            sourceCount: state.audioSources.length,
+            stoppedCount: window.__playbackSpy.stops.length,
+        };
+    });
+
+    expect(tapeResult).toEqual({ replacedBuffer: true, isPlaying: false, sourceCount: 0, stoppedCount: 4 });
+});
+
+test('track property updates reject invalid timeline offsets without poisoning playback', async ({ page }) => {
+    await enterEditor(page);
+    const tracks = await createProject(page, [
+        { name: 'Valid', duration: 2 },
+        { name: 'Offset', duration: 2, startOffset: 1 },
+    ]);
+    await instrumentSources(page);
+
+    const result = await page.evaluate(
+        async ({ invalidTrackId }) => {
+            const project = await import('/src/ts/project.ts');
+            const state = await import('/src/ts/main-page/track-waveform/state.ts');
+            const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+            let rejected = false;
+            try {
+                project.updateTrackProperties(invalidTrackId, { startOffset: Number.NaN });
+            } catch (error) {
+                rejected = error instanceof RangeError;
+            }
+            playback.play();
+            return {
+                rejected,
+                offset: project.getTracks().find(({ id }) => id === invalidTrackId)?.startOffset,
+                isPlaying: state.isPlaying,
+                sourceCount: state.audioSources.length,
+            };
+        },
+        { invalidTrackId: tracks[1].id },
+    );
+
+    expect(result).toEqual({ rejected: true, offset: 1, isPlaying: true, sourceCount: 2 });
+    await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/audio/playback/index.ts')).stop(true));
+});
+
+test('replaying a suspended session resumes the context without creating duplicate sources', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Audio', duration: 5 }]);
+    await instrumentSources(page);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        playback.play();
+        await state.audioCtx.suspend();
+        playback.play();
+    });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx.state)).toBe('running');
+
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return { isPlaying: state.isPlaying, sources: state.audioSources.length, starts: window.__playbackSpy.starts.length };
+    });
+    expect(result).toEqual({ isPlaying: true, sources: 1, starts: 1 });
+    await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/audio/playback/index.ts')).stop(true));
+});
+
+test('a closed audio context leaves playback stopped with a visible recovery message', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Audio', duration: 5 }]);
+    await instrumentSources(page);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        playback.play();
+        await state.audioCtx.close();
+        playback.play();
+    });
+
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return { isPlaying: state.isPlaying, playbackStatus: state.playbackStatus, sourceCount: state.audioSources.length, statusMessage: state.statusRightText };
+    });
+    expect(result).toEqual({
+        isPlaying: false,
+        playbackStatus: 'stopped',
+        sourceCount: 0,
+        statusMessage: 'Audio output is unavailable. Reload the editor to restore playback.',
+    });
+});
+
+test('destructive editing stops multitrack playback and preserves the shared playhead', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [
+        { name: 'Primary', duration: 0.2 },
+        { name: 'Secondary', duration: 5, startOffset: 0.25 },
+    ]);
+    await instrumentSources(page);
+
+    await page.evaluate(async () => {
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        playback.play();
+    });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/renderer/calculations/current-time.ts')).getCurrentTime())).toBeGreaterThan(0.3);
+
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        const currentTime = (await import('/src/ts/main-page/track-waveform/renderer/calculations/current-time.ts')).getCurrentTime();
+        state.setSelectionStart(0.2);
+        state.setSelectionEnd(0.4);
+        editing.silenceSelection();
+        const pauseTimeAfterEdit = state.pauseTime;
+        editing.undo();
+        return {
+            currentTime,
+            pauseTimeAfterEdit,
+            pauseTimeAfterUndo: state.pauseTime,
+            isPlaying: state.isPlaying,
+            sourceCount: state.audioSources.length,
+            stoppedCount: window.__playbackSpy.stops.length,
+            endedCount: window.__playbackSpy.ended.length,
+        };
+    });
+
+    expect(result.pauseTimeAfterEdit).toBeGreaterThan(0.3);
+    expect(result.pauseTimeAfterEdit).toBeCloseTo(result.currentTime, 2);
+    expect(result.pauseTimeAfterUndo).toBeCloseTo(result.currentTime, 2);
+    expect(result.isPlaying).toBe(false);
+    expect(result.sourceCount).toBe(0);
+    expect(result.stoppedCount).toBe(1);
+    expect(result.endedCount).toBe(1);
+});
