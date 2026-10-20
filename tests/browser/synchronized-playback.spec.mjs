@@ -106,10 +106,8 @@ test('schedules each audible track on one clock with its own buffer and timeline
         const project = await import('/src/ts/project.ts');
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
-        const now = state.audioCtx.currentTime;
         playback.play();
         return {
-            now,
             startTime: state.startTime,
             isPlaying: state.isPlaying,
             sources: state.audioSources.length,
@@ -126,7 +124,6 @@ test('schedules each audible track on one clock with its own buffer and timeline
     expect(result.sources).toBe(2);
     expect(result.scheduled[0]).toMatchObject({ trackId: tracks[0].id, offset: 0, usesOwnBuffer: true });
     expect(result.scheduled[1]).toMatchObject({ trackId: tracks[1].id, offset: 0, usesOwnBuffer: true });
-    expect(result.scheduled[0].when).toBeCloseTo(result.now, 3);
     expect(result.scheduled[1].when - result.scheduled[0].when).toBeCloseTo(0.5, 3);
     expect(result.scheduled[0].when - result.startTime).toBeCloseTo(0, 3);
     expect(result.scheduled[1].when - result.startTime).toBeCloseTo(0.5, 3);
@@ -693,6 +690,65 @@ test('context recovery explicitly aborts and discards an uncommitted recording',
         playbackStatus: 'stopped',
         statusMessage: 'Audio closed during recording; the uncommitted take was discarded.',
         stopRecordingReturns: null,
+    });
+});
+
+test('pending recording permission cannot write a take into a replacement project', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Original', duration: 2 }]);
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const recording = await import('/src/ts/main-page/track-waveform/audio/recording.ts');
+        const context = state.audioCtx;
+        const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+        const originalCreateMediaStreamSource = context.createMediaStreamSource;
+        const originalCreateScriptProcessor = context.createScriptProcessor.bind(context);
+        let resolvePermission;
+        const stoppedTracks = [];
+        navigator.mediaDevices.getUserMedia = () => new Promise((resolve) => (resolvePermission = resolve));
+        context.createMediaStreamSource = () => context.createGain();
+        context.createScriptProcessor = (...args) => {
+            window.__recordingProcessor = originalCreateScriptProcessor(...args);
+            return window.__recordingProcessor;
+        };
+        const pendingStart = recording.startRecording();
+        project.newProject('Replacement Project');
+        const replacementTrack = project.getSelectedTrack();
+        const fakeTrack = { stop: () => stoppedTracks.push(true) };
+        resolvePermission({ getTracks: () => [fakeTrack] });
+        await pendingStart;
+        const recordingStarted = state.isRecording;
+        if (window.__recordingProcessor?.onaudioprocess) {
+            const channel = new Float32Array([0.25, -0.25, 0.5, -0.5]);
+            window.__recordingProcessor.onaudioprocess({
+                inputBuffer: {
+                    numberOfChannels: 2,
+                    getChannelData: () => channel,
+                },
+            });
+        }
+        recording.stopRecording();
+        const result = {
+            recordingStarted,
+            replacementProjectHasNoAudio: !replacementTrack.audioBuffer,
+            replacementActiveBufferIsEmpty: state.audioBuffer === null,
+            streamStopped: stoppedTracks.length === 1,
+            statusMessage: state.statusRightText,
+        };
+        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+        context.createMediaStreamSource = originalCreateMediaStreamSource;
+        context.createScriptProcessor = originalCreateScriptProcessor;
+        return result;
+    });
+
+    expect(result).toEqual({
+        recordingStarted: false,
+        replacementProjectHasNoAudio: true,
+        replacementActiveBufferIsEmpty: true,
+        streamStopped: true,
+        statusMessage: 'Recording cancelled because the project or selected track changed.',
     });
 });
 

@@ -12,6 +12,7 @@
 import { stop as stopPlayback } from '@/ts/main-page/track-waveform/audio/playback';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
+import { getProject } from '@/ts/project';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 let mediaStream: MediaStream | null = null;
@@ -49,6 +50,9 @@ window.addEventListener('audio-context-recovery-failed', () => {
 export async function startRecording(): Promise<void> {
     if (state.isRecording) return;
 
+    const projectAtStart = getProject();
+    const selectedTrackIdAtStart = projectAtStart.selectedTrackId;
+
     try {
         // Stop any active playback first
         if (state.isPlaying || state.isFadingOut) {
@@ -68,6 +72,12 @@ export async function startRecording(): Promise<void> {
                 autoGainControl: false,
             },
         });
+
+        if (getProject() !== projectAtStart || projectAtStart.selectedTrackId !== selectedTrackIdAtStart) {
+            cleanupRecordingResources();
+            state.setStatusRightText('Recording cancelled because the project or selected track changed.');
+            return;
+        }
 
         recordingSampleRate = state.audioCtx.sampleRate;
         recordedLeftChunks = [];
