@@ -36,9 +36,13 @@ function disconnectSource(entry: PlaybackSource, stopSource: boolean): void {
             // A source may have ended before it could be stopped.
         }
     }
-    entry.source.disconnect();
-    entry.gain.disconnect();
-    entry.panner.disconnect();
+    for (const node of [entry.source, entry.gain, entry.panner]) {
+        try {
+            node.disconnect();
+        } catch {
+            // Nodes may already be detached from a closed context.
+        }
+    }
 }
 
 function clearPlaybackSources(stopSources: boolean): void {
@@ -111,6 +115,17 @@ function updatePlayback(sessionId: number): void {
     state.setAnimationFrameId(requestAnimationFrame(() => updatePlayback(sessionId)));
 }
 
+window.addEventListener('audio-context-recovery-start', () => {
+    const position = state.isPlaying || state.isFadingOut ? timelinePosition() : state.pauseTime;
+    cancelAnimationFrame(state.animationFrameId);
+    clearPlaybackSources(true);
+    state.setPauseTime(position);
+    state.setIsPlaying(false);
+    state.setFadingIn(false);
+    state.setFadingOut(false);
+    state.setPlaybackStatus(state.playbackStatus === 'stopped' ? 'stopped' : 'paused');
+});
+
 function resumeAudioContext(sessionId: number): void {
     const audioCtx = state.audioCtx;
     if (!audioCtx || audioCtx.state !== 'suspended') return;
@@ -120,17 +135,18 @@ function resumeAudioContext(sessionId: number): void {
         console.error('Unable to resume the audio context:', error);
         stop(true);
         state.setPlaybackStatus('stopped');
+        state.setAudioRecoveryAvailable(true);
         state.setStatusRightText('Audio output could not be resumed.');
     });
 }
 
 export function play(): void {
     if (state.audioCtx?.state === 'closed') {
-        if (state.isPlaying || state.isFadingOut) stop(true);
-        state.setPlaybackStatus('stopped');
-        state.setStatusRightText('Audio output is unavailable. Reload the editor to restore playback.');
-        console.error('Unable to play audio because the audio context is closed.');
-        return;
+        try {
+            initAudio();
+        } catch {
+            return;
+        }
     }
 
     if (state.isPlaying) {
@@ -146,7 +162,11 @@ export function play(): void {
         state.setFadingOut(false);
     }
 
-    initAudio();
+    try {
+        initAudio();
+    } catch {
+        return;
+    }
     const audioCtx = state.audioCtx;
     const masterGain = state.gainNode;
     if (!audioCtx || !masterGain) return;

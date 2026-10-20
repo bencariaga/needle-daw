@@ -21,6 +21,17 @@ let recordedLeftChunks: Float32Array[] = [];
 let recordedRightChunks: Float32Array[] = [];
 let recordingSampleRate = 44100;
 
+window.addEventListener('audio-context-recovery-start', () => {
+    if (!state.isRecording) return;
+    state.setIsRecording(false);
+    state.setPlaybackStatus('stopped');
+    cleanupRecordingResources();
+    recordedLeftChunks = [];
+    recordedRightChunks = [];
+    state.setStatusRightText('Audio closed during recording; the uncommitted take was discarded.');
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+});
+
 export async function startRecording(): Promise<void> {
     if (state.isRecording) return;
 
@@ -141,12 +152,20 @@ export function stopRecording(): AudioBuffer | null {
 
 function cleanupRecordingResources() {
     if (scriptProcessorNode) {
-        scriptProcessorNode.disconnect();
+        try {
+            scriptProcessorNode.disconnect();
+        } catch {
+            // The owning context may already be closed.
+        }
         scriptProcessorNode.onaudioprocess = null;
         scriptProcessorNode = null;
     }
     if (mediaStreamSourceNode) {
-        mediaStreamSourceNode.disconnect();
+        try {
+            mediaStreamSourceNode.disconnect();
+        } catch {
+            // The owning context may already be closed.
+        }
         mediaStreamSourceNode = null;
     }
     if (mediaStream) {

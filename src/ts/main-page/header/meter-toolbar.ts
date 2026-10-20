@@ -50,6 +50,21 @@ class MeterToolbarManager {
 
     constructor() {
         this.lastUpdateTime = performance.now();
+        window.addEventListener('audio-context-recovery-start', () => {
+            this.disconnectInputNodes();
+            this.disconnectOutputNodes();
+        });
+        window.addEventListener('audio-context-recovered', () => {
+            if (!this.isInputActive || !this.inputStream || !state.audioCtx) return;
+            try {
+                this.createInputNodes(state.audioCtx, this.inputStream);
+                this.ensureLoopRunning();
+            } catch (error) {
+                console.error('Unable to restore input level monitoring:', error);
+                this.stopInput();
+                state.setStatusRightText('Audio restored; input level monitoring is unavailable.');
+            }
+        });
     }
 
     public async startInput(callback: (levels: MeterLevels) => void) {
@@ -64,21 +79,7 @@ class MeterToolbarManager {
             if (ctx.state === 'suspended') await ctx.resume();
 
             this.inputStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            this.inputSourceNode = ctx.createMediaStreamSource(this.inputStream);
-            this.inputGainNode = ctx.createGain();
-            this.inputSplitter = ctx.createChannelSplitter(2);
-            this.inputAnalyserL = ctx.createAnalyser();
-            this.inputAnalyserR = ctx.createAnalyser();
-            this.inputAnalyserL.fftSize = 512;
-            this.inputAnalyserR.fftSize = 512;
-
-            const gainVal = Math.pow(10, state.inputVolumeDb / 20);
-            this.inputGainNode.gain.setValueAtTime(gainVal, ctx.currentTime);
-
-            this.inputSourceNode.connect(this.inputGainNode);
-            this.inputGainNode.connect(this.inputSplitter);
-            this.inputSplitter.connect(this.inputAnalyserL, 0);
-            this.inputSplitter.connect(this.inputAnalyserR, 1);
+            this.createInputNodes(ctx, this.inputStream);
             this.isInputActive = true;
 
             this.ensureLoopRunning();
@@ -98,12 +99,8 @@ class MeterToolbarManager {
     public stopInput() {
         this.isInputActive = false;
         this.inputCallback = null;
-        this.inputSourceNode?.disconnect();
-        this.inputGainNode?.disconnect();
-        this.inputSplitter?.disconnect();
+        this.disconnectInputNodes();
         this.inputStream?.getTracks().forEach((track) => track.stop());
-        this.inputSourceNode = null;
-        this.inputGainNode = null;
         this.checkLoopStop();
     }
 
@@ -116,12 +113,52 @@ class MeterToolbarManager {
     public stopOutput() {
         this.isOutputActive = false;
         this.outputCallback = null;
-        this.connectedGainNode = null;
-        this.outputSplitter?.disconnect();
+        this.disconnectOutputNodes();
+        this.checkLoopStop();
+    }
+
+    private createInputNodes(ctx: AudioContext, stream: MediaStream) {
+        this.inputSourceNode = ctx.createMediaStreamSource(stream);
+        this.inputGainNode = ctx.createGain();
+        this.inputSplitter = ctx.createChannelSplitter(2);
+        this.inputAnalyserL = ctx.createAnalyser();
+        this.inputAnalyserR = ctx.createAnalyser();
+        this.inputAnalyserL.fftSize = 512;
+        this.inputAnalyserR.fftSize = 512;
+
+        const gainVal = Math.pow(10, state.inputVolumeDb / 20);
+        this.inputGainNode.gain.setValueAtTime(gainVal, ctx.currentTime);
+        this.inputSourceNode.connect(this.inputGainNode);
+        this.inputGainNode.connect(this.inputSplitter);
+        this.inputSplitter.connect(this.inputAnalyserL, 0);
+        this.inputSplitter.connect(this.inputAnalyserR, 1);
+    }
+
+    private disconnectInputNodes() {
+        for (const node of [this.inputSourceNode, this.inputGainNode, this.inputSplitter]) {
+            try {
+                node?.disconnect();
+            } catch {
+                // Nodes may belong to a closed context.
+            }
+        }
+        this.inputSourceNode = null;
+        this.inputGainNode = null;
+        this.inputSplitter = null;
+        this.inputAnalyserL = null;
+        this.inputAnalyserR = null;
+    }
+
+    private disconnectOutputNodes() {
+        try {
+            this.outputSplitter?.disconnect();
+        } catch {
+            // Nodes may belong to a closed context.
+        }
         this.outputSplitter = null;
         this.outputAnalyserL = null;
         this.outputAnalyserR = null;
-        this.checkLoopStop();
+        this.connectedGainNode = null;
     }
 
     private ensureLoopRunning() {

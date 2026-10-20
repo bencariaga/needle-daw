@@ -110,19 +110,27 @@ export function initCompressorNodes() {
     applySettingsToNodes();
 }
 
+export function resetCompressorNodes() {
+    for (const node of [compInputNode, compOutputNode, compressorNode, dryGainNode, wetGainNode, makeupGainNode, inputAnalyser, outputAnalyser, scFilterNode]) {
+        try {
+            node?.disconnect();
+        } catch {
+            // Nodes may belong to a closed context.
+        }
+    }
+    compInputNode = null;
+    compOutputNode = null;
+    compressorNode = null;
+    dryGainNode = null;
+    wetGainNode = null;
+    makeupGainNode = null;
+    inputAnalyser = null;
+    outputAnalyser = null;
+    scFilterNode = null;
+}
+
 export function reconnectCompressorNodes() {
-    if (
-        !state.audioCtx ||
-        !compInputNode ||
-        !compOutputNode ||
-        !compressorNode ||
-        !dryGainNode ||
-        !wetGainNode ||
-        !makeupGainNode ||
-        !inputAnalyser ||
-        !outputAnalyser
-    )
-        return;
+    if (!state.audioCtx || !compInputNode || !compOutputNode || !compressorNode || !dryGainNode || !wetGainNode || !makeupGainNode || !inputAnalyser || !outputAnalyser) return;
 
     try {
         compInputNode.disconnect();

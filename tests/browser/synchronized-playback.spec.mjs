@@ -439,6 +439,8 @@ test('replaying a suspended session resumes the context without creating duplica
     await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        window.__suspendedContext = state.audioCtx;
+        window.__suspendedGain = state.gainNode;
         playback.play();
         await state.audioCtx.suspend();
         playback.play();
@@ -447,34 +449,194 @@ test('replaying a suspended session resumes the context without creating duplica
 
     const result = await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
-        return { isPlaying: state.isPlaying, sources: state.audioSources.length, starts: window.__playbackSpy.starts.length };
+        return {
+            isPlaying: state.isPlaying,
+            sources: state.audioSources.length,
+            starts: window.__playbackSpy.starts.length,
+            sameContext: state.audioCtx === window.__suspendedContext,
+            sameGain: state.gainNode === window.__suspendedGain,
+        };
     });
-    expect(result).toEqual({ isPlaying: true, sources: 1, starts: 1 });
+    expect(result).toEqual({ isPlaying: true, sources: 1, starts: 1, sameContext: true, sameGain: true });
     await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/audio/playback/index.ts')).stop(true));
 });
 
-test('a closed audio context leaves playback stopped with a visible recovery message', async ({ page }) => {
+test('a closed context recovers its graph and project state without re-decoding audio', async ({ page }) => {
     await enterEditor(page);
-    await createProject(page, [{ name: 'Audio', duration: 5 }]);
+    const tracks = await createProject(page, [
+        { name: 'Audio', duration: 5, startOffset: 0.2, gainDb: -4, pan: -0.3, soloed: true },
+        { name: 'Muted', duration: 3, muted: true },
+    ]);
     await instrumentSources(page);
 
     await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const eq = await import('/src/ts/main-page/track-waveform/audio/eq.ts');
+        const compressor = await import('/src/ts/main-page/track-waveform/audio/compressor.ts');
         const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        eq.updateBand(eq.eqBands[1].id, { gain: 3 });
+        compressor.updateCompressorSettings({ makeupGain: 2, mix: 0.5 });
+        const edges = [];
+        const connect = AudioNode.prototype.connect;
+        window.__originalConnect = connect;
+        AudioNode.prototype.connect = function (destination, ...args) {
+            edges.push({ source: this, destination });
+            return connect.call(this, destination, ...args);
+        };
+        window.__recoveryEdges = edges;
+        window.addEventListener('audio-context-recovery-start', () => edges.splice(0), { once: true });
         playback.play();
-        await state.audioCtx.close();
-        playback.play();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const oldContext = state.audioCtx;
+        window.__expectedOldContext = oldContext;
+        window.__expectedBuffers = (await import('/src/ts/project.ts')).getTracks().map(({ audioBuffer }) => audioBuffer);
+        window.__staleSourceEnd = window.__playbackSpy.sources[0].onended;
+        window.addEventListener(
+            'audio-context-recovery-start',
+            () => {
+                window.__recoveryPosition = oldContext.currentTime - state.startTime;
+            },
+            { once: true },
+        );
+        await oldContext.close();
     });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx !== window.__expectedOldContext)).toBe(true);
+    const expectedPosition = await page.evaluate(() => window.__recoveryPosition);
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const eq = await import('/src/ts/main-page/track-waveform/audio/eq.ts');
+        const compressor = await import('/src/ts/main-page/track-waveform/audio/compressor.ts');
+        const setup = await import('/src/ts/main-page/track-waveform/audio/setup/index.ts');
+        const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
+        const context = state.audioCtx;
+        const edges = window.__recoveryEdges;
+        const sourcesAfterRecovery = state.audioSources.length;
+        const pauseTimeAfterRecovery = state.pauseTime;
+        const recoveryEdgeCount = edges.length;
+        setup.initAudio();
+        setup.initAudio();
+        const idempotent = state.audioCtx === context && edges.length === recoveryEdgeCount;
+        window.__staleSourceEnd?.(new Event('ended'));
+        playback.play();
+        const resumedSources = state.audioSources.length;
+        playback.stop(true);
+        return {
+            contextReplaced: context !== window.__expectedOldContext,
+            isPlaying: state.isPlaying,
+            playbackStatusAfterRecovery: state.playbackStatus,
+            pauseTime: pauseTimeAfterRecovery,
+            idempotent,
+            sourcesAfterRecovery,
+            resumedSources,
+            buffersPreserved: project
+                .getTracks()
+                .map(({ audioBuffer }) => audioBuffer)
+                .every((buffer, index) => buffer === window.__expectedBuffers[index]),
+            tracksPreserved: project.getTracks().map(({ id, name, startOffset, gainDb, pan, muted, soloed, collapsed, isSelected }) => ({ id, name, startOffset, gainDb, pan, muted, soloed, collapsed, isSelected })),
+            nodesUseNewContext: [state.gainNode, state.pannerNode, eq.eqInputNode, eq.eqOutputNode, eq.preAnalyserNode, eq.postAnalyserNode, compressor.compInputNode, compressor.compOutputNode, compressor.compressorNode, compressor.dryGainNode, compressor.wetGainNode, compressor.makeupGainNode, compressor.inputAnalyser, compressor.outputAnalyser, compressor.scFilterNode].every((node) => node?.context === context),
+            graphEdges: {
+                allNodesUseNewContext: edges.every(({ source, destination }) => source.context === context && (destination === context.destination || destination.context === context)),
+                masterToEq: edges.some(({ source, destination }) => source === state.gainNode && destination === eq.eqInputNode),
+                eqToCompressor: edges.some(({ source, destination }) => source === eq.eqOutputNode && destination === compressor.compInputNode),
+                compressorToPanner: edges.some(({ source, destination }) => source === compressor.compOutputNode && destination === state.pannerNode),
+                pannerToOutput: edges.some(({ source, destination }) => source === state.pannerNode && destination === context.destination),
+            },
+            effectSettingsPreserved: eq.eqBands[1].gain === 3 && compressor.compressorSettings.makeupGain === 2 && compressor.compressorSettings.mix === 0.5,
+            statusMessage: state.statusRightText,
+        };
+    });
+    expect(result.contextReplaced).toBe(true);
+    expect(result.isPlaying).toBe(false);
+    expect(result.playbackStatusAfterRecovery).toBe('paused');
+    expect(result.pauseTime).toBeCloseTo(expectedPosition, 2);
+    expect(result.idempotent).toBe(true);
+    expect(result.sourcesAfterRecovery).toBe(0);
+    expect(result.resumedSources).toBe(1);
+    expect(result.buffersPreserved).toBe(true);
+    expect(result.tracksPreserved).toEqual([
+        { id: tracks[0].id, name: 'Audio', startOffset: 0.2, gainDb: -4, pan: -0.3, muted: false, soloed: true, collapsed: false, isSelected: false },
+        { id: tracks[1].id, name: 'Muted', startOffset: 0, gainDb: 0, pan: 0, muted: true, soloed: false, collapsed: false, isSelected: true },
+    ]);
+    expect(result.nodesUseNewContext).toBe(true);
+    expect(result.graphEdges).toEqual({ allNodesUseNewContext: true, masterToEq: true, eqToCompressor: true, compressorToPanner: true, pannerToOutput: true });
+    expect(result.effectSettingsPreserved).toBe(true);
+    expect(result.statusMessage).toBe('Audio output restored. Press Play to continue.');
+    await page.evaluate(() => {
+        AudioNode.prototype.connect = window.__originalConnect;
+    });
+});
+
+test('recovery failures expose a retry action and can be retried without losing the project', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Keep Me', duration: 2 }]);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        window.__originalAudioContext = window.AudioContext;
+        window.__originalCreateAnalyser = AudioContext.prototype.createAnalyser;
+        Object.defineProperty(window, 'AudioContext', {
+            configurable: true,
+            writable: true,
+            value: class {
+                constructor() {
+                    throw new Error('simulated context creation failure');
+                }
+            },
+        });
+        await state.audioCtx.close();
+    });
+    await expect(page.getByRole('button', { name: 'Retry Audio' })).toBeVisible();
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks()[0].audioBuffer?.duration)).toBe(2);
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).playbackStatus)).toBe('stopped');
+
+    await page.evaluate(() => {
+        Object.defineProperty(window, 'AudioContext', { configurable: true, writable: true, value: window.__originalAudioContext });
+        AudioContext.prototype.createAnalyser = function () {
+            throw new Error('simulated DSP graph construction failure');
+        };
+    });
+    await page.getByRole('button', { name: 'Retry Audio' }).click();
+    await expect(page.getByRole('button', { name: 'Retry Audio' })).toBeVisible();
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks()[0].audioBuffer?.duration)).toBe(2);
+    await page.evaluate(() => {
+        AudioContext.prototype.createAnalyser = window.__originalCreateAnalyser;
+    });
+    await page.getByRole('button', { name: 'Retry Audio' }).click();
+    await expect.poll(() => page.evaluate(async () => Boolean((await import('/src/ts/main-page/track-waveform/state.ts')).audioCtx))).toBe(true);
+    const result = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return { title: (await import('/src/ts/project.ts')).getProject().title, recoveryAvailable: state.audioRecoveryAvailable, status: state.playbackStatus, message: state.statusRightText };
+    });
+    expect(result.title).toBe('Synchronized Playback');
+    expect(result.recoveryAvailable).toBe(false);
+    expect(result.status).toBe('stopped');
+    expect(result.message).toBe('Audio output restored. Press Play to continue.');
+});
+
+test('context recovery explicitly aborts and discards an uncommitted recording', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Audio', duration: 2 }]);
 
     const result = await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
-        return { isPlaying: state.isPlaying, playbackStatus: state.playbackStatus, sourceCount: state.audioSources.length, statusMessage: state.statusRightText };
+        const recording = await import('/src/ts/main-page/track-waveform/audio/recording.ts');
+        state.setIsRecording(true);
+        state.setPlaybackStatus('playing');
+        window.dispatchEvent(new CustomEvent('audio-context-recovery-start'));
+        return {
+            isRecording: state.isRecording,
+            playbackStatus: state.playbackStatus,
+            statusMessage: state.statusRightText,
+            stopRecordingReturns: recording.stopRecording(),
+        };
     });
     expect(result).toEqual({
-        isPlaying: false,
+        isRecording: false,
         playbackStatus: 'stopped',
-        sourceCount: 0,
-        statusMessage: 'Audio output is unavailable. Reload the editor to restore playback.',
+        statusMessage: 'Audio closed during recording; the uncommitted take was discarded.',
+        stopRecordingReturns: null,
     });
 });
 
@@ -495,14 +657,14 @@ test('destructive editing stops multitrack playback and preserves the shared pla
     const result = await page.evaluate(async () => {
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
-        const currentTime = (await import('/src/ts/main-page/track-waveform/renderer/calculations/current-time.ts')).getCurrentTime();
+        const playbackTime = await import('/src/ts/main-page/track-waveform/renderer/calculations/current-time.ts');
         state.setSelectionStart(0.2);
         state.setSelectionEnd(0.4);
         editing.silenceSelection();
         const pauseTimeAfterEdit = state.pauseTime;
         editing.undo();
         return {
-            currentTime,
+            currentTime: playbackTime.getCurrentTime(),
             pauseTimeAfterEdit,
             pauseTimeAfterUndo: state.pauseTime,
             isPlaying: state.isPlaying,

@@ -3,6 +3,7 @@ import type { ChannelWaveformCache } from '@/ts/main-page/track-waveform/rendere
 
 // Audio context / nodes
 export let audioCtx: AudioContext | null = null;
+export let audioRecoveryAvailable = false;
 export let audioBuffer: AudioBuffer | null = null;
 export let audioBufferRevision = 0;
 export let audioSource: AudioBufferSourceNode | null = null;
@@ -76,6 +77,7 @@ export let waveformFrameId = 0;
 
 // Setters
 export const setAudioCtx = (val: AudioContext | null) => (audioCtx = val);
+export const setAudioRecoveryAvailable = (val: boolean) => (audioRecoveryAvailable = val);
 export const setAudioBuffer = (val: AudioBuffer | null) => {
     audioBuffer = val;
     audioBufferRevision++;
@@ -195,7 +197,7 @@ export let trackPan = 0; // 0 = centre, -1 = full left, +1 = full right
 
 /** Apply the master output level to the shared output chain. */
 function applyEffectiveGain() {
-    if (!gainNode || !audioCtx) return;
+    if (!gainNode || !audioCtx || audioCtx.state === 'closed') return;
     const linear = Math.pow(10, outputVolumeDb / 20);
     gainNode.gain.setValueAtTime(linear, audioCtx.currentTime);
 }

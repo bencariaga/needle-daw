@@ -20,14 +20,7 @@
 
 import * as state from '@/ts/main-page/track-waveform/state';
 
-export type EqFilterType =
-    | 'peaking'
-    | 'lowshelf'
-    | 'highshelf'
-    | 'lowpass'
-    | 'highpass'
-    | 'notch'
-    | 'bandpass';
+export type EqFilterType = 'peaking' | 'lowshelf' | 'highshelf' | 'lowpass' | 'highpass' | 'notch' | 'bandpass';
 
 export interface EqBand {
     id: string;
@@ -104,6 +97,21 @@ export function initEqNodes() {
     }
 
     reconnectFilterNodes();
+}
+
+export function resetEqNodes() {
+    for (const node of [eqInputNode, eqOutputNode, preAnalyserNode, postAnalyserNode, ...filterNodes]) {
+        try {
+            node?.disconnect();
+        } catch {
+            // Nodes may belong to a closed context.
+        }
+    }
+    filterNodes = [];
+    eqInputNode = null;
+    eqOutputNode = null;
+    preAnalyserNode = null;
+    postAnalyserNode = null;
 }
 
 /**
