@@ -11,7 +11,7 @@
 import { stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { resizeCanvas } from '@/ts/main-page/track-waveform/renderer';
-import { addAudioTrack } from '@/ts/project';
+import { addAudioTrack, getProject } from '@/ts/project';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 let audioPickerSequence = 0;
@@ -47,6 +47,7 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
         }
 
         const importSequence = ++audioImportSequence;
+        const projectAtStart = getProject();
 
         try {
             setImportLoadingStatus(true, onLoadingStatus);
@@ -56,8 +57,16 @@ export function importAudioFile(onLoadingStatus?: (isLoading: boolean) => void):
 
             const arrayBuffer = await file.arrayBuffer();
             if (importSequence !== audioImportSequence) return;
+            if (getProject() !== projectAtStart) {
+                state.setStatusRightText('Audio import cancelled because the project changed.');
+                return;
+            }
             const buffer = await state.audioCtx.decodeAudioData(arrayBuffer);
             if (importSequence !== audioImportSequence) return;
+            if (getProject() !== projectAtStart) {
+                state.setStatusRightText('Audio import cancelled because the project changed.');
+                return;
+            }
 
             if (state.isPlaying || state.isFadingOut) stop(true);
             addAudioTrack(buffer, file.name);

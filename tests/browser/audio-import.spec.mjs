@@ -80,6 +80,65 @@ test('toolbar audio import exposes decoding progress until the waveform is updat
     expect(imported).toEqual({ sampleRate, sampleCount: 800, sample: 0.375 });
 });
 
+test('a pending import cannot add audio to a replacement project', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        state.audioCtx.decodeAudioData = (data) =>
+            new Promise((resolve) => {
+                window.__replacementProjectImportDecode = { data, resolve };
+            });
+    });
+
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Audio' }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
+        name: 'pending-replacement.wav',
+        mimeType: 'audio/wav',
+        buffer: Buffer.from([1, 2, 3]),
+    });
+    await page.waitForFunction(() => window.__replacementProjectImportDecode !== undefined);
+    await expect(page.getByRole('status')).toHaveText('Importing audio...');
+
+    await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        project.newProject('Replacement Project');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const buffer = state.audioCtx.createBuffer(1, 800, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).fill(0.375);
+        window.__replacementProjectImportDecode.resolve(buffer);
+    });
+    await expect(page.locator('input[name="audio-file"]')).toHaveCount(0);
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            title: project.getProject().title,
+            tracks: project.getTracks().map(({ name, audioBuffer, mediaId }) => ({
+                name,
+                hasAudio: Boolean(audioBuffer),
+                mediaId: mediaId ?? null,
+            })),
+            activeBuffer: state.audioBuffer,
+            statusMessage: state.statusRightText,
+        };
+    });
+
+    expect(result).toEqual({
+        title: 'Replacement Project',
+        tracks: [{ name: 'Audio Track 1', hasAudio: false, mediaId: null }],
+        activeBuffer: null,
+        statusMessage: 'Audio import cancelled because the project changed.',
+    });
+    await expect(page.getByRole('status')).toHaveCount(0);
+});
+
 test('importing audio resets the new track offset and displays the decoded samples', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
