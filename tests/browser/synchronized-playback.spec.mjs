@@ -752,6 +752,145 @@ test('pending recording permission cannot write a take into a replacement projec
     });
 });
 
+test('creating a project is blocked during recording without losing the active take', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Original', duration: 2 }]);
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const recording = await import('/src/ts/main-page/track-waveform/audio/recording.ts');
+        const context = state.audioCtx;
+        if (context?.state === 'suspended') await context.resume();
+        const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+        const originalCreateMediaStreamSource = context.createMediaStreamSource;
+        const originalCreateScriptProcessor = context.createScriptProcessor;
+        const stoppedTracks = [];
+        const fakeStream = { getTracks: () => [{ stop: () => stoppedTracks.push(true) }] };
+        navigator.mediaDevices.getUserMedia = async () => fakeStream;
+        context.createMediaStreamSource = () => ({ connect: () => {}, disconnect: () => {} });
+        context.createScriptProcessor = () => {
+            window.__activeRecordingProcessor = { onaudioprocess: null, connect: () => {}, disconnect: () => {} };
+            return window.__activeRecordingProcessor;
+        };
+
+        await recording.startRecording();
+        window.__originalRecordingTrack = project.getSelectedTrack();
+        window.__activeRecordingProcessor.onaudioprocess({
+            inputBuffer: {
+                numberOfChannels: 2,
+                getChannelData: (channel) => new Float32Array(channel === 0 ? [0.25, -0.25] : [0.5, -0.5]),
+            },
+        });
+        project.newProject('Replacement Project');
+
+        const replacementWasBlocked = project.getProject().title === 'Synchronized Playback' && project.getSelectedTrack() === window.__originalRecordingTrack;
+        const recordingContinued = state.isRecording;
+        const statusMessage = state.statusRightText;
+        recording.stopRecording();
+        const result = {
+            replacementWasBlocked,
+            recordingContinued,
+            originalProjectReceivedTake: window.__originalRecordingTrack.audioBuffer?.length === 2,
+            originalTakeSamples: window.__originalRecordingTrack.audioBuffer ? Array.from(window.__originalRecordingTrack.audioBuffer.getChannelData(0).slice(0, 2)) : null,
+            activeBufferMatchesOriginalTake: state.audioBuffer === window.__originalRecordingTrack.audioBuffer,
+            streamStopped: stoppedTracks.length === 1,
+            statusMessage,
+        };
+        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+        context.createMediaStreamSource = originalCreateMediaStreamSource;
+        context.createScriptProcessor = originalCreateScriptProcessor;
+        return result;
+    });
+
+    expect(result).toEqual({
+        replacementWasBlocked: true,
+        recordingContinued: true,
+        originalProjectReceivedTake: true,
+        originalTakeSamples: [0.25, -0.25],
+        activeBufferMatchesOriginalTake: true,
+        streamStopped: true,
+        statusMessage: 'Project change cancelled. Stop recording before trying again.',
+    });
+});
+
+test('opening a project is blocked during recording until the take is finalized', async ({ page }) => {
+    await enterEditor(page);
+    await createProject(page, [{ name: 'Original', duration: 2 }]);
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const recording = await import('/src/ts/main-page/track-waveform/audio/recording.ts');
+        const context = state.audioCtx;
+        if (context?.state === 'suspended') await context.resume();
+        const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+        const originalCreateMediaStreamSource = context.createMediaStreamSource;
+        const originalCreateScriptProcessor = context.createScriptProcessor;
+        const stoppedTracks = [];
+        navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop: () => stoppedTracks.push(true) }] });
+        context.createMediaStreamSource = () => ({ connect: () => {}, disconnect: () => {} });
+        context.createScriptProcessor = () => {
+            window.__openProjectRecordingProcessor = { onaudioprocess: null, connect: () => {}, disconnect: () => {} };
+            return window.__openProjectRecordingProcessor;
+        };
+        await recording.startRecording();
+        window.__openProjectRecordingTrack = (await import('/src/ts/project.ts')).getSelectedTrack();
+        window.__openProjectRecordingProcessor.onaudioprocess({
+            inputBuffer: {
+                numberOfChannels: 2,
+                getChannelData: (channel) => new Float32Array(channel === 0 ? [0.125, -0.125] : [0.25, -0.25]),
+            },
+        });
+        window.__openProjectRecordingCleanup = () => {
+            navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+            context.createMediaStreamSource = originalCreateMediaStreamSource;
+            context.createScriptProcessor = originalCreateScriptProcessor;
+            window.__openProjectRecordingStoppedTracks = stoppedTracks;
+        };
+    });
+
+    const projectFile = Buffer.from(
+        JSON.stringify({
+            id: 'opened-project',
+            title: 'Opened Project',
+            sampleRate: 44100,
+            tempo: 120,
+            timeSignature: [4, 4],
+            tracks: [{ id: 'opened-track', name: 'Opened Track', gainDb: 0, pan: 0, muted: false, soloed: false, collapsed: false, isSelected: true, startOffset: 0 }],
+            selectedTrackId: 'opened-track',
+        }),
+    );
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'replacement.needle', mimeType: 'application/json', buffer: projectFile });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/state.ts')).statusRightText)).toBe('Project change cancelled. Stop recording before trying again.');
+    await expect(page.getByText('Project change cancelled. Stop recording before trying again.')).toBeVisible();
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const recording = await import('/src/ts/main-page/track-waveform/audio/recording.ts');
+        const replacementWasBlocked = project.getProject().title === 'Synchronized Playback' && project.getSelectedTrack() === window.__openProjectRecordingTrack;
+        const recordingContinued = state.isRecording;
+        recording.stopRecording();
+        window.__openProjectRecordingCleanup();
+        return {
+            replacementWasBlocked,
+            recordingContinued,
+            originalTakeSamples: Array.from(window.__openProjectRecordingTrack.audioBuffer.getChannelData(0).slice(0, 2)),
+            streamStopped: window.__openProjectRecordingStoppedTracks.length === 1,
+        };
+    });
+
+    expect(result).toEqual({
+        replacementWasBlocked: true,
+        recordingContinued: true,
+        originalTakeSamples: [0.125, -0.125],
+        streamStopped: true,
+    });
+});
+
 test('closing the context during recording releases its graph and preserves the discard notice', async ({ page }) => {
     await enterEditor(page);
     await createProject(page, [{ name: 'Audio', duration: 2 }]);

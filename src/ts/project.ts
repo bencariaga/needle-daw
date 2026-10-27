@@ -135,6 +135,12 @@ function stopPlaybackForTrackMutation(): void {
     state.setPlaybackStatus('paused');
 }
 
+function preventProjectReplacementDuringRecording(): boolean {
+    if (!state.isRecording) return false;
+    state.setStatusRightText('Project change cancelled. Stop recording before trying again.');
+    return true;
+}
+
 export function getProject(): ProjectModel {
     return currentProject;
 }
@@ -320,6 +326,7 @@ export function setProjectTimeSignature(num: number, den: number): void {
 }
 
 export function newProject(title = 'Untitled Project'): void {
+    if (preventProjectReplacementDuringRecording()) return;
     if (state.isPlaying || state.isFadingOut) stop(true);
     currentProject = createDefaultProject();
     currentProject.title = title;
@@ -662,6 +669,7 @@ export function openProjectFile(): void {
         try {
             if (file.size > MAX_PROJECT_FILE_SIZE) throw new Error('Project file exceeds the 512 MiB limit.');
             const decoded = decodeProjectFile(new Uint8Array(await file.arrayBuffer()));
+            if (preventProjectReplacementDuringRecording()) return;
             if (state.isPlaying || state.isFadingOut) stop(true);
             currentProject = decoded.project;
             trackHistory.clear();
