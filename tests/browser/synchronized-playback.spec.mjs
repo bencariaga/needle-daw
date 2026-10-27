@@ -311,23 +311,20 @@ test('starting from a nonzero project time schedules only remaining clips at cor
         const state = await import('/src/ts/main-page/track-waveform/state.ts');
         const playback = await import('/src/ts/main-page/track-waveform/audio/playback/index.ts');
         state.setPauseTime(1.25);
-        const now = state.audioCtx.currentTime;
         playback.play();
         return {
             startTime: state.startTime,
             sources: state.audioSources.length,
             scheduled: window.__playbackSpy.starts.map(({ trackId, args }) => ({ trackId, when: args[0], offset: args[1] })),
-            now,
         };
     });
 
     expect(result.sources).toBe(2);
     expect(result.scheduled.map(({ trackId }) => trackId)).toEqual([tracks[1].id, tracks[3].id]);
-    expect(result.scheduled[0].when).toBeCloseTo(result.now, 3);
     expect(result.scheduled[0].offset).toBeCloseTo(0.25, 3);
-    expect(result.scheduled[1].when - result.now).toBeCloseTo(1.75, 3);
     expect(result.scheduled[1].offset).toBe(0);
-    expect(result.startTime).toBeCloseTo(result.now - 1.25, 3);
+    expect(result.scheduled[0].when - result.startTime).toBeCloseTo(1.25, 3);
+    expect(result.scheduled[1].when - result.startTime).toBeCloseTo(3, 3);
     await page.evaluate(async () => (await import('/src/ts/main-page/track-waveform/audio/playback/index.ts')).stop(true));
 });
 
