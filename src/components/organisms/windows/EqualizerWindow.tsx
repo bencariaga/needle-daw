@@ -533,7 +533,7 @@ export default function EqualizerWindow({ isOpen, onClose }: EqualizerWindowProp
                                     setSmoothing(val);
                                     setAnalyzerSmoothing(val);
                                 }}
-                                className="w-16 h-1 accent-sky-500"
+                                className="w-16 h-1 accent-sky-500 needle-slider needle-slider--indigo"
                             />
                         </div>
                     </div>

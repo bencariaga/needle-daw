@@ -192,9 +192,19 @@
 }
 
 /* src\components\atoms\dropdown\DropdownMenu.tsx */
+.anchored-dropdown {
+    position: fixed;
+    z-index: 50;
+    box-sizing: border-box;
+}
+
 .dropdown-menu {
-    @apply absolute top-full left-0 z-40 mt-1 min-w-[11rem] max-w-[min(24rem,calc(100vw-1rem))] rounded-md border-[1.5px] py-1 shadow-lg;
+    @apply min-w-[11rem] max-w-[min(24rem,calc(100vw-1rem))] rounded-md border-[1.5px] py-1 shadow-lg;
     width: max-content;
+    max-height: min(60vh, calc(100dvh - 1rem));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-color: var(--border-strong);
     background: var(--panel-surface);
     color: var(--text-primary);
@@ -286,8 +296,13 @@
 }
 
 .sub-dropdown-panel {
-    @apply absolute top-[-1px] left-full z-50 min-w-[11rem] max-w-[min(24rem,calc(100vw-1rem))] rounded-md border py-1 shadow-lg;
+    @apply z-50 min-w-[11rem] max-w-[min(24rem,calc(100vw-1rem))] rounded-md border py-1 shadow-lg;
+    position: fixed;
     width: max-content;
+    max-height: calc(100dvh - 1rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-color: var(--border-strong);
     background: var(--panel-surface);
     color: var(--text-primary);

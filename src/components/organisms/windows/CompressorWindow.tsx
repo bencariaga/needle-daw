@@ -227,7 +227,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="1"
                             value={settings.threshold}
                             onChange={(e) => updateCompressorSettings({ threshold: Number(e.target.value) })}
-                            className="w-full accent-cyan-500"
+                            className="w-full accent-cyan-500 needle-slider needle-slider--teal"
                         />
                     </div>
 
@@ -242,7 +242,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="0.5"
                             value={settings.ratio}
                             onChange={(e) => updateCompressorSettings({ ratio: Number(e.target.value) })}
-                            className="w-full accent-cyan-500"
+                            className="w-full accent-cyan-500 needle-slider needle-slider--teal"
                         />
                     </div>
 
@@ -257,7 +257,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="0.005"
                             value={settings.attack}
                             onChange={(e) => updateCompressorSettings({ attack: Number(e.target.value) })}
-                            className="w-full accent-cyan-500"
+                            className="w-full accent-cyan-500 needle-slider needle-slider--teal"
                         />
                     </div>
 
@@ -272,7 +272,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="0.01"
                             value={settings.release}
                             onChange={(e) => updateCompressorSettings({ release: Number(e.target.value) })}
-                            className="w-full accent-cyan-500"
+                            className="w-full accent-cyan-500 needle-slider needle-slider--teal"
                         />
                     </div>
 
@@ -287,7 +287,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="1"
                             value={settings.knee}
                             onChange={(e) => updateCompressorSettings({ knee: Number(e.target.value) })}
-                            className="w-full accent-cyan-500"
+                            className="w-full accent-cyan-500 needle-slider needle-slider--teal"
                         />
                     </div>
 
@@ -302,7 +302,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="0.5"
                             value={settings.makeupGain}
                             onChange={(e) => updateCompressorSettings({ makeupGain: Number(e.target.value) })}
-                            className="w-full accent-amber-500"
+                            className="w-full accent-amber-500 needle-slider needle-slider--amber"
                         />
                     </div>
 
@@ -317,7 +317,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="0.05"
                             value={settings.mix}
                             onChange={(e) => updateCompressorSettings({ mix: Number(e.target.value) })}
-                            className="w-full accent-cyan-500"
+                            className="w-full accent-cyan-500 needle-slider needle-slider--teal"
                         />
                     </div>
 
@@ -400,7 +400,7 @@ export default function CompressorWindow({ isOpen, onClose }: CompressorWindowPr
                             step="10"
                             value={settings.sidechainFilterFreq}
                             onChange={(e) => updateCompressorSettings({ sidechainFilterFreq: Number(e.target.value) })}
-                            className="w-full accent-cyan-500"
+                            className="w-full accent-cyan-500 needle-slider needle-slider--teal"
                         />
                     </div>
                 </div>

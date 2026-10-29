@@ -47,8 +47,8 @@ export default function StatusBar() {
                 <div className="status-bar-left">{leftText}</div>
                 <div className="status-bar-right flex items-center gap-2">
                     <div className="status-bar-right-text-wrap">
-                        <span>{rightText}</span>
-                        {infoSnippet && <span>{infoSnippet}</span>}
+                        <span className="status-bar-message">{rightText}</span>
+                        {infoSnippet && <span className="status-bar-audio-format">{infoSnippet}</span>}
                     </div>
                     {state.audioRecoveryAvailable && (
                         <button type="button" className="rounded border border-current px-2 py-0.5 text-xs" onClick={retryAudioRecovery}>

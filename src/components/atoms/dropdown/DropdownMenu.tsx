@@ -1,9 +1,11 @@
 import { SubDropdownMenu } from '@/components/atoms/dropdown';
+import AnchoredDropdown from '@/components/atoms/dropdown/AnchoredDropdown';
 import { checkIcon } from '@/ts/icons';
 import { Icon } from '@iconify/react/offline';
-import { useEffect, useRef, useState } from 'react';
+import { useState, type RefObject } from 'react';
 
 interface DropdownMenuProps {
+    anchorRef: RefObject<HTMLButtonElement | null>;
     type: 'time-signature' | 'pitch' | 'formant' | 'musical-scale' | 'snapping';
     currentValue: string;
     onSelect: (value: string) => void;
@@ -24,9 +26,8 @@ const SUB_DROPDOWN_MENUS: [string, string[]][] = [
     ['CD Frames', ['CDDA Frames (75 fps)']],
 ];
 
-export default function DropdownMenu({ type, currentValue, onSelect, onClose }: DropdownMenuProps) {
+export default function DropdownMenu({ anchorRef, type, currentValue, onSelect, onClose }: DropdownMenuProps) {
     const options = OPTIONS_MAP[type] ?? [];
-    const menuRef = useRef<HTMLDivElement | null>(null);
     const [activeSubMenu, setActiveSubMenu] = useState<string | null>(null);
 
     const handleSelect = (value: string) => {
@@ -34,21 +35,8 @@ export default function DropdownMenu({ type, currentValue, onSelect, onClose }: 
         onClose();
     };
 
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (menuRef.current && !menuRef.current.contains(event.target as Node)) onClose();
-        };
-
-        const timer = setTimeout(() => document.addEventListener('mousedown', handleClickOutside), 0);
-
-        return () => {
-            clearTimeout(timer);
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [onClose]);
-
     return (
-        <div ref={menuRef} className="dropdown-menu">
+        <AnchoredDropdown anchorRef={anchorRef} className="dropdown-menu" onClose={onClose}>
             {options.map((option) => {
                 const isSelected = currentValue === option;
 
@@ -70,6 +58,6 @@ export default function DropdownMenu({ type, currentValue, onSelect, onClose }: 
                     ))}
                 </>
             )}
-        </div>
+        </AnchoredDropdown>
     );
 }

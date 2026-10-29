@@ -1,4 +1,5 @@
 import { TimeDisplay } from '@/components/atoms';
+import { AnchoredDropdown } from '@/components/atoms/dropdown';
 import { checkIcon, cogIcon } from '@/ts/icons';
 import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations';
 import * as state from '@/ts/main-page/track-waveform/state';
@@ -167,17 +168,8 @@ export default function SelectionToolbar() {
     const [format, setFormat] = useState<TimeFormat>('hh:mm:ss + milliseconds');
     const [selectionMode, setSelectionMode] = useState<SelectionMode>('StartEnd');
     const [isOpen, setIsOpen] = useState(false);
-    const dropdownRef = useRef<HTMLDivElement>(null);
+    const dropdownAnchorRef = useRef<HTMLButtonElement>(null);
     const [, setTick] = useState(0);
-
-    useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) setIsOpen(false);
-        };
-
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
 
     useEffect(() => {
         const handler = () => setTick((t) => t + 1);
@@ -238,24 +230,22 @@ export default function SelectionToolbar() {
 
     return (
         <div className="selection-toolbar">
-            <div ref={dropdownRef} className="time-format-dropdown-wrapper align-self-end">
-                {isOpen && (
-                    <div className="selection-toolbar-dropdown">
-                        <div className="dropdown-menu-header">Selection Mode</div>
-                        {SELECTION_MODES.map(([value, label]) => renderMenuItem<SelectionMode>(value, label, selectionMode, setSelectionMode))}
-                        <div className="dropdown-menu-divider" />
-                        <div className="dropdown-menu-header">Time Format</div>
-                        {TIME_FORMATS.map((f) => renderMenuItem<TimeFormat>(f, f, format, setFormat))}
-                    </div>
-                )}
-            </div>
+            {isOpen && (
+                <AnchoredDropdown anchorRef={dropdownAnchorRef} align="end" className="selection-toolbar-dropdown" onClose={() => setIsOpen(false)}>
+                    <div className="dropdown-menu-header">Selection Mode</div>
+                    {SELECTION_MODES.map(([value, label]) => renderMenuItem<SelectionMode>(value, label, selectionMode, setSelectionMode))}
+                    <div className="dropdown-menu-divider" />
+                    <div className="dropdown-menu-header">Time Format</div>
+                    {TIME_FORMATS.map((f) => renderMenuItem<TimeFormat>(f, f, format, setFormat))}
+                </AnchoredDropdown>
+            )}
 
             <div className="selection-col">
                 <span className="selection-label">Selection Position</span>
                 <TimeDisplay cells={playheadCells} />
             </div>
 
-            <button title="Selection Setup" onClick={() => setIsOpen((prev) => !prev)} className="selection-gear-btn">
+            <button ref={dropdownAnchorRef} title="Selection Setup" onClick={() => setIsOpen((prev) => !prev)} className="selection-gear-btn">
                 <Icon icon={cogIcon} className="icon-lg" />
             </button>
 

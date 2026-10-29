@@ -1,5 +1,6 @@
 import { caretRightIcon, checkIcon } from '@/ts/icons';
 import { Icon } from '@iconify/react/offline';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 interface SubDropdownMenuProps {
     label: string;
@@ -13,10 +14,54 @@ interface SubDropdownMenuProps {
 
 export default function SubDropdownMenu({ label, options, onSelect, currentValue, isOpen, onOpen, onClose }: SubDropdownMenuProps) {
     const isAnySelected = options.includes(currentValue);
+    const triggerRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const [panelPosition, setPanelPosition] = useState<{ left: number; top: number } | null>(null);
+
+    useLayoutEffect(() => {
+        const trigger = triggerRef.current;
+        const panel = panelRef.current;
+        if (!isOpen || !trigger || !panel) return;
+
+        const updatePosition = () => {
+            const triggerRect = trigger.getBoundingClientRect();
+            const panelRect = panel.getBoundingClientRect();
+            const edgePadding = 8;
+            const spaceRight = window.innerWidth - triggerRect.right;
+            const spaceLeft = triggerRect.left;
+            const openRight = spaceRight >= panelRect.width || spaceRight >= spaceLeft;
+            const left = openRight
+                ? Math.min(triggerRect.right, window.innerWidth - panelRect.width - edgePadding)
+                : Math.max(edgePadding, triggerRect.left - panelRect.width);
+            const top = Math.min(Math.max(edgePadding, triggerRect.top), Math.max(edgePadding, window.innerHeight - panelRect.height - edgePadding));
+
+            setPanelPosition((previous) => (previous?.left === left && previous.top === top ? previous : { left, top }));
+        };
+
+        updatePosition();
+        window.addEventListener('resize', updatePosition);
+        window.addEventListener('scroll', updatePosition, true);
+
+        const resizeObserver = new ResizeObserver(updatePosition);
+        resizeObserver.observe(trigger);
+        resizeObserver.observe(panel);
+
+        return () => {
+            window.removeEventListener('resize', updatePosition);
+            window.removeEventListener('scroll', updatePosition, true);
+            resizeObserver.disconnect();
+        };
+    }, [isOpen]);
+
+    const panelStyle: CSSProperties = {
+        left: panelPosition?.left,
+        top: panelPosition?.top,
+        visibility: panelPosition ? 'visible' : 'hidden',
+    };
 
     return (
         <div className="sub-dropdown-container" onMouseEnter={onOpen} onMouseLeave={onClose}>
-            <div className={`sub-dropdown-trigger ${isAnySelected ? 'sub-dropdown-trigger-selected' : ''}`}>
+            <div ref={triggerRef} className={`sub-dropdown-trigger ${isAnySelected ? 'sub-dropdown-trigger-selected' : ''}`}>
                 <div className="dropdown-menu-item-content">
                     <Icon icon={checkIcon} className={`dropdown-menu-check ${isAnySelected ? 'dropdown-menu-check-visible' : 'dropdown-menu-check-hidden'}`} />
                     <span className="dropdown-menu-item-text-medium">{label}</span>
@@ -26,7 +71,7 @@ export default function SubDropdownMenu({ label, options, onSelect, currentValue
             </div>
 
             {isOpen && (
-                <div className="sub-dropdown-panel">
+                <div ref={panelRef} className="sub-dropdown-panel" style={panelStyle}>
                     {options.map((option) => {
                         const isSelected = currentValue === option;
 

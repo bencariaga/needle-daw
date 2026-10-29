@@ -217,6 +217,7 @@ test('track and meter sliders share thumb geometry, theme contrast, keyboard and
     const pan = page.getByRole('slider', { name: 'Panning position' });
     const inputMeter = page.getByRole('slider', { name: 'Input Level Range' });
     const outputMeter = page.getByRole('slider', { name: 'Output Level Range' });
+    const themeThumbColors = [];
 
     for (const theme of ['light', 'dark']) {
         await setTheme(page, theme);
@@ -263,21 +264,24 @@ test('track and meter sliders share thumb geometry, theme contrast, keyboard and
         });
 
         const webkitThumbRule = styleRules.find(({ selector }) =>
-            selector.includes('.meter-slider') && selector.includes('.track-slider-input') && selector.includes('::-webkit-slider-thumb'),
+            selector.includes('.meter-slider') && selector.includes('.track-slider-input') && selector.includes('.needle-slider') && selector.includes('::-webkit-slider-thumb'),
         );
         expect(webkitThumbRule).toBeTruthy();
         expect(webkitThumbRule.style).toContain('width: 14px');
         expect(webkitThumbRule.style).toContain('height: 14px');
         expect(webkitThumbRule.style).toContain('box-sizing: border-box');
-        expect(webkitThumbRule.style).toContain('border: 2px solid var(--accent-color)');
-        expect(webkitThumbRule.style).toContain('background: var(--control-surface)');
+        expect(webkitThumbRule.style).toContain('border: 2px solid var(--thumb-hover)');
+        expect(webkitThumbRule.style).toContain('background: var(--thumb-color)');
+        expect(webkitThumbRule.style).toContain('0.22s cubic-bezier');
+
+        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-thumb,\s*\.track-slider-input::\-moz-range-thumb,\s*\.needle-slider::\-moz-range-thumb\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;[^}]*background:\s*var\(--thumb-color\);/s);
 
         const webkitTrackRule = styleRules.find(({ selector }) =>
             selector.includes('.meter-slider') && selector.includes('.track-slider-input') && selector.includes('::-webkit-slider-runnable-track'),
         );
         expect(webkitTrackRule).toBeTruthy();
         expect(webkitTrackRule.style).toContain('height: 4px');
-        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-thumb,\s*\.track-slider-input::\-moz-range-thumb\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;/s);
+        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-thumb,\s*\.track-slider-input::\-moz-range-thumb,\s*\.needle-slider::\-moz-range-thumb\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;/s);
         expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-track,\s*\.track-slider-input::\-moz-range-track\s*\{[^}]*height:\s*4px;/s);
         expect(styleRules.some(({ selector, style }) =>
             selector.includes('.meter-slider:focus-visible') && selector.includes('.track-slider-input:focus-visible') && style.includes('outline: 2px solid var(--focus-color)'),
@@ -285,6 +289,28 @@ test('track and meter sliders share thumb geometry, theme contrast, keyboard and
         expect(styleRules.some(({ selector, style }) =>
             selector.includes('.meter-slider:disabled') && selector.includes('.track-slider-input:disabled') && style.includes('opacity: 0.5'),
         )).toBe(true);
+        expect(sourceStyles).toMatch(/::-webkit-slider-thumb:hover[^}]*transform:\s*scale\(1\.1\);[^}]*background:\s*var\(--thumb-hover\);[^}]*box-shadow:/s);
+        expect(sourceStyles).toMatch(/::-moz-range-thumb:hover[^}]*transform:\s*scale\(1\.1\);[^}]*background:\s*var\(--thumb-hover\);[^}]*box-shadow:/s);
+
+        const hoverSlider = page.locator('.track-slider-input[name="volume"]');
+        const thumbBounds = await hoverSlider.boundingBox();
+        const thumbValues = await hoverSlider.evaluate((element) => ({
+            min: Number(element.min),
+            max: Number(element.max),
+            value: Number(element.value),
+        }));
+        const thumbX = thumbBounds.x + 7 + ((thumbValues.value - thumbValues.min) / (thumbValues.max - thumbValues.min)) * (thumbBounds.width - 14);
+        const thumbColors = await hoverSlider.evaluate((element) => ({
+            color: getComputedStyle(element).getPropertyValue('--thumb-color').trim(),
+            hover: getComputedStyle(element).getPropertyValue('--thumb-hover').trim(),
+        }));
+        await page.mouse.move(thumbX, thumbBounds.y + thumbBounds.height / 2);
+        expect(thumbColors.color).not.toBe('');
+        expect(thumbColors.hover).not.toBe('');
+        expect(thumbColors.color).not.toBe(thumbColors.hover);
+        expect(thumbColors.color).not.toMatch(/^#(?:000000|ffffff)$/i);
+        expect(thumbColors.hover).not.toMatch(/^#(?:000000|ffffff)$/i);
+        themeThumbColors.push(thumbColors);
 
         for (const slider of [gain, pan, inputMeter, outputMeter]) {
             const before = Number(await slider.inputValue());
@@ -308,4 +334,108 @@ test('track and meter sliders share thumb geometry, theme contrast, keyboard and
             expect(beforeDrag).toBeGreaterThan(min);
         }
     }
+
+    expect(themeThumbColors[0].color).not.toBe(themeThumbColors[1].color);
+    expect(themeThumbColors[0].hover).not.toBe(themeThumbColors[1].hover);
+});
+
+test('footer dropdowns stay viewport-aligned and scroll without expanding the footer', async ({ page }) => {
+    await openWorkspace(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    const footerRegion = page.getByRole('region', { name: 'Audio controls and selection' });
+    const snappingButton = page.locator('.audio-control-col-left-margin .dropdown-btn');
+    const footerBefore = await footerRegion.evaluate((element) => ({
+        height: element.getBoundingClientRect().height,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+    }));
+
+    await snappingButton.click();
+    const snappingMenu = page.locator('.anchored-dropdown.dropdown-menu');
+    await expect(snappingMenu).toBeVisible();
+    const snappingBounds = await page.evaluate(() => {
+        const popup = document.querySelector('.anchored-dropdown.dropdown-menu').getBoundingClientRect();
+        const trigger = document.querySelector('.audio-control-col-left-margin .dropdown-btn').getBoundingClientRect();
+        return {
+            popup: { top: popup.top, right: popup.right, bottom: popup.bottom },
+            trigger: { top: trigger.top },
+            viewport: { width: window.innerWidth, height: window.innerHeight },
+            document: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
+        };
+    });
+    expect(snappingBounds.popup.bottom).toBeLessThanOrEqual(snappingBounds.trigger.top + 1);
+    expect(snappingBounds.popup.top).toBeGreaterThanOrEqual(0);
+    expect(snappingBounds.popup.right).toBeLessThanOrEqual(snappingBounds.viewport.width);
+    expect(snappingBounds.document.width).toBeLessThanOrEqual(snappingBounds.viewport.width);
+    expect(snappingBounds.document.height).toBeLessThanOrEqual(snappingBounds.viewport.height);
+    expect(await footerRegion.evaluate((element) => ({
+        height: element.getBoundingClientRect().height,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+    }))).toEqual(footerBefore);
+
+    await page.getByText('Video Frames', { exact: true }).hover();
+    const submenu = page.locator('.sub-dropdown-panel');
+    await expect(submenu).toBeVisible();
+    const submenuBounds = await submenu.boundingBox();
+    expect(submenuBounds).not.toBeNull();
+    expect(submenuBounds.x).toBeGreaterThanOrEqual(0);
+    expect(submenuBounds.y).toBeGreaterThanOrEqual(0);
+    expect(submenuBounds.x + submenuBounds.width).toBeLessThanOrEqual(snappingBounds.viewport.width);
+    expect(submenuBounds.y + submenuBounds.height).toBeLessThanOrEqual(snappingBounds.viewport.height);
+
+    await page.getByRole('button', { name: 'Selection Setup' }).click();
+    const selectionMenu = page.locator('.anchored-dropdown.selection-toolbar-dropdown');
+    await expect(selectionMenu).toBeVisible();
+    const selectionMenuMetrics = await selectionMenu.evaluate((element) => ({
+        overflowY: getComputedStyle(element).overflowY,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+    }));
+    expect(['auto', 'scroll']).toContain(selectionMenuMetrics.overflowY);
+    expect(selectionMenuMetrics.scrollHeight).toBeGreaterThan(selectionMenuMetrics.clientHeight);
+
+    const audioFormat = page.locator('.status-bar-audio-format');
+    await expect(audioFormat).toHaveCount(1);
+    expect(await audioFormat.evaluate((element) => element.parentElement.classList.contains('status-bar-right-text-wrap'))).toBe(true);
+    expect(await page.locator('.status-bar-container').innerText()).toContain(await audioFormat.innerText());
+
+    await page.getByRole('button', { name: 'Selection Setup' }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await footerRegion.evaluate((element) => {
+        const trigger = element.querySelector('.audio-control-col-left-margin .dropdown-btn');
+        const triggerRect = trigger.getBoundingClientRect();
+        const regionRect = element.getBoundingClientRect();
+        const targetScrollLeft = element.scrollLeft + triggerRect.left - regionRect.left - (element.clientWidth - triggerRect.width - 4);
+        element.scrollLeft = Math.max(0, Math.min(element.scrollWidth - element.clientWidth, targetScrollLeft));
+    });
+
+    await snappingButton.click();
+    await expect(snappingMenu).toBeVisible();
+    const narrowBounds = await page.evaluate(() => {
+        const popup = document.querySelector('.anchored-dropdown.dropdown-menu').getBoundingClientRect();
+        const trigger = document.querySelector('.audio-control-col-left-margin .dropdown-btn').getBoundingClientRect();
+        return {
+            popup: { left: popup.left, right: popup.right, bottom: popup.bottom },
+            trigger: { top: trigger.top },
+            viewport: { width: window.innerWidth, height: window.innerHeight },
+            document: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
+        };
+    });
+    expect(narrowBounds.popup.left).toBeGreaterThanOrEqual(0);
+    expect(narrowBounds.popup.right).toBeLessThanOrEqual(narrowBounds.viewport.width);
+    expect(narrowBounds.popup.bottom).toBeLessThanOrEqual(narrowBounds.trigger.top + 1);
+    expect(narrowBounds.document.width).toBeLessThanOrEqual(narrowBounds.viewport.width);
+    expect(narrowBounds.document.height).toBeLessThanOrEqual(narrowBounds.viewport.height);
+
+    await page.getByText('Video Frames', { exact: true }).hover();
+    const narrowSubmenuBounds = await submenu.boundingBox();
+    expect(narrowSubmenuBounds).not.toBeNull();
+    expect(narrowSubmenuBounds.x).toBeGreaterThanOrEqual(0);
+    expect(narrowSubmenuBounds.x + narrowSubmenuBounds.width).toBeLessThanOrEqual(narrowBounds.viewport.width);
 });
