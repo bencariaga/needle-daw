@@ -27,7 +27,7 @@ export default function StatusBar() {
         const ch = state.audioBuffer.numberOfChannels === 1 ? 'Mono' : 'Stereo';
         infoSnippet = ` [${sr} kHz | 32-bit Float | ${ch}]`;
     }
-    const rightText = !isReady ? 'Please wait while audio is being initialized...' : `${state.statusRightText || 'Ready'}${infoSnippet}`;
+    const rightText = !isReady ? 'Please wait while audio is being initialized...' : state.statusRightText || 'Ready';
 
     const retryAudioRecovery = async () => {
         try {
@@ -46,7 +46,10 @@ export default function StatusBar() {
             <div className="status-bar-content">
                 <div className="status-bar-left">{leftText}</div>
                 <div className="status-bar-right flex items-center gap-2">
-                    <span>{rightText}</span>
+                    <div className="status-bar-right-text-wrap">
+                        <span>{rightText}</span>
+                        {infoSnippet && <span>{infoSnippet}</span>}
+                    </div>
                     {state.audioRecoveryAvailable && (
                         <button type="button" className="rounded border border-current px-2 py-0.5 text-xs" onClick={retryAudioRecovery}>
                             Retry Audio
