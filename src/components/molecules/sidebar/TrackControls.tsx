@@ -1,9 +1,9 @@
 import { SidebarSlider } from '@/components/molecules/sidebar';
-import { chevronDownIcon, chevronUpIcon, ellipsisIcon, xmarkIcon } from '@/ts/icons';
+import { chevronDownIcon, chevronUpIcon, xmarkIcon } from '@/ts/icons';
 import { applyMute, setTrackGainDb, setTrackPan as setTrackPanDb } from '@/ts/main-page/track-waveform/state';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { getTracks, setTrackGain, setTrackPan, toggleTrackMute, toggleTrackSolo } from '@/ts/project';
-import { Icon, type IconifyIcon } from '@iconify/react/offline';
+import { Icon } from '@iconify/react/offline';
 import { useEffect, useState } from 'react';
 
 interface TrackControlsProps {
@@ -13,10 +13,14 @@ interface TrackControlsProps {
     trackPan?: number;
     trackMuted?: boolean;
     trackSoloed?: boolean;
+    isCollapsed?: boolean;
+    canDelete?: boolean;
+    onSelectTrack?: () => void;
+    onToggleCollapsed?: () => void;
     onDelete?: () => void;
 }
 
-export default function TrackControls({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, onDelete }: TrackControlsProps = {}) {
+export default function TrackControls({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, isCollapsed = false, canDelete = true, onSelectTrack, onToggleCollapsed, onDelete }: TrackControlsProps = {}) {
     const hasTrackState = trackGainDb !== undefined && trackPan !== undefined && trackMuted !== undefined && trackSoloed !== undefined;
     const currentTrack = hasTrackState ? undefined : trackId ? getTracks().find((track) => track.id === trackId) : getTracks()[0];
     const [fallbackGainDb, setFallbackGainDb] = useState(currentTrack?.gainDb ?? state.trackGainDb);
@@ -88,12 +92,6 @@ export default function TrackControls({ trackId, trackTitle, trackGainDb, trackP
         }
     };
 
-    const trackUtilityIcons = [
-        [chevronDownIcon, '', 'Expand Track', true],
-        [chevronUpIcon, '', 'Collapse Track', false],
-        [ellipsisIcon, 'text-[10px]', 'Open Track Menu', false],
-    ] as [IconifyIcon, string, string, boolean][];
-
     return (
         <div className="track-controls-container">
             <div className="track-controls-inner">
@@ -101,28 +99,33 @@ export default function TrackControls({ trackId, trackTitle, trackGainDb, trackP
                     <div className="track-title-wrapper">
                         <button
                             title="Delete Track"
-                            className="track-header-icon-btn cursor-pointer"
+                            aria-label={`Delete track ${trackTitle || 'Audio Track'}`}
+                            disabled={!canDelete}
+                            className="track-header-icon-btn cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                             onClick={onDelete}
                         >
                             <Icon icon={xmarkIcon} />
                         </button>
 
-                        <span className="track-title">{trackTitle || 'Audio Track'}</span>
+                        <button type="button" className="track-title" aria-label={`Select ${trackTitle || 'Audio Track'} from track controls`} onClick={onSelectTrack}>
+                            {trackTitle || 'Audio Track'}
+                        </button>
                     </div>
 
                     <div className="track-utility-icons">
-                        {trackUtilityIcons.map(
-                            ([icon, extraClass, label, isHidden], index) =>
-                                !isHidden && (
-                                    <button key={index} title={label} className="track-header-icon-btn">
-                                        <Icon icon={icon} className={extraClass} />
-                                    </button>
-                                ),
-                        )}
+                        <button
+                            type="button"
+                            title={isCollapsed ? 'Expand Track' : 'Collapse Track'}
+                            aria-label={isCollapsed ? 'Expand Track' : 'Collapse Track'}
+                            aria-expanded={!isCollapsed}
+                            className="track-header-icon-btn cursor-pointer"
+                            onClick={onToggleCollapsed}>
+                            <Icon icon={isCollapsed ? chevronDownIcon : chevronUpIcon} />
+                        </button>
                     </div>
                 </div>
 
-                <div className="track-state-grid">
+                {!isCollapsed && <div className="track-state-grid">
                     <button
                         title="Mute"
                         aria-pressed={muted}
@@ -146,12 +149,12 @@ export default function TrackControls({ trackId, trackTitle, trackGainDb, trackP
                     >
                         Effects
                     </button>
-                </div>
+                </div>}
 
-                <div className="track-sliders-container">
+                {!isCollapsed && <div className="track-sliders-container">
                     <SidebarSlider value={gainDb} onChange={handleGainChange} type="volume" />
                     <SidebarSlider value={pan} onChange={handlePanChange} type="panning" />
-                </div>
+                </div>}
             </div>
         </div>
     );

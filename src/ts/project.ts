@@ -37,6 +37,8 @@ export interface ProjectModel {
     tempo: number;
     timeSignature: [number, number];
     tracks: TrackModel[];
+    focusedTrackId: string | null;
+    /** Compatibility alias for the focused track in older project integrations. */
     selectedTrackId: string | null;
 }
 
@@ -89,6 +91,7 @@ function createDefaultProject(): ProjectModel {
                 startOffset: 0,
             },
         ],
+        focusedTrackId: 'track-1',
         selectedTrackId: 'track-1',
     };
 }
@@ -99,7 +102,13 @@ let currentProject: ProjectModel = (() => {
         if (saved) {
             const parsed = JSON.parse(saved);
             if (parsed && Array.isArray(parsed.tracks) && parsed.tracks.length > 0) {
-                return parsed;
+                const focusedTrackId = parsed.focusedTrackId ?? parsed.selectedTrackId ?? null;
+                const focusedTrackExists = parsed.tracks.some((track: TrackModel) => track.id === focusedTrackId);
+                return {
+                    ...parsed,
+                    focusedTrackId: focusedTrackExists ? focusedTrackId : parsed.tracks[0].id,
+                    selectedTrackId: focusedTrackExists ? focusedTrackId : parsed.tracks[0].id,
+                };
             }
         }
     } catch {
@@ -108,6 +117,7 @@ let currentProject: ProjectModel = (() => {
     return createDefaultProject();
 })();
 
+let trackSelectionAnchorId: string | null = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
 const trackHistory = new Map<string, { undo: state.HistoryEntry[]; redo: state.HistoryEntry[] }>();
 
 function persistProject(): void {
@@ -150,7 +160,11 @@ export function getTracks(): TrackModel[] {
 }
 
 export function getSelectedTrack(): TrackModel | undefined {
-    return currentProject.tracks.find((t) => t.id === currentProject.selectedTrackId);
+    return getFocusedTrack();
+}
+
+export function getFocusedTrack(): TrackModel | undefined {
+    return currentProject.tracks.find((track) => track.id === currentProject.focusedTrackId);
 }
 
 export function addTrack(name?: string): TrackModel {
@@ -200,13 +214,79 @@ export function removeTrack(id: string): void {
         return;
     }
     stopPlaybackForTrackMutation();
-    const wasSelected = currentProject.selectedTrackId === id;
+    const removedIndex = currentProject.tracks.findIndex((track) => track.id === id);
+    if (removedIndex < 0) return;
+    const wasFocused = currentProject.focusedTrackId === id;
+    const wasAnchor = trackSelectionAnchorId === id;
     currentProject.tracks = currentProject.tracks.filter((t) => t.id !== id);
-    trackHistory.delete(id);
-    if (wasSelected) {
-        currentProject.selectedTrackId = null;
-        selectTrack(currentProject.tracks[0]!.id);
+    if (wasFocused) {
+        const nextFocused = currentProject.tracks[Math.min(removedIndex, currentProject.tracks.length - 1)]!;
+        focusTrack(nextFocused.id);
     }
+    trackHistory.delete(id);
+    if (wasAnchor) {
+        trackSelectionAnchorId = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
+    }
+    if (!currentProject.tracks.some((track) => track.isSelected) && currentProject.focusedTrackId) {
+        const focusedTrack = currentProject.tracks.find((track) => track.id === currentProject.focusedTrackId);
+        if (focusedTrack) focusedTrack.isSelected = true;
+    }
+    notifyProjectChanged();
+}
+
+export function duplicateTrack(id: string): TrackModel | undefined {
+    const index = currentProject.tracks.findIndex((track) => track.id === id);
+    if (index < 0) return undefined;
+    const source = currentProject.tracks[index]!;
+    let duplicateId: string;
+    do {
+        duplicateId = `track-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    } while (currentProject.tracks.some((track) => track.id === duplicateId));
+
+    const duplicate: TrackModel = {
+        ...source,
+        id: duplicateId,
+        name: `${source.name} copy`,
+        isSelected: false,
+        mediaId: source.audioBuffer ? `media-${duplicateId}` : undefined,
+    };
+    currentProject.tracks.splice(index + 1, 0, duplicate);
+    selectTrack(duplicate.id);
+    return duplicate;
+}
+
+export function moveTrack(id: string, destinationIndex: number): void {
+    const currentIndex = currentProject.tracks.findIndex((track) => track.id === id);
+    if (currentIndex < 0 || !Number.isInteger(destinationIndex)) return;
+    const targetIndex = Math.max(0, Math.min(destinationIndex, currentProject.tracks.length - 1));
+    if (currentIndex === targetIndex) return;
+    const [track] = currentProject.tracks.splice(currentIndex, 1);
+    currentProject.tracks.splice(targetIndex, 0, track!);
+    notifyProjectChanged();
+}
+
+export function moveTrackUp(id: string): void {
+    const index = currentProject.tracks.findIndex((track) => track.id === id);
+    if (index > 0) moveTrack(id, index - 1);
+}
+
+export function moveTrackDown(id: string): void {
+    const index = currentProject.tracks.findIndex((track) => track.id === id);
+    if (index >= 0 && index < currentProject.tracks.length - 1) moveTrack(id, index + 1);
+}
+
+export function moveTrackToTop(id: string): void {
+    moveTrack(id, 0);
+}
+
+export function moveTrackToBottom(id: string): void {
+    moveTrack(id, currentProject.tracks.length - 1);
+}
+
+export function toggleTrackCollapsed(id: string): void {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    if (!track) return;
+    track.collapsed = !track.collapsed;
     notifyProjectChanged();
 }
 
@@ -218,21 +298,18 @@ export function renameTrack(id: string, newName: string): void {
     }
 }
 
-export function selectTrack(id: string): void {
+export function focusTrack(id: string): void {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (!track) return;
-    const previousId = currentProject.selectedTrackId;
+    const previousId = currentProject.focusedTrackId;
     if (previousId === id) {
-        notifyProjectChanged();
         return;
     }
     if (previousId) {
         trackHistory.set(previousId, { undo: [...state.undoHistory], redo: [...state.redoHistory] });
     }
+    currentProject.focusedTrackId = id;
     currentProject.selectedTrackId = id;
-    for (const track of currentProject.tracks) {
-        track.isSelected = track.id === id;
-    }
     state.setAudioBuffer(track.audioBuffer ?? null);
     state.setTrackStartOffset(track.startOffset);
     const history = trackHistory.get(id);
@@ -241,6 +318,40 @@ export function selectTrack(id: string): void {
     state.setTrackGainDb(track.gainDb);
     state.setTrackPan(track.pan);
     state.applyMute(track.muted);
+    notifyProjectChanged();
+}
+
+export function selectTrack(id: string): void {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    if (!track) return;
+    for (const candidate of currentProject.tracks) candidate.isSelected = candidate.id === id;
+    trackSelectionAnchorId = id;
+    focusTrack(id);
+    notifyProjectChanged();
+}
+
+export function toggleTrackSelection(id: string): void {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    if (!track) return;
+    track.isSelected = !track.isSelected;
+    if (track.isSelected) {
+        trackSelectionAnchorId = id;
+    } else if (trackSelectionAnchorId === id) {
+        trackSelectionAnchorId = currentProject.tracks.find((candidate) => candidate.isSelected)?.id ?? currentProject.focusedTrackId;
+    }
+    notifyProjectChanged();
+}
+
+export function selectTrackRange(id: string): void {
+    const anchorIndex = currentProject.tracks.findIndex((track) => track.id === trackSelectionAnchorId);
+    const targetIndex = currentProject.tracks.findIndex((track) => track.id === id);
+    if (anchorIndex < 0 || targetIndex < 0) return;
+    const rangeStart = Math.min(anchorIndex, targetIndex);
+    const rangeEnd = Math.max(anchorIndex, targetIndex);
+    currentProject.tracks.forEach((track, index) => {
+        track.isSelected = index >= rangeStart && index <= rangeEnd;
+    });
+    focusTrack(id);
     notifyProjectChanged();
 }
 
@@ -324,6 +435,7 @@ export function newProject(title = 'Untitled Project'): void {
     if (preventProjectReplacementDuringRecording()) return;
     if (state.isPlaying || state.isFadingOut) stop(true);
     currentProject = createDefaultProject();
+    trackSelectionAnchorId = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
     currentProject.title = title;
     trackHistory.clear();
     state.setAudioBuffer(null);
@@ -521,11 +633,15 @@ function validateProject(value: unknown): ProjectModel | null {
         });
     }
 
-    if (value.selectedTrackId !== null && (typeof value.selectedTrackId !== 'string' || !trackIds.has(value.selectedTrackId))) {
+    const savedFocusedTrackId = value.focusedTrackId === undefined ? value.selectedTrackId ?? null : value.focusedTrackId;
+    if (savedFocusedTrackId !== null && (typeof savedFocusedTrackId !== 'string' || !trackIds.has(savedFocusedTrackId))) {
         return null;
     }
-    for (const track of tracks) {
-        track.isSelected = track.id === value.selectedTrackId;
+    const focusedTrackId = typeof savedFocusedTrackId === 'string' ? savedFocusedTrackId : tracks[0]!.id;
+    if (!tracks.some((track) => track.isSelected)) {
+        const legacySelectedId = typeof value.selectedTrackId === 'string' ? value.selectedTrackId : focusedTrackId;
+        const legacySelectedTrack = tracks.find((track) => track.id === legacySelectedId);
+        if (legacySelectedTrack) legacySelectedTrack.isSelected = true;
     }
 
     return {
@@ -535,7 +651,8 @@ function validateProject(value: unknown): ProjectModel | null {
         tempo: value.tempo,
         timeSignature: [value.timeSignature[0], value.timeSignature[1]],
         tracks,
-        selectedTrackId: value.selectedTrackId,
+        focusedTrackId,
+        selectedTrackId: focusedTrackId,
     };
 }
 
@@ -668,6 +785,7 @@ export function openProjectFile(): void {
             if (preventProjectReplacementDuringRecording()) return;
             if (state.isPlaying || state.isFadingOut) stop(true);
             currentProject = decoded.project;
+            trackSelectionAnchorId = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
             trackHistory.clear();
             const selectedTrack = getSelectedTrack();
             state.setAudioBuffer(selectedTrack?.audioBuffer ?? null);

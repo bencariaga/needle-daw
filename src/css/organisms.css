@@ -135,6 +135,33 @@
     min-height: 350px;
 }
 
+.daw-track-row-selected {
+    box-shadow: inset 0 0 0 1px rgb(129 140 248 / 60%);
+}
+
+.daw-track-row-focused .track-header-focused {
+    box-shadow: inset 0 0 0 1px var(--focus-color);
+}
+
+.daw-track-row:focus-visible {
+    outline: 2px solid var(--focus-color);
+    outline-offset: -2px;
+}
+
+.daw-track-row[data-collapsed='true'] {
+    height: 48px;
+    min-height: 48px;
+}
+
+.daw-track-row[data-collapsed='true'] .sidebar-ticks-container {
+    display: none;
+}
+
+.daw-track-row[data-collapsed='true'] .sidebar-aside {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
 /* src\components\organisms\main\DawFooter.tsx */
 .daw-footer {
     @apply w-full shrink-0 border-t font-sans text-sm;

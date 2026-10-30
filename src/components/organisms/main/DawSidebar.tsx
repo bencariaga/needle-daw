@@ -15,10 +15,14 @@ interface DawSidebarProps {
     trackPan?: number;
     trackMuted?: boolean;
     trackSoloed?: boolean;
+    isCollapsed?: boolean;
+    canDelete?: boolean;
+    onToggleCollapsed?: () => void;
+    onSelectTrack?: () => void;
     onDelete?: () => void;
 }
 
-export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, onDelete }: DawSidebarProps = {}) {
+export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, isCollapsed, canDelete, onToggleCollapsed, onSelectTrack, onDelete }: DawSidebarProps = {}) {
     const rawTicks = [
         ['1', 'tick-width-wide', true],
         ['0.5', 'tick-width-narrow', false],
@@ -44,7 +48,12 @@ export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan,
     }, []);
 
     return (
-        <aside className="sidebar-aside">
+        <aside
+            className="sidebar-aside"
+            onClick={(event) => {
+                const target = event.target as HTMLElement;
+                if (!target.closest('.track-controls-container, button, input, textarea, select, [role="slider"], [contenteditable="true"]')) onSelectTrack?.();
+            }}>
             <TrackControls
                 trackId={trackId}
                 trackTitle={trackTitle}
@@ -52,6 +61,10 @@ export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan,
                 trackPan={trackPan}
                 trackMuted={trackMuted}
                 trackSoloed={trackSoloed}
+                isCollapsed={isCollapsed}
+                canDelete={canDelete}
+                onSelectTrack={onSelectTrack}
+                onToggleCollapsed={onToggleCollapsed}
                 onDelete={onDelete}
             />
 

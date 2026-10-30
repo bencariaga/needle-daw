@@ -92,6 +92,161 @@ test('two independent audio buffers render as selectable waveform lanes', async 
     });
 });
 
+test('track focus, track selection, and reordering remain independent', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Independent Track State');
+
+        const first = project.getTracks()[0];
+        const audio = state.audioCtx.createBuffer(1, 4, state.audioCtx.sampleRate);
+        audio.getChannelData(0).set([0.125, 0.25, 0.375, 0.5]);
+        project.addAudioTrack(audio, 'First');
+        const second = project.addTrack('Second');
+        const third = project.addTrack('Third');
+        project.selectTrack(first.id);
+        project.focusTrack(second.id);
+        const focusOnly = {
+            focusedTrackId: project.getProject().focusedTrackId,
+            selectedTrackIds: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+            activeBufferIsFocusedTrack: state.audioBuffer === (second.audioBuffer ?? null),
+        };
+
+        project.toggleTrackSelection(second.id);
+        const toggled = project.getTracks().filter((track) => track.isSelected).map((track) => track.id);
+        project.selectTrackRange(third.id);
+        const ranged = {
+            focusedTrackId: project.getProject().focusedTrackId,
+            selectedTrackIds: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+        };
+
+        project.updateTrackProperties(first.id, { gainDb: -6, pan: 0.25, startOffset: 0.1 });
+        project.moveTrackToTop(first.id);
+        const movedFirst = project.getTracks()[0];
+        return {
+            firstId: first.id,
+            secondId: second.id,
+            thirdId: third.id,
+            focusOnly,
+            toggled,
+            ranged,
+            focusedAfterMove: project.getProject().focusedTrackId,
+            selectedAfterMove: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+            movedTrack: {
+                id: movedFirst.id,
+                name: movedFirst.name,
+                gainDb: movedFirst.gainDb,
+                pan: movedFirst.pan,
+                startOffset: movedFirst.startOffset,
+                bufferPreserved: movedFirst.audioBuffer === audio,
+                samples: Array.from(movedFirst.audioBuffer.getChannelData(0)),
+            },
+        };
+    });
+
+    expect(result.focusOnly).toEqual({
+        focusedTrackId: result.secondId,
+        selectedTrackIds: [result.firstId],
+        activeBufferIsFocusedTrack: true,
+    });
+    expect(result.toggled).toEqual([result.firstId, result.secondId]);
+    expect(result.ranged).toEqual({
+        focusedTrackId: result.thirdId,
+        selectedTrackIds: [result.secondId, result.thirdId],
+    });
+    expect(result.focusedAfterMove).toBe(result.thirdId);
+    expect(result.selectedAfterMove).toEqual([result.secondId, result.thirdId]);
+    expect(result.movedTrack).toEqual({
+        id: result.firstId,
+        name: 'First',
+        gainDb: -6,
+        pan: 0.25,
+        startOffset: 0.1,
+        bufferPreserved: true,
+        samples: [0.125, 0.25, 0.375, 0.5],
+    });
+});
+
+test('track keyboard navigation and management menu perform real operations', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-element canvas').waitFor({ state: 'visible' });
+
+    const trackIds = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        project.newProject('Track Menu');
+        const second = project.addTrack('Second');
+        project.addTrack('Third');
+        return project.getTracks().map((track) => track.id);
+    });
+
+    const firstRow = page.locator(`[data-track-id="${trackIds[0]}"]`);
+    const secondRow = page.locator(`[data-track-id="${trackIds[1]}"]`);
+    const thirdRow = page.locator(`[data-track-id="${trackIds[2]}"]`);
+    await thirdRow.getByRole('button', { name: 'Mute' }).click();
+    const controlClickState = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return {
+            focusedTrackId: project.getProject().focusedTrackId,
+            selectedTrackIds: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+            thirdMuted: project.getTracks()[2].muted,
+        };
+    });
+    expect(controlClickState).toEqual({
+        focusedTrackId: trackIds[0],
+        selectedTrackIds: [trackIds[0]],
+        thirdMuted: true,
+    });
+
+    await firstRow.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(secondRow).toBeFocused();
+
+    let selectedTrackIds = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().filter((track) => track.isSelected).map((track) => track.id);
+    });
+    expect(selectedTrackIds).toEqual([trackIds[0]]);
+
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(thirdRow).toBeFocused();
+    selectedTrackIds = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().filter((track) => track.isSelected).map((track) => track.id);
+    });
+    expect(selectedTrackIds).toEqual([trackIds[1], trackIds[2]]);
+
+    await page.keyboard.press('Shift+M');
+    const menu = page.getByRole('menu', { name: 'Third track actions' });
+    await expect(menu).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Rename Track' })).toBeFocused();
+    await page.getByRole('menuitem', { name: 'Move Track Up' }).click();
+    await expect(page.locator('.daw-track-row').nth(0)).toHaveAttribute('data-track-id', trackIds[0]);
+    await expect(page.locator('.daw-track-row').nth(1)).toHaveAttribute('data-track-id', trackIds[2]);
+
+    await page.getByRole('button', { name: 'Track menu for Third' }).click();
+    await page.getByRole('menuitem', { name: 'Duplicate Track' }).click();
+    const duplicateRow = page.locator('.daw-track-row').filter({ has: page.getByRole('button', { name: 'Select track Third copy' }) });
+    await expect(duplicateRow).toHaveCount(1);
+    await expect(page.locator('.daw-track-row')).toHaveCount(4);
+    await duplicateRow.getByRole('button', { name: 'Delete track Third copy' }).click();
+    await expect(page.locator('.daw-track-row')).toHaveCount(3);
+    await expect(page.locator(`[data-track-id="${trackIds[1]}"]`)).toBeFocused();
+
+    await thirdRow.getByRole('button', { name: 'Collapse Track' }).click();
+    await expect(thirdRow).toHaveAttribute('data-collapsed', 'true');
+    await expect(thirdRow).toHaveCSS('height', '48px');
+    await thirdRow.getByRole('button', { name: 'Expand Track' }).click();
+    await expect(thirdRow).toHaveAttribute('data-collapsed', 'false');
+    await expect(thirdRow).toHaveCSS('height', '350px');
+});
+
 test('switching track focus preserves the shared timeline selection and viewport', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
