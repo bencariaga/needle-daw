@@ -177,10 +177,7 @@ export function getFocusedTrack(): TrackModel | undefined {
 
 export function addTrack(name?: string): TrackModel {
     const trackNumber = currentProject.tracks.length + 1;
-    let id: string;
-    do {
-        id = `track-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    } while (currentProject.tracks.some((track) => track.id === id));
+    const id = createTrackId();
     const newTrack: TrackModel = {
         id,
         name: name || `Audio Track ${trackNumber}`,
@@ -217,6 +214,14 @@ export function addAudioTrack(audioBuffer: AudioBuffer, name: string): TrackMode
     track.mediaId = `media-${track.id}`;
     selectTrack(track.id);
     return track;
+}
+
+function createTrackId(): string {
+    let id: string;
+    do {
+        id = `track-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    } while (currentProject.tracks.some((track) => track.id === id));
+    return id;
 }
 
 export function removeTrack(id: string): void {
@@ -291,6 +296,198 @@ export function moveTrackToTop(id: string): void {
 
 export function moveTrackToBottom(id: string): void {
     moveTrack(id, currentProject.tracks.length - 1);
+}
+
+function clearTrackAudioHistory(...trackIds: string[]): void {
+    for (const id of trackIds) trackHistory.delete(id);
+    if (trackIds.includes(currentProject.focusedTrackId ?? '')) {
+        state.setUndoHistory([]);
+        state.setRedoHistory([]);
+    }
+}
+
+function syncFocusedTrackAudioControls(track: TrackModel): void {
+    state.setTrackGainDb(track.gainDb);
+    state.setTrackPan(track.pan);
+    state.applyMute(track.muted);
+    state.setIsSoloed(currentProject.tracks.some((candidate) => candidate.soloed));
+}
+
+function createBufferCopy(source: AudioBuffer, channels: number): AudioBuffer | null {
+    if (!state.audioCtx) {
+        state.setStatusRightText('Audio is not initialized. Retry audio before changing track channels.');
+        return null;
+    }
+    return state.audioCtx.createBuffer(channels, source.length, source.sampleRate);
+}
+
+export function canSplitStereoTrack(id: string): boolean {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    return Boolean(state.audioCtx && currentProject.tracks.length < MAX_PROJECT_TRACKS && track?.audioBuffer?.numberOfChannels === 2);
+}
+
+function splitStereoTrack(id: string, keepStereoPanning: boolean): boolean {
+    const index = currentProject.tracks.findIndex((track) => track.id === id);
+    const track = currentProject.tracks[index];
+    if (currentProject.tracks.length >= MAX_PROJECT_TRACKS || !track?.audioBuffer || track.audioBuffer.numberOfChannels !== 2) return false;
+
+    const leftBuffer = createBufferCopy(track.audioBuffer, 1);
+    if (!leftBuffer) return false;
+    const rightBuffer = createBufferCopy(track.audioBuffer, 1);
+    if (!rightBuffer) return false;
+    leftBuffer.getChannelData(0).set(track.audioBuffer.getChannelData(0));
+    rightBuffer.getChannelData(0).set(track.audioBuffer.getChannelData(1));
+
+    const rightId = createTrackId();
+    const rightTrack: TrackModel = {
+        ...track,
+        id: rightId,
+        name: `${track.name} Right`,
+        pan: keepStereoPanning ? 1 : 0,
+        channelSplitRatio: 0.5,
+        isSelected: track.isSelected,
+        mediaId: `media-${rightId}`,
+        audioBuffer: rightBuffer,
+    };
+
+    stopPlaybackForTrackMutation();
+    focusTrack(id);
+    state.setTrackStartOffset(track.startOffset);
+    track.name = `${track.name} Left`;
+    track.pan = keepStereoPanning ? -1 : 0;
+    track.channelSplitRatio = 0.5;
+    track.audioBuffer = leftBuffer;
+    currentProject.tracks.splice(index + 1, 0, rightTrack);
+    clearTrackAudioHistory(id, rightId);
+    state.setAudioBuffer(leftBuffer);
+    syncFocusedTrackAudioControls(track);
+    notifyProjectChanged();
+    return true;
+}
+
+/** Split a stereo track into hard-left and hard-right mono tracks. */
+export function splitStereoTrackToPannedMono(id: string): boolean {
+    return splitStereoTrack(id, true);
+}
+
+/** Split a stereo track into two center-panned mono tracks. */
+export function splitStereoToMono(id: string): boolean {
+    return splitStereoTrack(id, false);
+}
+
+interface StereoMergeLayout {
+    firstOffset: number;
+    secondOffset: number;
+    startOffset: number;
+    frameCount: number;
+    pan: number;
+}
+
+function getStereoMergeLayout(id: string): StereoMergeLayout | null {
+    const index = currentProject.tracks.findIndex((track) => track.id === id);
+    const first = currentProject.tracks[index];
+    const second = currentProject.tracks[index + 1];
+    const firstBuffer = first?.audioBuffer;
+    const secondBuffer = second?.audioBuffer;
+    if (!first || !second || !firstBuffer || !secondBuffer || firstBuffer.numberOfChannels !== 1 || secondBuffer.numberOfChannels !== 1) return null;
+    if (firstBuffer.sampleRate !== secondBuffer.sampleRate || first.gainDb !== second.gainDb || first.muted !== second.muted || first.soloed !== second.soloed) return null;
+
+    const panMatches = first.pan === 0 && second.pan === 0;
+    const isPannedStereoPair = first.pan === -1 && second.pan === 1;
+    if (!panMatches && !isPannedStereoPair) return null;
+
+    const sampleRate = firstBuffer.sampleRate;
+    const startOffset = Math.min(first.startOffset, second.startOffset);
+    const firstSampleOffset = (first.startOffset - startOffset) * sampleRate;
+    const secondSampleOffset = (second.startOffset - startOffset) * sampleRate;
+    const firstOffset = Math.round(firstSampleOffset);
+    const secondOffset = Math.round(secondSampleOffset);
+    if (Math.abs(firstSampleOffset - firstOffset) > 0.0001 || Math.abs(secondSampleOffset - secondOffset) > 0.0001) return null;
+
+    const frameCount = Math.max(firstOffset + firstBuffer.length, secondOffset + secondBuffer.length);
+    const byteLength = frameCount * 2 * Float32Array.BYTES_PER_ELEMENT;
+    if (!Number.isSafeInteger(frameCount) || frameCount < 1 || !Number.isSafeInteger(byteLength) || byteLength > MAX_PROJECT_FILE_SIZE) return null;
+    return {
+        firstOffset,
+        secondOffset,
+        startOffset,
+        frameCount,
+        pan: isPannedStereoPair ? 0 : first.pan,
+    };
+}
+
+/** Whether this mono track and its immediately following mono track can be joined without resampling. */
+export function canMakeStereoTrack(id: string): boolean {
+    return Boolean(state.audioCtx && getStereoMergeLayout(id));
+}
+
+/** Combine this mono track and the following mono track as left and right stereo channels. */
+export function makeStereoTrack(id: string): boolean {
+    const index = currentProject.tracks.findIndex((track) => track.id === id);
+    const first = currentProject.tracks[index];
+    const second = currentProject.tracks[index + 1];
+    const layout = getStereoMergeLayout(id);
+    if (!first?.audioBuffer || !second?.audioBuffer || !layout) return false;
+
+    if (!state.audioCtx) {
+        state.setStatusRightText('Audio is not initialized. Retry audio before changing track channels.');
+        return false;
+    }
+    const stereoBuffer = state.audioCtx.createBuffer(2, layout.frameCount, first.audioBuffer.sampleRate);
+    stereoBuffer.getChannelData(0).set(first.audioBuffer.getChannelData(0), layout.firstOffset);
+    stereoBuffer.getChannelData(1).set(second.audioBuffer.getChannelData(0), layout.secondOffset);
+
+    stopPlaybackForTrackMutation();
+    focusTrack(id);
+    first.audioBuffer = stereoBuffer;
+    first.startOffset = layout.startOffset;
+    first.pan = layout.pan;
+    first.channelSplitRatio = 0.5;
+    first.isSelected ||= second.isSelected;
+    if (trackSelectionAnchorId === second.id) trackSelectionAnchorId = id;
+    currentProject.tracks.splice(index + 1, 1);
+    clearTrackAudioHistory(id, second.id);
+    state.setAudioBuffer(stereoBuffer);
+    state.setTrackStartOffset(first.startOffset);
+    syncFocusedTrackAudioControls(first);
+    notifyProjectChanged();
+    return true;
+}
+
+/** Exchange the left and right channels without changing the track's identity or metadata. */
+export function swapStereoChannels(id: string): boolean {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    const source = track?.audioBuffer;
+    if (!track || !source || source.numberOfChannels !== 2) return false;
+    const swappedBuffer = createBufferCopy(source, 2);
+    if (!swappedBuffer) return false;
+    swappedBuffer.getChannelData(0).set(source.getChannelData(1));
+    swappedBuffer.getChannelData(1).set(source.getChannelData(0));
+
+    stopPlaybackForTrackMutation();
+    focusTrack(id);
+    state.setTrackStartOffset(track.startOffset);
+    const previousBuffer = track.audioBuffer;
+    if (!previousBuffer) return false;
+    const historyEntry: state.HistoryEntry = {
+        buffer: previousBuffer,
+        selectionStart: state.selectionStart,
+        selectionEnd: state.selectionEnd,
+        pauseTime: state.pauseTime,
+        trackStartOffset: track.startOffset,
+    };
+    state.setUndoHistory([...state.undoHistory, historyEntry].slice(-50));
+    state.setRedoHistory([]);
+    track.audioBuffer = swappedBuffer;
+    state.setAudioBuffer(swappedBuffer);
+    syncFocusedTrackAudioControls(track);
+    notifyProjectChanged();
+    return true;
+}
+
+export function canSwapStereoChannels(id: string): boolean {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    return Boolean(state.audioCtx && track?.audioBuffer?.numberOfChannels === 2);
 }
 
 export function setTrackHeight(id: string, height: number): void {
@@ -667,7 +864,7 @@ function validateProject(value: unknown): ProjectModel | null {
         });
     }
 
-    const savedFocusedTrackId = value.focusedTrackId === undefined ? value.selectedTrackId ?? null : value.focusedTrackId;
+    const savedFocusedTrackId = value.focusedTrackId === undefined ? (value.selectedTrackId ?? null) : value.focusedTrackId;
     if (savedFocusedTrackId !== null && (typeof savedFocusedTrackId !== 'string' || !trackIds.has(savedFocusedTrackId))) {
         return null;
     }

@@ -1,9 +1,13 @@
 import AnchoredDropdown from '@/components/atoms/dropdown/AnchoredDropdown';
 import { checkIcon, ellipsisIcon, penIcon } from '@/ts/icons';
 import {
+    canMakeStereoTrack,
+    canSplitStereoTrack,
+    canSwapStereoChannels,
     duplicateTrack,
     focusTrack,
     getTracks,
+    makeStereoTrack,
     moveTrackDown,
     moveTrackToBottom,
     moveTrackToTop,
@@ -12,6 +16,9 @@ import {
     renameTrack,
     selectTrack,
     selectTrackRange,
+    splitStereoToMono,
+    splitStereoTrackToPannedMono,
+    swapStereoChannels,
     toggleTrackCollapsed,
     toggleTrackSelection,
 } from '@/ts/project';
@@ -55,6 +62,9 @@ export function TrackHeader({
     const focusMenuOnOpenRef = useRef(false);
     const trackIndex = trackId ? getTracks().findIndex((track) => track.id === trackId) : -1;
     const trackCount = getTracks().length;
+    const canSplitStereo = trackId ? canSplitStereoTrack(trackId) : false;
+    const canSwapStereo = trackId ? canSwapStereoChannels(trackId) : false;
+    const canJoinStereo = trackId ? canMakeStereoTrack(trackId) : false;
 
     useEffect(() => setNameText(title), [title]);
 
@@ -179,6 +189,18 @@ export function TrackHeader({
                         </button>
                         <button type="button" role="menuitem" className="dropdown-menu-item" onClick={() => runMenuAction(() => toggleTrackCollapsed(trackId))}>
                             {isCollapsed ? 'Expand Track' : 'Collapse Track'}
+                        </button>
+                        <button type="button" role="menuitem" className="dropdown-menu-item" disabled={!canJoinStereo} onClick={() => runMenuAction(() => makeStereoTrack(trackId))}>
+                            Make Stereo Track
+                        </button>
+                        <button type="button" role="menuitem" className="dropdown-menu-item" disabled={!canSplitStereo} onClick={() => runMenuAction(() => splitStereoTrackToPannedMono(trackId))}>
+                            Split Stereo Track
+                        </button>
+                        <button type="button" role="menuitem" className="dropdown-menu-item" disabled={!canSplitStereo} onClick={() => runMenuAction(() => splitStereoToMono(trackId))}>
+                            Split Stereo to Mono
+                        </button>
+                        <button type="button" role="menuitem" className="dropdown-menu-item" disabled={!canSwapStereo} onClick={() => runMenuAction(() => swapStereoChannels(trackId))}>
+                            Swap Stereo Channels
                         </button>
                         <button type="button" role="menuitem" className="dropdown-menu-item track-menu-delete" disabled={trackCount <= 1} onClick={() => runMenuAction(() => onDelete ? onDelete() : removeTrack(trackId), false)}>
                             Delete Track

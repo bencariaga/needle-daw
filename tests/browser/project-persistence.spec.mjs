@@ -117,6 +117,74 @@ test('track heights and stereo channel proportions survive a project round trip'
     ]);
 });
 
+test('split stereo mono tracks preserve samples, panning, identity, and offsets in .needle files', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const setup = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Stereo Split Persistence');
+        const buffer = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        buffer.getChannelData(1).set([-0.75, 0.5, -0.125, 0.25]);
+        const track = project.getTracks()[0];
+        project.renameTrack(track.id, 'Round Trip');
+        project.updateTrackProperties(track.id, { startOffset: 0.375, gainDb: -5 });
+        state.setAudioBuffer(buffer);
+        project.splitStereoTrackToPannedMono(track.id);
+        return {
+            ids: project.getTracks().map((entry) => entry.id),
+            samples: project.getTracks().map((entry) => Array.from(entry.audioBuffer.getChannelData(0))),
+        };
+    });
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const projectBytes = await readDownload(await downloadPromise);
+    expect(projectBytes.readUInt32LE(8)).toBe(2);
+
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'split-stereo.needle', mimeType: 'application/octet-stream', buffer: projectBytes });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/project.ts')).getProject().title)).toBe('Stereo Split Persistence');
+
+    const restored = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().map((track) => ({
+            id: track.id,
+            name: track.name,
+            pan: track.pan,
+            gainDb: track.gainDb,
+            startOffset: track.startOffset,
+            channels: track.audioBuffer?.numberOfChannels,
+            samples: track.audioBuffer ? Array.from(track.audioBuffer.getChannelData(0)) : [],
+        }));
+    });
+    expect(restored).toEqual([
+        {
+            id: setup.ids[0],
+            name: 'Round Trip Left',
+            pan: -1,
+            gainDb: -5,
+            startOffset: 0.375,
+            channels: 1,
+            samples: setup.samples[0],
+        },
+        {
+            id: setup.ids[1],
+            name: 'Round Trip Right',
+            pan: 1,
+            gainDb: -5,
+            startOffset: 0.375,
+            channels: 1,
+            samples: setup.samples[1],
+        },
+    ]);
+});
+
 test('opening a project with no tracks preserves the current project', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();

@@ -268,6 +268,298 @@ test('track keyboard navigation and management menu perform real operations', as
     await expect(thirdRow).toHaveCSS('height', '350px');
 });
 
+test('stereo split commands produce panned or centered mono tracks with exact samples', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const setup = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Stereo Split Operations');
+        const source = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        source.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        source.getChannelData(1).set([-0.75, 0.5, -0.125, 0.25]);
+        const track = project.getTracks()[0];
+        project.renameTrack(track.id, 'Stereo Source');
+        project.updateTrackProperties(track.id, { startOffset: 0.25, gainDb: -3, muted: true, soloed: true });
+        state.setAudioBuffer(source);
+        return {
+            id: track.id,
+            left: Array.from(source.getChannelData(0)),
+            right: Array.from(source.getChannelData(1)),
+            sampleRate: source.sampleRate,
+        };
+    });
+
+    await page.getByRole('button', { name: 'Track menu for Stereo Source' }).click();
+    const menu = page.getByRole('menu', { name: 'Stereo Source track actions' });
+    await expect(menu.getByRole('menuitem', { name: 'Make Stereo Track' })).toBeDisabled();
+    await expect(menu.getByRole('menuitem', { name: 'Split Stereo Track' })).toBeEnabled();
+    await expect(menu.getByRole('menuitem', { name: 'Split Stereo to Mono' })).toBeEnabled();
+    await expect(menu.getByRole('menuitem', { name: 'Swap Stereo Channels' })).toBeEnabled();
+    await menu.getByRole('menuitem', { name: 'Split Stereo Track' }).click();
+
+    const pannedSplit = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const tracks = project.getTracks();
+        return {
+            focusedTrackId: project.getProject().focusedTrackId,
+            selectedTrackIds: tracks.filter((track) => track.isSelected).map((track) => track.id),
+            tracks: tracks.map((track) => ({
+                id: track.id,
+                name: track.name,
+                pan: track.pan,
+                gainDb: track.gainDb,
+                muted: track.muted,
+                soloed: track.soloed,
+                startOffset: track.startOffset,
+                channels: track.audioBuffer?.numberOfChannels,
+                samples: track.audioBuffer ? Array.from(track.audioBuffer.getChannelData(0)) : [],
+                mediaId: track.mediaId,
+            })),
+        };
+    });
+    expect(pannedSplit.focusedTrackId).toBe(setup.id);
+    expect(pannedSplit.selectedTrackIds).toEqual(pannedSplit.tracks.map((track) => track.id));
+    expect(pannedSplit.tracks).toEqual([
+        {
+            id: setup.id,
+            name: 'Stereo Source Left',
+            pan: -1,
+            gainDb: -3,
+            muted: true,
+            soloed: true,
+            startOffset: 0.25,
+            channels: 1,
+            samples: setup.left,
+            mediaId: `media-${setup.id}`,
+        },
+        {
+            id: expect.any(String),
+            name: 'Stereo Source Right',
+            pan: 1,
+            gainDb: -3,
+            muted: true,
+            soloed: true,
+            startOffset: 0.25,
+            channels: 1,
+            samples: setup.right,
+            mediaId: expect.any(String),
+        },
+    ]);
+    const pannedMix = await page.evaluate(async (sampleRate) => {
+        const project = await import('/src/ts/project.ts');
+        for (const track of project.getTracks()) project.updateTrackProperties(track.id, { muted: false, soloed: false });
+        const mixed = project.mixdownProject();
+        const start = Math.round(0.25 * sampleRate);
+        return {
+            left: Array.from(mixed.getChannelData(0)).slice(start, start + 4),
+            right: Array.from(mixed.getChannelData(1)).slice(start, start + 4),
+        };
+    }, setup.sampleRate);
+    const gain = Math.pow(10, -3 / 20);
+    pannedMix.left.forEach((sample, index) => {
+        expect(sample).toBeCloseTo(setup.left[index] * gain, 6);
+    });
+    pannedMix.right.forEach((sample, index) => {
+        expect(sample).toBeCloseTo(setup.right[index] * gain, 6);
+    });
+
+    await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Center Split');
+        const buffer = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).set([0.25, -0.5, 0.75, -1]);
+        buffer.getChannelData(1).set([-0.125, 0.375, -0.625, 0.875]);
+        project.renameTrack('track-1', 'Center Source');
+        state.setAudioBuffer(buffer);
+    });
+    await page.getByRole('button', { name: 'Track menu for Center Source' }).click();
+    await page.getByRole('menuitem', { name: 'Split Stereo to Mono' }).click();
+    const centeredSplit = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().map((track) => ({
+            name: track.name,
+            pan: track.pan,
+            channels: track.audioBuffer?.numberOfChannels,
+            samples: track.audioBuffer ? Array.from(track.audioBuffer.getChannelData(0)) : [],
+        }));
+    });
+    expect(centeredSplit).toEqual([
+        { name: 'Center Source Left', pan: 0, channels: 1, samples: [0.25, -0.5, 0.75, -1] },
+        { name: 'Center Source Right', pan: 0, channels: 1, samples: [-0.125, 0.375, -0.625, 0.875] },
+    ]);
+});
+
+test('Make Stereo combines adjacent compatible mono tracks at sample-aligned offsets', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const setup = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Make Stereo');
+        const rate = state.audioCtx.sampleRate;
+        const firstBuffer = state.audioCtx.createBuffer(1, 4, rate);
+        firstBuffer.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        const first = project.getTracks()[0];
+        project.renameTrack(first.id, 'Upper Mono');
+        project.updateTrackProperties(first.id, { startOffset: 0.25, pan: -1, gainDb: -6 });
+        state.setAudioBuffer(firstBuffer);
+
+        const second = project.addTrack('Lower Mono');
+        const secondBuffer = state.audioCtx.createBuffer(1, 4, rate);
+        secondBuffer.getChannelData(0).set([-0.75, 0.5, -0.125, 0.25]);
+        project.updateTrackProperties(second.id, { startOffset: 0.25 + 2 / rate, pan: 1, gainDb: -6 });
+        project.selectTrack(second.id);
+        state.setAudioBuffer(secondBuffer);
+        return {
+            firstId: first.id,
+            firstSamples: Array.from(firstBuffer.getChannelData(0)),
+            secondSamples: Array.from(secondBuffer.getChannelData(0)),
+            startOffset: first.startOffset,
+        };
+    });
+
+    await page.getByRole('button', { name: 'Track menu for Upper Mono' }).click();
+    const menu = page.getByRole('menu', { name: 'Upper Mono track actions' });
+    await expect(menu.getByRole('menuitem', { name: 'Make Stereo Track' })).toBeEnabled();
+    await menu.getByRole('menuitem', { name: 'Make Stereo Track' }).click();
+
+    const merged = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const track = project.getTracks()[0];
+        return {
+            focusedTrackId: project.getProject().focusedTrackId,
+            selectedTrackIds: project
+                .getTracks()
+                .filter((entry) => entry.isSelected)
+                .map((entry) => entry.id),
+            trackCount: project.getTracks().length,
+            id: track.id,
+            name: track.name,
+            pan: track.pan,
+            gainDb: track.gainDb,
+            startOffset: track.startOffset,
+            channels: track.audioBuffer.numberOfChannels,
+            channelData: Array.from({ length: 2 }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))),
+        };
+    });
+    expect(merged).toEqual({
+        focusedTrackId: setup.firstId,
+        selectedTrackIds: [setup.firstId],
+        trackCount: 1,
+        id: setup.firstId,
+        name: 'Upper Mono',
+        pan: 0,
+        gainDb: -6,
+        startOffset: setup.startOffset,
+        channels: 2,
+        channelData: [
+            [...setup.firstSamples, 0, 0],
+            [0, 0, ...setup.secondSamples],
+        ],
+    });
+});
+
+test('incompatible mono tracks cannot be joined and stereo channel swapping supports undo and redo', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const compatibility = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Stereo Operation Validation');
+        const first = project.getTracks()[0];
+        const firstBuffer = state.audioCtx.createBuffer(1, 4, state.audioCtx.sampleRate);
+        firstBuffer.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        project.renameTrack(first.id, 'First Mono');
+        project.updateTrackProperties(first.id, { gainDb: -3 });
+        state.setAudioBuffer(firstBuffer);
+        const second = project.addTrack('Second Mono');
+        const secondBuffer = state.audioCtx.createBuffer(1, 4, state.audioCtx.sampleRate);
+        secondBuffer.getChannelData(0).set([-0.75, 0.5, -0.125, 0.25]);
+        project.selectTrack(second.id);
+        state.setAudioBuffer(secondBuffer);
+        const gainMismatch = project.canMakeStereoTrack(first.id);
+        project.updateTrackProperties(second.id, {
+            gainDb: first.gainDb,
+            startOffset: first.startOffset + 0.5 / state.audioCtx.sampleRate,
+        });
+        return {
+            gainMismatch,
+            sampleMisalignment: project.canMakeStereoTrack(first.id),
+        };
+    });
+    expect(compatibility).toEqual({ gainMismatch: false, sampleMisalignment: false });
+
+    await page.getByRole('button', { name: 'Track menu for First Mono' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Make Stereo Track' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.daw-track-row')).toHaveCount(2);
+    const unchanged = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().map((track) => track.audioBuffer.numberOfChannels);
+    });
+    expect(unchanged).toEqual([1, 1]);
+
+    const stereoId = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Swap Channels');
+        const track = project.getTracks()[0];
+        const buffer = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        buffer.getChannelData(1).set([-0.75, 0.5, -0.125, 0.25]);
+        project.renameTrack(track.id, 'Swap Source');
+        project.updateTrackProperties(track.id, { startOffset: 0.375, gainDb: -4, pan: 0.2 });
+        state.setAudioBuffer(buffer);
+        return track.id;
+    });
+    await page.getByRole('button', { name: 'Track menu for Swap Source' }).click();
+    await page.getByRole('menuitem', { name: 'Swap Stereo Channels' }).click();
+
+    const edit = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        const track = project.getTracks()[0];
+        const read = () => ({
+            id: track.id,
+            name: track.name,
+            pan: track.pan,
+            gainDb: track.gainDb,
+            startOffset: track.startOffset,
+            channels: Array.from({ length: 2 }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))),
+        });
+        const swapped = read();
+        editing.undo();
+        const undone = read();
+        editing.redo();
+        return { swapped, undone, redone: read() };
+    });
+    const swappedExpected = {
+        id: stereoId,
+        name: 'Swap Source',
+        pan: 0.2,
+        gainDb: -4,
+        startOffset: 0.375,
+        channels: [
+            [-0.75, 0.5, -0.125, 0.25],
+            [0.125, -0.25, 0.375, -0.5],
+        ],
+    };
+    expect(edit.swapped).toEqual(swappedExpected);
+    expect(edit.undone.channels).toEqual([
+        [0.125, -0.25, 0.375, -0.5],
+        [-0.75, 0.5, -0.125, 0.25],
+    ]);
+    expect(edit.redone).toEqual(swappedExpected);
+});
+
 test('switching track focus preserves the shared timeline selection and viewport', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
