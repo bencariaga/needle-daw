@@ -4,7 +4,7 @@
 }
 
 .logo-ring {
-    @apply absolute inset-0 rounded-full border-2 border-dashed border-black dark:border-gray-600;
+    @apply absolute inset-0 animate-[spin_50s_linear_infinite] rounded-full border-2 border-dashed border-black dark:border-gray-600;
 }
 
 .logo-inner {
@@ -21,7 +21,7 @@
 }
 
 .progress-bar {
-    @apply absolute top-0 right-0 bottom-0 border-[0.5] border-gray-700 bg-gray-200;
+    @apply absolute top-0 right-0 bottom-0 border-[0.5] border-gray-700 bg-gray-200 transition-none duration-150 ease-out;
 }
 
 /* src\components\atoms\ThemeToggler.tsx and src\components\atoms\ViewModeToggler.tsx */
