@@ -340,6 +340,7 @@ export function newProject(title = 'Untitled Project'): void {
     state.setSelectionStart(0);
     state.setSelectionEnd(0);
     notifyProjectChanged();
+    window.dispatchEvent(new CustomEvent('project-activated', { detail: currentProject.id }));
 }
 
 /** Associate the active waveform buffer with the selected project track. */
@@ -684,6 +685,7 @@ export function openProjectFile(): void {
             state.setUndoHistory([]);
             state.setRedoHistory([]);
             notifyProjectChanged();
+            window.dispatchEvent(new CustomEvent('project-activated', { detail: currentProject.id }));
             window.dispatchEvent(new CustomEvent('audio-loaded'));
             if (decoded.legacy || decoded.audioBuffers.size === 0) {
                 window.alert('Project loaded without audio samples. Import the source audio to continue.');

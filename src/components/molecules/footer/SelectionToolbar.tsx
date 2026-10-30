@@ -1,16 +1,40 @@
 import { TimeDisplay } from '@/components/atoms';
 import { AnchoredDropdown } from '@/components/atoms/dropdown';
+import SubDropdownMenu from '@/components/atoms/dropdown/SubDropdownMenu';
 import { checkIcon, cogIcon } from '@/ts/icons';
 import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { getProject } from '@/ts/project';
+import { isSelectionTimeFormat, formatTimeToCells, type SelectionTimeFormat } from '@/ts/main-page/footer/selection-time-format';
+import { readStorage, STORAGE_KEYS, writeStorage } from '@/ts/storage';
 import { Icon } from '@iconify/react/offline';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const TIME_FORMATS = ['seconds', 'seconds + milliseconds', 'hh:mm:ss', 'dd:hh:mm:ss', 'hh:mm:ss + hundredths', 'hh:mm:ss + milliseconds', 'hh:mm:ss + samples', 'samples', 'hh:mm:ss + film frames (24 fps)', 'film frames (24 fps)', 'hh:mm:ss + NTSC drop frames', 'hh:mm:ss + NTSC non-drop frames', 'NTSC frames', 'hh:mm:ss + PAL frames (25 fps)', 'PAL frames (25 fps)', 'hh:mm:ss + CDDA frames (75 fps)', 'CDDA frames (75 fps)', 'bar:beat', 'bar:beat:tick'] as const;
-
-type TimeFormat = (typeof TIME_FORMATS)[number];
 type SelectionMode = 'StartEnd' | 'StartLength' | 'LengthEnd' | 'LengthCenter';
 type SelectionModeTuple = [value: SelectionMode, label: string];
+
+const DEFAULT_TIME_FORMAT: SelectionTimeFormat = 'hh:mm:ss + milliseconds';
+
+const BASIC_TIME_FORMATS: SelectionTimeFormat[] = [
+    'seconds',
+    'seconds + milliseconds',
+    'hh:mm:ss',
+    'dd:hh:mm:ss',
+    'hh:mm:ss + hundredths',
+    'hh:mm:ss + milliseconds',
+    'hh:mm:ss + samples',
+    'samples',
+    'bar:beat',
+    'bar:beat:tick',
+];
+
+const FRAME_TIME_FORMATS: { label: string; options: SelectionTimeFormat[] }[] = [
+    { label: 'Film Frames (24 fps)', options: ['hh:mm:ss + film frames (24 fps)', 'film frames (24 fps)'] },
+    { label: 'NTSC Frames (29.97 fps)', options: ['hh:mm:ss + NTSC drop frames', 'NTSC frames (29.97 fps)'] },
+    { label: 'NTSC Frames (30 fps)', options: ['hh:mm:ss + NTSC non-drop frames', 'NTSC frames (30 fps)'] },
+    { label: 'PAL Frames (25 fps)', options: ['hh:mm:ss + PAL frames (25 fps)', 'PAL frames (25 fps)'] },
+    { label: 'CD Frames (75 fps)', options: ['hh:mm:ss + CDDA frames (75 fps)', 'CDDA frames (75 fps)'] },
+];
 
 const SELECTION_MODES: SelectionModeTuple[] = [
     ['StartEnd', 'Start and End of Selection'],
@@ -19,158 +43,20 @@ const SELECTION_MODES: SelectionModeTuple[] = [
     ['LengthCenter', 'Length and Center of Selection'],
 ];
 
-function formatTimeToCells(time: number, format: TimeFormat, sampleRate = 44100, bpm = 120): [string, string][] {
-    const pad = (n: number, width = 2) => Math.floor(n).toString().padStart(width, '0');
-
-    const d = Math.floor(time / 86400);
-    const h = Math.floor((time % 86400) / 3600);
-    const m = Math.floor((time % 3600) / 60);
-    const s = Math.floor(time % 60);
-
-    const fraction = time % 1;
-    const beats = time * (bpm / 60);
-    const bar = Math.floor(beats / 4) + 1;
-    const beat = Math.floor(beats % 4) + 1;
-
-    const hour = Math.floor(time / 3600);
-    const centisecond = Math.floor(time * 100) % 100;
-    const millisecond = Math.floor(time * 1000) % 1000;
-    const tick = Math.floor((beats % 1) * 480);
-    const frame24 = Math.floor(time * 24);
-    const frameNTD = Math.floor(time * 30);
-    const frameNTC = Math.floor(time * 29.97);
-    const framePAL = Math.floor(time * 25);
-    const frameCDDA = Math.floor(time * 75);
-
-    switch (format) {
-        case 'seconds':
-            return [[time.toFixed(3), 's']];
-
-        case 'seconds + milliseconds':
-            return [
-                [Math.floor(time).toString(), 's'],
-                [pad(Math.round(fraction * 1000), 3), 'ms'],
-            ];
-
-        case 'hh:mm:ss':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-            ];
-
-        case 'dd:hh:mm:ss':
-            return [
-                [pad(d), 'd'],
-                [pad(h), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-            ];
-
-        case 'hh:mm:ss + hundredths':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(centisecond), 'cs'],
-            ];
-
-        case 'hh:mm:ss + milliseconds':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(millisecond), 'ms'],
-            ];
-
-        case 'hh:mm:ss + samples':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(Math.round(fraction * sampleRate), 5), 'samples'],
-            ];
-
-        case 'samples':
-            return [[Math.round(time * sampleRate).toString(), 'samples']];
-
-        case 'bar:beat':
-            return [
-                [bar.toString(), 'bar'],
-                [beat.toString(), 'beat'],
-            ];
-
-        case 'bar:beat:tick':
-            return [
-                [bar.toString(), 'bar'],
-                [beat.toString(), 'beat'],
-                [pad(tick), 'tick'],
-            ];
-
-        case 'hh:mm:ss + film frames (24 fps)':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(frame24), 'frames'],
-            ];
-
-        case 'film frames (24 fps)':
-            return [[Math.round(time * 24).toString(), 'frames']];
-
-        case 'hh:mm:ss + NTSC drop frames':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(frameNTC), 'frames'],
-            ];
-
-        case 'hh:mm:ss + NTSC non-drop frames':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(frameNTD), 'frames'],
-            ];
-
-        case 'NTSC frames':
-            return [[frameNTD.toString(), 'frames']];
-
-        case 'hh:mm:ss + PAL frames (25 fps)':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(framePAL), 'frames'],
-            ];
-
-        case 'PAL frames (25 fps)':
-            return [[framePAL.toString(), 'frames']];
-
-        case 'hh:mm:ss + CDDA frames (75 fps)':
-            return [
-                [pad(hour), 'h'],
-                [pad(m), 'm'],
-                [pad(s), 's'],
-                [pad(frameCDDA), 'frames'],
-            ];
-
-        case 'CDDA frames (75 fps)':
-            return [[frameCDDA.toString(), 'frames']];
-
-        default:
-            return [[time.toFixed(3), 's']];
-    }
-}
-
 export default function SelectionToolbar() {
-    const [format, setFormat] = useState<TimeFormat>('hh:mm:ss + milliseconds');
+    const [format, setFormat] = useState<SelectionTimeFormat>(() => {
+        const savedFormat = readStorage<unknown>(STORAGE_KEYS.SELECTION_TIME_FORMAT, DEFAULT_TIME_FORMAT);
+        return isSelectionTimeFormat(savedFormat) ? savedFormat : DEFAULT_TIME_FORMAT;
+    });
     const [selectionMode, setSelectionMode] = useState<SelectionMode>('StartEnd');
     const [isOpen, setIsOpen] = useState(false);
+    const [activeSubMenu, setActiveSubMenu] = useState<string | null>(null);
     const dropdownAnchorRef = useRef<HTMLButtonElement>(null);
     const [, setTick] = useState(0);
-    const closeMenu = useCallback(() => setIsOpen(false), []);
+    const closeMenu = useCallback(() => {
+        setIsOpen(false);
+        setActiveSubMenu(null);
+    }, []);
 
     useEffect(() => {
         const handler = () => setTick((t) => t + 1);
@@ -178,8 +64,20 @@ export default function SelectionToolbar() {
         return () => window.removeEventListener('waveform-update', handler);
     }, []);
 
+    useEffect(() => {
+        const handleProjectActivated = () => {
+            const savedFormat = readStorage<unknown>(STORAGE_KEYS.SELECTION_TIME_FORMAT, DEFAULT_TIME_FORMAT);
+            setFormat(isSelectionTimeFormat(savedFormat) ? savedFormat : DEFAULT_TIME_FORMAT);
+            closeMenu();
+        };
+        window.addEventListener('project-activated', handleProjectActivated);
+        return () => window.removeEventListener('project-activated', handleProjectActivated);
+    }, [closeMenu]);
+
     const sampleRate = state.audioBuffer?.sampleRate ?? 44100;
     const playheadTime = getCurrentTime();
+    const project = getProject();
+    const [timeSignatureNumerator, timeSignatureDenominator] = project.timeSignature;
 
     const getSelectionValues = () => {
         const start = state.selectionStart;
@@ -201,9 +99,15 @@ export default function SelectionToolbar() {
 
     const { val1, val2, label1, label2 } = getSelectionValues();
 
-    const playheadCells = formatTimeToCells(playheadTime, format, sampleRate);
-    const cells1 = formatTimeToCells(val1, format, sampleRate);
-    const cells2 = formatTimeToCells(val2, format, sampleRate);
+    const formatCells = (time: number) => formatTimeToCells(time, format, sampleRate, project.tempo, timeSignatureNumerator, timeSignatureDenominator);
+    const playheadCells = formatCells(playheadTime);
+    const cells1 = formatCells(val1);
+    const cells2 = formatCells(val2);
+
+    const handleFormatChange = (nextFormat: SelectionTimeFormat) => {
+        setFormat(nextFormat);
+        writeStorage(STORAGE_KEYS.SELECTION_TIME_FORMAT, nextFormat);
+    };
 
     const selectionRows = [
         { label: label1, cells: cells1 },
@@ -216,11 +120,11 @@ export default function SelectionToolbar() {
         const handleSelect = (e: React.MouseEvent<HTMLButtonElement>) => {
             e.stopPropagation();
             onSelect(value);
-            setIsOpen(false);
+            closeMenu();
         };
 
         return (
-            <button key={value} onClick={handleSelect} className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
+            <button key={value} role="menuitemradio" aria-checked={isSelected} onClick={handleSelect} className={`dropdown-menu-item ${isSelected ? 'dropdown-menu-item-selected' : ''}`}>
                 <div className="dropdown-menu-item-content">
                     <Icon icon={checkIcon} className={`dropdown-menu-check ${isSelected ? 'dropdown-menu-check-visible' : 'dropdown-menu-check-hidden'}`} />
                     <span className="dropdown-menu-item-text">{label}</span>
@@ -233,11 +137,32 @@ export default function SelectionToolbar() {
         <div className="selection-toolbar">
             {isOpen && (
                 <AnchoredDropdown anchorRef={dropdownAnchorRef} align="end" className="selection-toolbar-dropdown" onClose={closeMenu}>
-                    <div className="dropdown-menu-header">Selection Mode</div>
-                    {SELECTION_MODES.map(([value, label]) => renderMenuItem<SelectionMode>(value, label, selectionMode, setSelectionMode))}
-                    <div className="dropdown-menu-divider" />
-                    <div className="dropdown-menu-header">Time Format</div>
-                    {TIME_FORMATS.map((f) => renderMenuItem<TimeFormat>(f, f, format, setFormat))}
+                    <div role="menu" aria-label="Selection setup">
+                        <div className="dropdown-menu-header">Selection Mode</div>
+                        {SELECTION_MODES.map(([value, label]) => renderMenuItem<SelectionMode>(value, label, selectionMode, setSelectionMode))}
+                        <div className="dropdown-menu-divider" />
+                        <div className="dropdown-menu-header">Time Format</div>
+                        <div className="dropdown-menu-header">Time and Samples</div>
+                        {BASIC_TIME_FORMATS.slice(0, 8).map((value) => renderMenuItem<SelectionTimeFormat>(value, value, format, handleFormatChange))}
+                        <div className="dropdown-menu-header">Frame Formats</div>
+                        {FRAME_TIME_FORMATS.map(({ label, options }) => (
+                            <SubDropdownMenu
+                                key={label}
+                                label={label}
+                                options={options}
+                                currentValue={format}
+                                isOpen={activeSubMenu === label}
+                                onOpen={() => setActiveSubMenu(label)}
+                                onClose={() => setActiveSubMenu((current) => (current === label ? null : current))}
+                                onSelect={(value) => {
+                                    if (isSelectionTimeFormat(value)) handleFormatChange(value);
+                                    closeMenu();
+                                }}
+                            />
+                        ))}
+                        <div className="dropdown-menu-header">Musical Time</div>
+                        {BASIC_TIME_FORMATS.slice(8).map((value) => renderMenuItem<SelectionTimeFormat>(value, value, format, handleFormatChange))}
+                    </div>
                 </AnchoredDropdown>
             )}
 
@@ -246,8 +171,17 @@ export default function SelectionToolbar() {
                 <TimeDisplay cells={playheadCells} />
             </div>
 
-            <button ref={dropdownAnchorRef} title="Selection Setup" onClick={() => setIsOpen((prev) => !prev)} className="selection-gear-btn">
-                <Icon icon={cogIcon} className="icon-lg" />
+            <button
+                ref={dropdownAnchorRef}
+                type="button"
+                title="Selection Setup"
+                aria-label="Selection Setup"
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                onClick={() => setIsOpen((prev) => !prev)}
+                className="selection-gear-btn"
+            >
+                <Icon icon={cogIcon} className="icon-base" />
             </button>
 
             <div className="selection-grid">

@@ -19,6 +19,7 @@
 - Track selection still swaps the active buffer and edit history. Editing and recording remain selected-track operations; destructive edits stop all active sources and retain the intended shared playhead even when it lies beyond the edited clip, while synchronized multitrack recording is not implemented.
 - User imports populate the selected empty track or append a separately identified track when the selected track already has audio. An import whose project is replaced while file reading or decoding is pending is cancelled rather than added to the replacement project. Successful edits flow back to the selected track via `state.setAudioBuffer()`; per-track undo/redo arrays are retained while switching tracks.
 - Browser local storage still stores project/track metadata only. `.needle` v2 stores media for every populated track by stable `mediaId`; v1 single-media files remain readable.
+- Creating or opening a project emits `project-activated`. Selection time format is a persisted application preference reloaded on activation, so changing it updates the active project's display and becomes the default for later projects without changing timeline formatting.
 
 ## Audio lifecycle and editing
 

@@ -20,6 +20,7 @@ export const STORAGE_KEYS = {
 
     // Timeline toolbar
     TIMELINE_TIME_FORMAT: 'needle.timelineTimeFormat',
+    SELECTION_TIME_FORMAT: 'needle.selectionTimeFormat',
     TIMELINE_LOOP_MAKES_SELECTION: 'needle.timelineLoopMakesSelection',
     TIMELINE_ENABLE_LOOPING: 'needle.timelineEnableLooping',
     TIMELINE_SCROLL_TO_PLAYHEAD: 'needle.timelineScrollToPlayhead',

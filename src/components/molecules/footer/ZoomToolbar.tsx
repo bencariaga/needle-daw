@@ -5,9 +5,10 @@ interface ZoomToolbarProps {
     zoomPercentage: number;
     minZoomPercentage: number;
     maxZoomPercentage: number;
+    isAvailable: boolean;
 }
 
-export default function ZoomToolbar({ zoomPercentage, minZoomPercentage, maxZoomPercentage }: ZoomToolbarProps) {
+export default function ZoomToolbar({ zoomPercentage, minZoomPercentage, maxZoomPercentage, isAvailable }: ZoomToolbarProps) {
     const [prevZoomPercentage, setPrevZoomPercentage] = useState(zoomPercentage);
     const [inputValue, setInputValue] = useState(() => formatZoom(zoomPercentage));
     const [isFocused, setIsFocused] = useState(false);
@@ -24,10 +25,10 @@ export default function ZoomToolbar({ zoomPercentage, minZoomPercentage, maxZoom
     }
 
     const zoomMetrics = [
-        ['Current Zoom:', zoomPercentage, 'min-w-[220px]'],
-        ['Minimum Zoom:', minZoomPercentage, 'min-w-[160px]'],
-        ['Maximum Zoom:', maxZoomPercentage, 'min-w-[210px]'],
-    ] as [string, number, string][];
+        { label: 'Current Zoom:', value: zoomPercentage, className: 'zoom-toolbar-current', isCurrent: true },
+        { label: 'Minimum Zoom:', value: minZoomPercentage, className: 'zoom-toolbar-minimum', isCurrent: false },
+        { label: 'Maximum Zoom:', value: maxZoomPercentage, className: 'zoom-toolbar-maximum', isCurrent: false },
+    ];
 
     const finalizeZoom = () => {
         applyZoom(inputValue, () => setInputValue(formatZoom(zoomPercentage)));
@@ -86,27 +87,27 @@ export default function ZoomToolbar({ zoomPercentage, minZoomPercentage, maxZoom
         });
     };
 
-    const styledZoom = (valueStr: string) => valueStr;
-
     return (
-        <div className="zoom-toolbar-container">
-            {zoomMetrics.map(([label, value, containerWidth], index) => {
-                const isCurrent = index === 0;
+        <div className="zoom-toolbar-container" aria-label="Zoom information">
+            {zoomMetrics.map(({ label, value, className, isCurrent }) => {
                 const editableText = <input id={inputId} name="current-zoom" value={inputValue} onChange={handleInputChange} onKeyDown={handleKeyDown} onBlur={handleBlur} onFocus={handleFocus} type="text" className="zoom-toolbar-input" />;
-                const formattedText = formatZoom(value);
-                const zoomValue = isCurrent ? editableText : styledZoom(formattedText);
+                const formattedText = isAvailable ? formatZoom(value) : '—';
+                const zoomValue = isCurrent && isAvailable ? editableText : <span className="zoom-toolbar-value">{formattedText}</span>;
 
-                const labelElement = isCurrent ? (
+                const labelElement = isCurrent && isAvailable ? (
                     <label htmlFor={inputId} className="zoom-toolbar-label">
                         {label}
                     </label>
                 ) : (
-                    <div className="zoom-toolbar-label">{label}</div>
+                    <span className="zoom-toolbar-label">{label}</span>
                 );
 
+                const metricTitle = isAvailable ? `${label} ${formattedText}%` : `${label} unavailable`;
                 return (
-                    <div key={index} className={`zoom-toolbar-metric ${isCurrent ? 'gap-[6px]' : 'gap-1'} ${containerWidth}`}>
-                        {labelElement} {zoomValue} <strong>%</strong>
+                    <div key={className} className={`zoom-toolbar-metric ${className}`} title={metricTitle}>
+                        {labelElement}
+                        {zoomValue}
+                        {isAvailable && <strong>%</strong>}
                     </div>
                 );
             })}

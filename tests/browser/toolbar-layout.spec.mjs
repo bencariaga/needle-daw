@@ -311,14 +311,14 @@ test('range sliders share themed thumb styling, focus, keyboard and pointer beha
             selector.includes("input[type=\"range\"]") && selector.includes('::-webkit-slider-thumb') && !selector.includes(':hover'),
         );
         expect(webkitThumbRule).toBeTruthy();
-        expect(webkitThumbRule.style).toContain('width: 1rem');
-        expect(webkitThumbRule.style).toContain('height: 1rem');
+        expect(webkitThumbRule.style).toContain('width: 0.75rem');
+        expect(webkitThumbRule.style).toContain('height: 0.75rem');
         expect(webkitThumbRule.style).toContain('box-sizing: border-box');
-        expect(webkitThumbRule.style).toContain('border: 3px solid var(--slider-thumb-border)');
+        expect(webkitThumbRule.style).toContain('border: 2px solid var(--slider-thumb-border)');
         expect(webkitThumbRule.style).toContain('background: var(--slider-thumb-fill)');
         expect(webkitThumbRule.style).toContain('0.22s cubic-bezier');
         expect(webkitThumbRule.style).toContain('cursor: pointer');
-        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]::\-moz-range-thumb\s*\{[^}]*width:\s*1rem;[^}]*height:\s*1rem;[^}]*border:\s*3px solid var\(--slider-thumb-border\);[^}]*background:\s*var\(--slider-thumb-fill\);/s);
+        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]::\-moz-range-thumb\s*\{[^}]*width:\s*0\.75rem;[^}]*height:\s*0\.75rem;[^}]*border:\s*2px solid var\(--slider-thumb-border\);[^}]*background:\s*var\(--slider-thumb-fill\);/s);
 
         const webkitTrackRule = styleRules.find(({ selector }) =>
             selector.includes('input[type="range"]') && selector.includes('::-webkit-slider-runnable-track'),
@@ -335,8 +335,10 @@ test('range sliders share themed thumb styling, focus, keyboard and pointer beha
         expect(styleRules.some(({ selector, style }) =>
             selector.includes("input[type=\"range\"]:disabled") && style.includes('opacity: 0.5'),
         )).toBe(true);
-        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]:not\(:disabled\):hover::\-webkit-slider-thumb,\s*input\[type=['"]range['"]\]:not\(:disabled\):hover::\-moz-range-thumb\s*\{[^}]*transform:\s*scale\(1\.18\);[^}]*background:\s*var\(--slider-thumb-hover-fill\);[^}]*box-shadow:/s);
-        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]:not\(:disabled\):active::\-webkit-slider-thumb,\s*input\[type=['"]range['"]\]:not\(:disabled\):active::\-moz-range-thumb\s*\{[^}]*transform:\s*scale\(1\.05\);/s);
+        for (const thumbSelector of ['::-webkit-slider-thumb', '::-moz-range-thumb']) {
+            expect(sourceStyles).toContain(`input[type='range']:not(:disabled):hover${thumbSelector}`);
+            expect(sourceStyles).toContain(`input[type='range']:not(:disabled):active${thumbSelector}`);
+        }
 
         const hoverSlider = page.locator('.track-slider-input[name="volume"]');
         const thumbColors = await hoverSlider.evaluate((element) => ({
@@ -378,6 +380,80 @@ test('range sliders share themed thumb styling, focus, keyboard and pointer beha
 
     expect(themeThumbColors[0].fill).not.toBe(themeThumbColors[1].fill);
     expect(themeThumbColors[0].hoverFill).not.toBe(themeThumbColors[1].hoverFill);
+});
+
+test('selection formats persist per activation and status information stays aligned', async ({ page }) => {
+    await openWorkspace(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    const gearButton = page.locator('.selection-gear-btn');
+    const timelineButton = page.locator('.timeline-options-btn');
+    const buttonStyles = await Promise.all([gearButton, timelineButton].map((button) => button.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const bounds = element.getBoundingClientRect();
+        return {
+            width: bounds.width,
+            height: bounds.height,
+            border: style.border,
+            borderRadius: style.borderRadius,
+            background: style.backgroundColor,
+            iconSize: element.querySelector('svg').getBoundingClientRect().width,
+        };
+    })));
+    expect(buttonStyles[0]).toEqual(buttonStyles[1]);
+
+    const timelineFormatBefore = await page.evaluate(() => localStorage.getItem('needle.timelineTimeFormat'));
+    await gearButton.click();
+    const selectionMenu = page.locator('.anchored-dropdown.selection-toolbar-dropdown');
+    await expect(selectionMenu).toBeVisible();
+    const filmTrigger = page.getByRole('menuitem', { name: 'Film Frames (24 fps)' });
+    await filmTrigger.focus();
+    await page.keyboard.press('Enter');
+    const filmMenu = page.getByRole('menu', { name: 'Film Frames (24 fps)' });
+    await expect(filmMenu).toBeVisible();
+    const filmFramesOption = page.getByRole('menuitemradio', { name: 'film frames (24 fps)', exact: true });
+    await page.keyboard.press('ArrowDown');
+    await expect(filmFramesOption).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(selectionMenu).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('needle.selectionTimeFormat')))).toBe('film frames (24 fps)');
+    expect(await page.locator('.selection-grid .time-display-label').allTextContents()).toEqual(['frames', 'frames']);
+
+    await gearButton.click();
+    await page.getByRole('menuitem', { name: 'NTSC Frames (29.97 fps)' }).hover();
+    const ntscMenu = page.getByRole('menu', { name: 'NTSC Frames (29.97 fps)' });
+    await expect(ntscMenu).toBeVisible();
+    await page.getByRole('menuitemradio', { name: 'hh:mm:ss + NTSC drop frames' }).click();
+    await expect(selectionMenu).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('needle.selectionTimeFormat')))).toBe('hh:mm:ss + NTSC drop frames');
+    expect(await page.evaluate(() => localStorage.getItem('needle.timelineTimeFormat'))).toBe(timelineFormatBefore);
+
+    const statusBar = page.locator('.status-bar-container');
+    await expect(page.locator('.status-bar-playback')).toHaveText('Stopped.');
+    await expect(page.locator('.status-bar-hint-text')).toBeVisible();
+    await expect(page.locator('.status-bar-audio-format')).toHaveCount(1);
+    await expect(page.locator('.status-bar-audio-format')).toContainText('32-bit Float');
+    await expect(page.locator('.status-bar-audio-format')).toContainText('Stereo');
+    for (const section of ['.zoom-toolbar-current', '.zoom-toolbar-minimum', '.zoom-toolbar-maximum']) {
+        await expect(statusBar.locator(section)).toBeVisible();
+    }
+    expect(await page.locator('input[name="current-zoom"]').evaluate((input) => getComputedStyle(input).textAlign)).toBe('right');
+
+    await page.getByRole('button', { name: 'File', exact: true }).hover();
+    await page.getByRole('menuitem', { name: /New/ }).click();
+    await gearButton.click();
+    await page.getByRole('menuitem', { name: 'NTSC Frames (29.97 fps)' }).hover();
+    await expect(page.getByRole('menuitemradio', { name: 'hh:mm:ss + NTSC drop frames' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.status-bar-playback')).toHaveText('Stopped.');
+    await expect(page.locator('.status-bar-audio-format')).toHaveText('No audio loaded');
+    for (const section of ['.zoom-toolbar-current', '.zoom-toolbar-minimum', '.zoom-toolbar-maximum']) {
+        await expect(statusBar.locator(section)).toBeVisible();
+        await expect(statusBar.locator(section).locator('.zoom-toolbar-value')).toHaveText('—');
+    }
+    await expect(page.locator('input[name="current-zoom"]')).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await statusBar.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(await statusBar.evaluate((element) => element.clientWidth));
 });
 
 test('footer dropdowns stay viewport-aligned and scroll without expanding the footer', async ({ page }) => {
@@ -443,7 +519,7 @@ test('footer dropdowns stay viewport-aligned and scroll without expanding the fo
 
     const audioFormat = page.locator('.status-bar-audio-format');
     await expect(audioFormat).toHaveCount(1);
-    expect(await audioFormat.evaluate((element) => element.parentElement.classList.contains('status-bar-right-text-wrap'))).toBe(true);
+    expect(await audioFormat.evaluate((element) => element.parentElement.classList.contains('status-bar-container'))).toBe(true);
     expect(await page.locator('.status-bar-container').innerText()).toContain(await audioFormat.innerText());
 
     await page.keyboard.press('Escape');

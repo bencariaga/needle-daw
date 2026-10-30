@@ -42,65 +42,88 @@
 
 /* src\components\molecules\footer\StatusBar.tsx */
 .status-bar-container {
-    @apply relative flex min-h-9 items-stretch justify-between border-t px-3 py-0 font-sans text-xs select-none;
+    @apply relative flex h-9 min-h-9 w-full items-center border-t px-3 py-0 font-sans text-xs select-none;
+    overflow: hidden;
     border-color: var(--border-subtle);
     background: var(--toolbar-surface);
     color: var(--text-secondary);
 }
 
-.status-bar-content {
-    @apply flex min-w-0 flex-grow items-stretch gap-0;
-}
-
-.status-bar-left {
-    @apply flex w-32 items-center truncate border-r py-1 pr-2 font-medium;
+.status-bar-playback {
+    @apply flex h-full shrink-0 items-center border-r pr-2 font-medium whitespace-nowrap;
+    width: 7rem;
     border-color: var(--border-subtle);
     color: var(--text-primary);
 }
 
-.status-bar-right {
-    @apply flex min-w-0 items-center py-1 pl-2 font-medium;
-    color: var(--text-secondary);
+.status-bar-hint {
+    @apply flex min-w-0 flex-1 items-center gap-2 px-2 font-medium;
 }
 
-.status-bar-right-text-wrap {
-    @apply flex min-w-0 items-center gap-0 truncate;
-}
-
-.status-bar-message {
-    @apply min-w-0 truncate;
+.status-bar-hint-text {
+    @apply min-w-0 flex-1 truncate;
 }
 
 .status-bar-audio-format {
-    flex-shrink: 0;
-    white-space: nowrap;
-}
-
-.status-bar-metrics-loading {
-    @apply flex min-w-[590px] flex-row items-center border-l px-2 py-1 font-sans font-medium;
-    border-color: var(--border-subtle);
-}
-
-/* src\components\molecules\footer\ZoomToolbar.tsx */
-.zoom-toolbar-container {
-    @apply flex flex-row;
-}
-
-.zoom-toolbar-metric {
-    @apply flex items-center border-l px-2 py-1 font-sans font-medium tabular-nums;
+    @apply flex min-w-0 shrink items-center border-l px-2 font-medium whitespace-nowrap;
+    max-width: clamp(8rem, 18vw, 17rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
     border-color: var(--border-subtle);
     color: var(--text-secondary);
 }
 
+.status-bar-retry-button {
+    @apply shrink-0 cursor-pointer rounded border px-2 py-0.5 text-xs transition-colors;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.status-bar-retry-button:hover {
+    background: var(--control-hover);
+}
+
+.zoom-toolbar-container {
+    @apply flex min-w-0 shrink items-center;
+}
+
+/* src\components\molecules\footer\ZoomToolbar.tsx */
+.zoom-toolbar-metric {
+    @apply flex min-w-0 shrink items-center gap-1 border-l px-2 font-sans font-medium tabular-nums;
+    overflow: hidden;
+    white-space: nowrap;
+    border-color: var(--border-subtle);
+    color: var(--text-secondary);
+}
+
+.zoom-toolbar-current {
+    flex-basis: clamp(11rem, 16vw, 14rem);
+}
+
+.zoom-toolbar-minimum {
+    flex-basis: clamp(9rem, 14vw, 12rem);
+}
+
+.zoom-toolbar-maximum {
+    flex-basis: clamp(10rem, 17vw, 14rem);
+}
+
 .zoom-toolbar-input {
-    @apply h-7 w-25 rounded border px-[6px] text-right text-xs font-semibold tracking-wider tabular-nums focus:ring-1 focus:outline-none;
+    @apply h-6 rounded border px-[6px] text-right text-xs font-semibold tracking-wider tabular-nums focus:ring-1 focus:outline-none;
+    width: clamp(4.5rem, 8vw, 6.25rem);
+    min-width: 0;
     border-color: var(--border-strong);
     background: var(--control-surface);
     color: var(--text-primary);
 }
 
 .zoom-toolbar-label {
+    @apply min-w-0 truncate;
     color: var(--text-secondary);
+}
+
+.zoom-toolbar-value {
+    @apply min-w-0 truncate;
 }
 
 .zoom-toolbar-dot {
@@ -128,17 +151,6 @@
 .selection-sublabel {
     @apply mb-1 w-[50px] text-xs font-medium;
     color: var(--text-secondary);
-}
-
-.selection-gear-btn {
-    @apply mr-1 flex h-8 w-8 cursor-pointer items-center justify-center justify-self-end rounded border transition-colors;
-    border-color: var(--border-strong);
-    background: var(--control-surface);
-    color: var(--text-secondary);
-}
-
-.selection-gear-btn:hover {
-    background: var(--control-hover);
 }
 
 .selection-toolbar-dropdown {
@@ -170,6 +182,15 @@
 }
 
 /* src\components\molecules\footer\AudioControlsToolbar.tsx */
+.audio-control-col-left-margin .dropdown-btn {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+}
+
+.audio-control-col-left-margin .dropdown-btn-icon {
+    margin-right: 0;
+}
+
 .audio-controls-toolbar {
     @apply flex shrink-0 flex-wrap items-end font-sans select-none;
     color: var(--text-primary);
@@ -641,44 +662,56 @@ input[type='range'].needle-slider {
 
 input[type='range']::-webkit-slider-thumb {
     box-sizing: border-box;
-    width: 1rem;
-    height: 1rem;
-    margin-top: -6px;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-top: -4px;
     appearance: none;
-    border: 3px solid var(--slider-thumb-border);
+    border: 2px solid var(--slider-thumb-border);
     border-radius: 50%;
     background: var(--slider-thumb-fill);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2), 0 0 0 1px var(--slider-category-accent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2), 0 0 0 1px var(--slider-category-accent);
     cursor: pointer;
     transition: background-color 0.22s cubic-bezier(0.2, 0.75, 0.25, 1), border-color 0.22s cubic-bezier(0.2, 0.75, 0.25, 1), transform 0.22s cubic-bezier(0.2, 0.75, 0.25, 1), box-shadow 0.22s cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
 input[type='range']::-moz-range-thumb {
     box-sizing: border-box;
-    width: 1rem;
-    height: 1rem;
-    border: 3px solid var(--slider-thumb-border);
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid var(--slider-thumb-border);
     border-radius: 50%;
     background: var(--slider-thumb-fill);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2), 0 0 0 1px var(--slider-category-accent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2), 0 0 0 1px var(--slider-category-accent);
     cursor: pointer;
     transition: background-color 0.22s cubic-bezier(0.2, 0.75, 0.25, 1), border-color 0.22s cubic-bezier(0.2, 0.75, 0.25, 1), transform 0.22s cubic-bezier(0.2, 0.75, 0.25, 1), box-shadow 0.22s cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
-input[type='range']:not(:disabled):hover::-webkit-slider-thumb,
-input[type='range']:not(:disabled):hover::-moz-range-thumb {
-    transform: scale(1.18);
+input[type='range']:not(:disabled):hover::-webkit-slider-thumb {
+    transform: scale(1.12);
     border-color: var(--slider-thumb-border-hover);
     background: var(--slider-thumb-hover-fill);
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28), 0 0 0 1px var(--slider-category-accent);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.26), 0 0 0 1px var(--slider-category-accent);
 }
 
-input[type='range']:not(:disabled):active::-webkit-slider-thumb,
-input[type='range']:not(:disabled):active::-moz-range-thumb {
-    transform: scale(1.05);
+input[type='range']:not(:disabled):hover::-moz-range-thumb {
+    transform: scale(1.12);
     border-color: var(--slider-thumb-border-hover);
     background: var(--slider-thumb-hover-fill);
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28), 0 0 0 1px var(--slider-category-accent);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.26), 0 0 0 1px var(--slider-category-accent);
+}
+
+input[type='range']:not(:disabled):active::-webkit-slider-thumb {
+    transform: scale(1.04);
+    border-color: var(--slider-thumb-border-hover);
+    background: var(--slider-thumb-hover-fill);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.26), 0 0 0 1px var(--slider-category-accent);
+}
+
+input[type='range']:not(:disabled):active::-moz-range-thumb {
+    transform: scale(1.04);
+    border-color: var(--slider-thumb-border-hover);
+    background: var(--slider-thumb-hover-fill);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.26), 0 0 0 1px var(--slider-category-accent);
 }
 
 input[type='range']:focus-visible {
@@ -691,7 +724,11 @@ input[type='range']:disabled {
     opacity: 0.5;
 }
 
-input[type='range']:disabled::-webkit-slider-thumb,
+input[type='range']:disabled::-webkit-slider-thumb {
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
 input[type='range']:disabled::-moz-range-thumb {
     cursor: not-allowed;
     box-shadow: none;
@@ -718,14 +755,123 @@ input[type='range']:disabled::-moz-range-thumb {
     color: var(--text-secondary);
 }
 
-.timeline-options-btn {
-    @apply relative flex w-8 cursor-pointer items-center justify-center border-r;
+.timeline-options-btn,
+.selection-gear-btn {
+    @apply relative flex h-7 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors;
     border-color: var(--border-strong);
+    background: var(--toolbar-surface);
     color: var(--text-primary);
 }
 
-.timeline-options-btn:hover {
+.timeline-options-btn:hover,
+.selection-gear-btn:hover {
     background: var(--control-hover);
+}
+
+.timeline-options-btn:focus-visible,
+.selection-gear-btn:focus-visible {
+    outline: 2px solid var(--focus-color);
+    outline-offset: 2px;
+}
+
+.timeline-options-btn:active,
+.selection-gear-btn:active {
+    transform: translateY(1px);
+}
+
+.zoom-toolbar-metric strong {
+    @apply shrink-0;
+}
+
+@media (max-width: 760px) {
+    .status-bar-container {
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
+    }
+
+    .status-bar-playback {
+        width: 5.25rem;
+        font-size: 11px;
+    }
+
+    .status-bar-audio-format {
+        max-width: 9rem;
+        padding-right: 0.375rem;
+        padding-left: 0.375rem;
+        font-size: 10px;
+    }
+
+    .zoom-toolbar-metric {
+        padding-right: 0.3125rem;
+        padding-left: 0.3125rem;
+        font-size: 10px;
+    }
+
+    .zoom-toolbar-current {
+        flex-basis: 7.5rem;
+    }
+
+    .zoom-toolbar-minimum {
+        flex-basis: 6.25rem;
+    }
+
+    .zoom-toolbar-maximum {
+        flex-basis: 7rem;
+    }
+
+    .zoom-toolbar-input {
+        width: 4rem;
+        padding-right: 0.1875rem;
+        padding-left: 0.1875rem;
+        font-size: 10px;
+    }
+}
+
+@media (max-width: 500px) {
+    .status-bar-playback {
+        width: 4.25rem;
+        font-size: 10px;
+    }
+
+    .status-bar-hint {
+        gap: 0;
+        padding-right: 0.25rem;
+        padding-left: 0.25rem;
+    }
+
+    .status-bar-audio-format {
+        max-width: 5.25rem;
+        padding-right: 0.25rem;
+        padding-left: 0.25rem;
+    }
+
+    .zoom-toolbar-metric {
+        gap: 2px;
+        padding-right: 0.1875rem;
+        padding-left: 0.1875rem;
+    }
+
+    .zoom-toolbar-current {
+        flex-basis: 6rem;
+    }
+
+    .zoom-toolbar-minimum {
+        flex-basis: 3.75rem;
+    }
+
+    .zoom-toolbar-maximum {
+        flex-basis: 4rem;
+    }
+
+    .zoom-toolbar-label {
+        font-size: 9px;
+    }
+
+    .zoom-toolbar-input {
+        width: 3rem;
+        padding-right: 0.125rem;
+        padding-left: 0.125rem;
+    }
 }
 
 .timeline-options-dropdown {
@@ -1045,9 +1191,4 @@ input[type='range']:disabled::-moz-range-thumb {
 /* src\components\molecules\sidebar\TickHeader.tsx */
 .tick-header {
     @apply h-[34px];
-}
-
-/* src\components\molecules\footer\SelectionToolbar.tsx */
-.selection-toolbar-dropdown {
-    @apply absolute bottom-full left-0 z-40 -mb-1 max-h-[37rem] min-w-[calc(100%+290px)] scrollbar-thin scrollbar-thumb-gray-500 scrollbar-track-gray-200 overflow-y-scroll rounded-md border-[1.5px] border-gray-600 bg-white py-1 shadow-md;
 }

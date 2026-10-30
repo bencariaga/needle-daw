@@ -15,19 +15,20 @@ export default function StatusBar() {
     }, []);
 
     const { isReady, zoomPercentage, minZoomPercentage, maxZoomPercentage } = getZoomMetrics();
-    const zoomVariables = { zoomPercentage, minZoomPercentage, maxZoomPercentage };
+    const zoomVariables = { zoomPercentage, minZoomPercentage, maxZoomPercentage, isAvailable: isReady };
     const zoomToolbar = <ZoomToolbar {...zoomVariables} />;
-    const statusBarMetricsLoading = <div className="status-bar-metrics-loading">Calculating metrics for the current, minimum, and maximum zoom percentages. Please wait...</div>;
-    const leftText = !isReady ? 'Loading...' : state.playbackStatus === 'playing' ? 'Playing.' : state.playbackStatus === 'paused' ? 'Paused.' : 'Stopped.';
 
-    // Format audio engine info (Sample Rate, Channels, Tracks)
-    let infoSnippet = '';
+    const playbackText = state.isRecording ? 'Recording.' : state.playbackStatus === 'playing' ? 'Playing.' : state.playbackStatus === 'paused' ? 'Paused.' : 'Stopped.';
+    const interactionHint = state.statusRightText || 'Ready';
+    let audioFormatText = 'No audio loaded';
     if (state.audioBuffer) {
-        const sr = (state.audioBuffer.sampleRate / 1000).toFixed(1);
-        const ch = state.audioBuffer.numberOfChannels === 1 ? 'Mono' : 'Stereo';
-        infoSnippet = ` [${sr} kHz | 32-bit Float | ${ch}]`;
+        const channelData = state.audioBuffer.getChannelData(0);
+        const bitDepth = channelData.BYTES_PER_ELEMENT * 8;
+        const sampleType = channelData instanceof Float32Array ? 'Float' : 'PCM';
+        const channelCount = state.audioBuffer.numberOfChannels;
+        const channels = channelCount === 1 ? 'Mono' : channelCount === 2 ? 'Stereo' : `${channelCount} Channels`;
+        audioFormatText = `[${(state.audioBuffer.sampleRate / 1000).toFixed(1)} kHz | ${bitDepth}-bit ${sampleType} | ${channels}]`;
     }
-    const rightText = !isReady ? 'Please wait while audio is being initialized...' : state.statusRightText || 'Ready';
 
     const retryAudioRecovery = async () => {
         try {
@@ -43,22 +44,17 @@ export default function StatusBar() {
 
     return (
         <div className="status-bar-container">
-            <div className="status-bar-content">
-                <div className="status-bar-left">{leftText}</div>
-                <div className="status-bar-right flex items-center gap-2">
-                    <div className="status-bar-right-text-wrap">
-                        <span className="status-bar-message">{rightText}</span>
-                        {infoSnippet && <span className="status-bar-audio-format">{infoSnippet}</span>}
-                    </div>
-                    {state.audioRecoveryAvailable && (
-                        <button type="button" className="rounded border border-current px-2 py-0.5 text-xs" onClick={retryAudioRecovery}>
-                            Retry Audio
-                        </button>
-                    )}
-                </div>
+            <div className="status-bar-playback" aria-live="polite" title={playbackText}>{playbackText}</div>
+            <div className="status-bar-hint" title={interactionHint}>
+                <span className="status-bar-hint-text">{interactionHint}</span>
+                {state.audioRecoveryAvailable && (
+                    <button type="button" className="status-bar-retry-button" onClick={retryAudioRecovery}>
+                        Retry Audio
+                    </button>
+                )}
             </div>
-
-            {isReady ? zoomToolbar : statusBarMetricsLoading}
+            <div className="status-bar-audio-format" aria-label="Audio specifications" title={audioFormatText}>{audioFormatText}</div>
+            {zoomToolbar}
         </div>
     );
 }

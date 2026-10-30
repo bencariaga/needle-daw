@@ -63,7 +63,14 @@ export default function AnchoredDropdown({ anchorRef, align = 'start', children,
 
         const handleOutsidePointerDown = (event: MouseEvent) => {
             const target = event.target;
-            if (target instanceof Node && !anchor.contains(target) && !dropdown.contains(target)) onClose();
+            if (
+                target instanceof Node
+                && !anchor.contains(target)
+                && !dropdown.contains(target)
+                && !(target instanceof Element && target.closest('.sub-dropdown-panel'))
+            ) {
+                onClose();
+            }
         };
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') onClose();
