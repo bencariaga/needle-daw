@@ -92,6 +92,63 @@ test('two independent audio buffers render as selectable waveform lanes', async 
     });
 });
 
+test('switching track focus preserves the shared timeline selection and viewport', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const firstBuffer = state.audioCtx.createBuffer(1, 16, state.audioCtx.sampleRate);
+        firstBuffer.getChannelData(0).set(Array.from({ length: 16 }, (_, index) => index / 16));
+        state.setAudioBuffer(firstBuffer);
+
+        const secondBuffer = state.audioCtx.createBuffer(2, 32, state.audioCtx.sampleRate);
+        secondBuffer.getChannelData(0).fill(-0.25);
+        secondBuffer.getChannelData(1).fill(0.5);
+        const secondTrack = project.addAudioTrack(secondBuffer, 'Second');
+
+        state.setSelectionStart(0.125);
+        state.setSelectionEnd(0.375);
+        state.setPauseTime(0.25);
+        state.setZoomLevel(4);
+        state.setScrollOffset(12);
+        const firstTrackSamples = Array.from(project.getTracks()[0].audioBuffer.getChannelData(0));
+        const secondTrackSamples = Array.from(secondTrack.audioBuffer.getChannelData(0));
+
+        project.selectTrack(project.getTracks()[0].id);
+        project.selectTrack(secondTrack.id);
+
+        return {
+            selectedTrackId: project.getProject().selectedTrackId,
+            expectedFocusedTrackId: secondTrack.id,
+            activeBufferIsFocusedTrack: state.audioBuffer === secondTrack.audioBuffer,
+            selectionStart: state.selectionStart,
+            selectionEnd: state.selectionEnd,
+            pauseTime: state.pauseTime,
+            zoomLevel: state.zoomLevel,
+            scrollOffset: state.scrollOffset,
+            firstTrackSamples: Array.from(project.getTracks()[0].audioBuffer.getChannelData(0)),
+            secondTrackSamples: Array.from(secondTrack.audioBuffer.getChannelData(0)),
+            expectedFirstTrackSamples: firstTrackSamples,
+            expectedSecondTrackSamples: secondTrackSamples,
+        };
+    });
+
+    expect(result).toMatchObject({
+        selectedTrackId: result.expectedFocusedTrackId,
+        activeBufferIsFocusedTrack: true,
+        selectionStart: 0.125,
+        selectionEnd: 0.375,
+        pauseTime: 0.25,
+        zoomLevel: 4,
+        scrollOffset: 12,
+    });
+    expect(result.firstTrackSamples).toEqual(result.expectedFirstTrackSamples);
+    expect(result.secondTrackSamples).toEqual(result.expectedSecondTrackSamples);
+});
+
 test('additional import preserves, edits, and persists independent track audio', async ({ page, browser }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();

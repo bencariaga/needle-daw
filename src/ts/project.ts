@@ -235,11 +235,6 @@ export function selectTrack(id: string): void {
     }
     state.setAudioBuffer(track.audioBuffer ?? null);
     state.setTrackStartOffset(track.startOffset);
-    state.setScrollOffset(0);
-    state.setZoomLevel(track.audioBuffer && track.audioBuffer.duration > 15 ? track.audioBuffer.duration / 15 : 1);
-    state.setPauseTime(0);
-    state.setSelectionStart(0);
-    state.setSelectionEnd(0);
     const history = trackHistory.get(id);
     state.setUndoHistory(history?.undo ?? []);
     state.setRedoHistory(history?.redo ?? []);
