@@ -4,11 +4,15 @@ import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { addTrack, exportMixdown, newProject, openProjectFile, saveProjectFile } from '@/ts/project';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export default function MenuButtonGroup() {
     const [openMenu, setOpenMenu] = useState<string | null>(null);
     const menuRef = useRef<HTMLDivElement | null>(null);
+    const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
+    const wrapperRefs = useRef(new Map<string, HTMLDivElement>());
+    const dropdownRefs = useRef(new Map<string, HTMLDivElement>());
+    const [dropdownPosition, setDropdownPosition] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
 
     const menuData: Record<string, string[]> = {
         File: ['New (Ctrl + N)', 'Open (Ctrl + O)', 'Open Recent File (Ctrl + Shift + O)', 'Recent Files (Ctrl + R)', 'Save (Ctrl + S)', 'Save As (Ctrl + Shift + S)', 'Import (Ctrl + I)', 'Export (Ctrl + E)', 'Close Project (Ctrl + W)', 'Quit Needle DAW (Ctrl + Q)'],
@@ -40,6 +44,61 @@ export default function MenuButtonGroup() {
             document.removeEventListener('mousedown', handleClickOutside);
         };
     }, []);
+
+    useEffect(() => {
+        if (!openMenu) return;
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setOpenMenu(null);
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [openMenu]);
+
+    useLayoutEffect(() => {
+        if (!openMenu) {
+            setDropdownPosition(null);
+            return;
+        }
+
+        const button = buttonRefs.current.get(openMenu);
+        const wrapper = wrapperRefs.current.get(openMenu);
+        const dropdown = dropdownRefs.current.get(openMenu);
+        if (!button || !wrapper || !dropdown) return;
+
+        const updatePosition = () => {
+            const buttonRect = button.getBoundingClientRect();
+            const wrapperRect = wrapper.getBoundingClientRect();
+            const dropdownRect = dropdown.getBoundingClientRect();
+            const edgePadding = 8;
+            const gap = 2;
+            const spaceAbove = Math.max(0, buttonRect.top - gap - edgePadding);
+            const spaceBelow = Math.max(0, window.innerHeight - buttonRect.bottom - gap - edgePadding);
+            const openAbove = spaceBelow < dropdownRect.height && spaceAbove > spaceBelow;
+            const availableHeight = openAbove ? spaceAbove : spaceBelow;
+            const height = Math.min(dropdownRect.height, availableHeight);
+            const left = Math.min(Math.max(edgePadding, buttonRect.left), Math.max(edgePadding, window.innerWidth - dropdownRect.width - edgePadding));
+            const top = openAbove ? buttonRect.top - height - gap : buttonRect.bottom + gap;
+
+            setDropdownPosition({
+                left: left - wrapperRect.left,
+                top: top - wrapperRect.top,
+                maxHeight: availableHeight,
+            });
+        };
+
+        updatePosition();
+        window.addEventListener('resize', updatePosition);
+        window.addEventListener('scroll', updatePosition, true);
+        const resizeObserver = new ResizeObserver(updatePosition);
+        resizeObserver.observe(button);
+        resizeObserver.observe(dropdown);
+
+        return () => {
+            window.removeEventListener('resize', updatePosition);
+            window.removeEventListener('scroll', updatePosition, true);
+            resizeObserver.disconnect();
+        };
+    }, [openMenu]);
 
     const handleMenuItemClick = (subItem: string) => {
         setOpenMenu(null);
@@ -207,15 +266,41 @@ export default function MenuButtonGroup() {
     return (
         <div ref={menuRef} className="menu-bar">
             {menuButtons.map((item) => (
-                <div key={item} className="menu-bar-item-wrapper" onMouseEnter={() => setOpenMenu(item)} onMouseLeave={() => setOpenMenu(null)}>
-                    <button title={item} className={`menu-bar-btn ${openMenu === item ? 'menu-bar-btn-active' : ''}`}>
+                <div
+                    key={item}
+                    ref={(element) => {
+                        if (element) wrapperRefs.current.set(item, element);
+                        else wrapperRefs.current.delete(item);
+                    }}
+                    className="menu-bar-item-wrapper"
+                    onMouseEnter={() => setOpenMenu(item)}
+                    onMouseLeave={() => setOpenMenu(null)}
+                >
+                    <button
+                        ref={(element) => {
+                            if (element) buttonRefs.current.set(item, element);
+                            else buttonRefs.current.delete(item);
+                        }}
+                        title={item}
+                        aria-haspopup="menu"
+                        aria-expanded={openMenu === item}
+                        className={`menu-bar-btn ${openMenu === item ? 'menu-bar-btn-active' : ''}`}
+                    >
                         {item}
                     </button>
 
                     {openMenu === item && (
-                        <div className="menu-bar-dropdown" style={{ marginTop: 0 }}>
+                        <div
+                            ref={(element) => {
+                                if (element) dropdownRefs.current.set(item, element);
+                                else dropdownRefs.current.delete(item);
+                            }}
+                            role="menu"
+                            className="menu-bar-dropdown"
+                            style={dropdownPosition ?? undefined}
+                        >
                             {menuData[item].map((subItem, index) => (
-                                <button key={index} className="menu-bar-dropdown-item" onClick={() => handleMenuItemClick(subItem)}>
+                                <button key={index} role="menuitem" className="menu-bar-dropdown-item" onClick={() => handleMenuItemClick(subItem)}>
                                     {subItem}
                                 </button>
                             ))}

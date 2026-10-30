@@ -13,6 +13,7 @@ interface DropdownPosition {
     left: number;
     top: number;
     maxHeight: number;
+    minWidth: number;
 }
 
 export default function AnchoredDropdown({ anchorRef, align = 'start', children, className, onClose }: AnchoredDropdownProps) {
@@ -35,16 +36,20 @@ export default function AnchoredDropdown({ anchorRef, align = 'start', children,
             const availableHeight = openAbove ? spaceAbove : spaceBelow;
             const height = Math.min(dropdownRect.height, availableHeight);
             const viewportWidth = window.innerWidth;
-            const left = align === 'end' ? anchorRect.right - dropdownRect.width : anchorRect.left;
-            const clampedLeft = Math.min(Math.max(edgePadding, left), Math.max(edgePadding, viewportWidth - dropdownRect.width - edgePadding));
+            const computedMinWidth = Number.parseFloat(window.getComputedStyle(dropdown).minWidth) || 0;
+            const minWidth = Math.min(Math.max(anchorRect.width, computedMinWidth), viewportWidth - edgePadding * 2);
+            const menuWidth = Math.max(dropdownRect.width, minWidth);
+            const left = align === 'end' ? anchorRect.right - menuWidth : anchorRect.left;
+            const clampedLeft = Math.min(Math.max(edgePadding, left), Math.max(edgePadding, viewportWidth - menuWidth - edgePadding));
 
             setPosition((previous) => {
                 const next = {
                     left: clampedLeft,
                     top: openAbove ? anchorRect.top - height - gap : anchorRect.bottom + gap,
                     maxHeight: availableHeight,
+                    minWidth,
                 };
-                return previous && previous.left === next.left && previous.top === next.top && previous.maxHeight === next.maxHeight ? previous : next;
+                return previous && previous.left === next.left && previous.top === next.top && previous.maxHeight === next.maxHeight && previous.minWidth === next.minWidth ? previous : next;
             });
         };
 
@@ -60,12 +65,17 @@ export default function AnchoredDropdown({ anchorRef, align = 'start', children,
             const target = event.target;
             if (target instanceof Node && !anchor.contains(target) && !dropdown.contains(target)) onClose();
         };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') onClose();
+        };
         document.addEventListener('mousedown', handleOutsidePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
 
         return () => {
             window.removeEventListener('resize', updatePosition);
             window.removeEventListener('scroll', updatePosition, true);
             document.removeEventListener('mousedown', handleOutsidePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
             resizeObserver.disconnect();
         };
     }, [align, anchorRef, onClose]);
@@ -74,6 +84,7 @@ export default function AnchoredDropdown({ anchorRef, align = 'start', children,
         left: position?.left,
         top: position?.top,
         maxHeight: position?.maxHeight,
+        minWidth: position?.minWidth,
         visibility: position ? 'visible' : 'hidden',
     };
 

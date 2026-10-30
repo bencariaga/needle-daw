@@ -225,7 +225,7 @@ export default function TapeTransitionWindow({ isOpen, onClose }: TapeTransition
                             step="0.05"
                             value={settings.duration}
                             onChange={(e) => updateTapeSettings({ duration: Number(e.target.value), tempoSync: 'none' })}
-                            className="w-full accent-cyan-500 mt-1 needle-slider needle-slider--rose"
+                            className="w-full mt-1 needle-slider needle-slider--coral"
                         />
                     </div>
 

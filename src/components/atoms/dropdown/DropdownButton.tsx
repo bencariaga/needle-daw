@@ -1,7 +1,7 @@
 import { DropdownMenu } from '@/components/atoms/dropdown/';
 import { caretDownIcon } from '@/ts/icons';
 import { Icon } from '@iconify/react/offline';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 interface DropdownButtonProps {
     value: string;
@@ -14,6 +14,7 @@ export default function DropdownButton({ value, widthClass, type, onValueChange 
     const [isOpen, setIsOpen] = useState(false);
     const [currentValue, setCurrentValue] = useState(value);
     const anchorRef = useRef<HTMLButtonElement>(null);
+    const closeMenu = useCallback(() => setIsOpen(false), []);
 
     const handleSelect = (newValue: string) => {
         setCurrentValue(newValue);
@@ -27,7 +28,7 @@ export default function DropdownButton({ value, widthClass, type, onValueChange 
                 <Icon icon={caretDownIcon} className="dropdown-btn-icon" />
             </button>
 
-            {isOpen && <DropdownMenu anchorRef={anchorRef} type={type} currentValue={currentValue} onSelect={handleSelect} onClose={() => setIsOpen(false)} />}
+            {isOpen && <DropdownMenu anchorRef={anchorRef} type={type} currentValue={currentValue} onSelect={handleSelect} onClose={closeMenu} />}
         </div>
     );
 }

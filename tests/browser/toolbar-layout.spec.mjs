@@ -209,9 +209,47 @@ test('header rows and footer groups align responsively without losing overflow a
     await expect.poll(() => footerRegion.evaluate((element) => element.scrollLeft)).toBe(maxScroll);
     await footerRegion.press('Home');
     await expect.poll(() => footerRegion.evaluate((element) => element.scrollLeft)).toBe(0);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const helpButton = page.getByRole('button', { name: 'Help', exact: true });
+    await helpButton.hover();
+    const headerMenu = page.locator('.menu-bar-dropdown');
+    await expect(headerMenu).toBeVisible();
+    const headerMenuMetrics = await headerMenu.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const trigger = document.querySelector('.menu-bar-btn[title="Help"]').getBoundingClientRect();
+        return {
+            left: bounds.left,
+            right: bounds.right,
+            top: bounds.top,
+            width: bounds.width,
+            triggerWidth: trigger.width,
+            viewportWidth: window.innerWidth,
+            noWrapping: Array.from(element.querySelectorAll('.menu-bar-dropdown-item')).every((item) => getComputedStyle(item).whiteSpace === 'nowrap'),
+            contentFits: Array.from(element.querySelectorAll('.menu-bar-dropdown-item')).every((item) => item.scrollWidth <= item.clientWidth),
+        };
+    });
+    expect(headerMenuMetrics.width).toBeGreaterThanOrEqual(headerMenuMetrics.triggerWidth);
+    expect(headerMenuMetrics.left).toBeGreaterThanOrEqual(0);
+    expect(headerMenuMetrics.right).toBeLessThanOrEqual(headerMenuMetrics.viewportWidth);
+    expect(headerMenuMetrics.top).toBeGreaterThanOrEqual(0);
+    expect(headerMenuMetrics.noWrapping).toBe(true);
+    expect(headerMenuMetrics.contentFits).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(headerMenu).toBeHidden();
+
+    await page.locator('.timeline-options-btn').click();
+    const timelineMenu = page.locator('.anchored-dropdown.timeline-options-dropdown');
+    await expect(timelineMenu).toBeVisible();
+    const timelineBounds = await timelineMenu.boundingBox();
+    expect(timelineBounds).not.toBeNull();
+    expect(timelineBounds.x).toBeGreaterThanOrEqual(0);
+    expect(timelineBounds.x + timelineBounds.width).toBeLessThanOrEqual(1280);
+    await page.keyboard.press('Escape');
+    await expect(timelineMenu).toBeHidden();
 });
 
-test('track and meter sliders share thumb geometry, theme contrast, keyboard and pointer behavior', async ({ page }) => {
+test('range sliders share themed thumb styling, focus, keyboard and pointer behavior', async ({ page }) => {
     await openWorkspace(page);
     const gain = page.getByRole('slider', { name: 'Volume level' });
     const pan = page.getByRole('slider', { name: 'Panning position' });
@@ -228,10 +266,16 @@ test('track and meter sliders share thumb geometry, theme contrast, keyboard and
                 surface: style.getPropertyValue('--control-surface').trim(),
                 hover: style.getPropertyValue('--control-hover').trim(),
                 focus: style.getPropertyValue('--focus-color').trim(),
+                thumbFill: style.getPropertyValue('--slider-thumb-fill').trim(),
+                thumbHoverFill: style.getPropertyValue('--slider-thumb-hover-fill').trim(),
+                thumbBorder: style.getPropertyValue('--slider-thumb-border').trim(),
             };
         });
         expect(themeSliderColors.accent).not.toBe(themeSliderColors.surface);
         expect(themeSliderColors.hover).not.toBe(themeSliderColors.surface);
+        expect(themeSliderColors.thumbFill).toBe(theme === 'light' ? '#374151' : '#e5e7eb');
+        expect(themeSliderColors.thumbHoverFill).toBe(theme === 'light' ? '#d1d5db' : '#374151');
+        expect(themeSliderColors.thumbBorder).toBe(theme === 'light' ? '#2563eb' : '#93c5fd');
 
         const { styleRules, sourceStyles } = await page.evaluate(() => {
             const rules = [];
@@ -264,52 +308,49 @@ test('track and meter sliders share thumb geometry, theme contrast, keyboard and
         });
 
         const webkitThumbRule = styleRules.find(({ selector }) =>
-            selector.includes('.meter-slider') && selector.includes('.track-slider-input') && selector.includes('.needle-slider') && selector.includes('::-webkit-slider-thumb'),
+            selector.includes("input[type=\"range\"]") && selector.includes('::-webkit-slider-thumb') && !selector.includes(':hover'),
         );
         expect(webkitThumbRule).toBeTruthy();
-        expect(webkitThumbRule.style).toContain('width: 14px');
-        expect(webkitThumbRule.style).toContain('height: 14px');
+        expect(webkitThumbRule.style).toContain('width: 1rem');
+        expect(webkitThumbRule.style).toContain('height: 1rem');
         expect(webkitThumbRule.style).toContain('box-sizing: border-box');
-        expect(webkitThumbRule.style).toContain('border: 2px solid var(--thumb-hover)');
-        expect(webkitThumbRule.style).toContain('background: var(--thumb-color)');
+        expect(webkitThumbRule.style).toContain('border: 3px solid var(--slider-thumb-border)');
+        expect(webkitThumbRule.style).toContain('background: var(--slider-thumb-fill)');
         expect(webkitThumbRule.style).toContain('0.22s cubic-bezier');
-
-        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-thumb,\s*\.track-slider-input::\-moz-range-thumb,\s*\.needle-slider::\-moz-range-thumb\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;[^}]*background:\s*var\(--thumb-color\);/s);
+        expect(webkitThumbRule.style).toContain('cursor: pointer');
+        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]::\-moz-range-thumb\s*\{[^}]*width:\s*1rem;[^}]*height:\s*1rem;[^}]*border:\s*3px solid var\(--slider-thumb-border\);[^}]*background:\s*var\(--slider-thumb-fill\);/s);
 
         const webkitTrackRule = styleRules.find(({ selector }) =>
-            selector.includes('.meter-slider') && selector.includes('.track-slider-input') && selector.includes('::-webkit-slider-runnable-track'),
+            selector.includes('input[type="range"]') && selector.includes('::-webkit-slider-runnable-track'),
         );
         expect(webkitTrackRule).toBeTruthy();
         expect(webkitTrackRule.style).toContain('height: 4px');
-        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-thumb,\s*\.track-slider-input::\-moz-range-thumb,\s*\.needle-slider::\-moz-range-thumb\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;/s);
-        expect(sourceStyles).toMatch(/\.meter-slider::\-moz-range-track,\s*\.track-slider-input::\-moz-range-track\s*\{[^}]*height:\s*4px;/s);
         expect(styleRules.some(({ selector, style }) =>
-            selector.includes('.meter-slider:focus-visible') && selector.includes('.track-slider-input:focus-visible') && style.includes('outline: 2px solid var(--focus-color)'),
+            selector.includes('.track-slider-input') && selector.includes('::-webkit-slider-runnable-track') && style.includes('background: transparent'),
+        )).toBe(true);
+        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]::\-moz-range-track\s*\{[^}]*height:\s*4px;/s);
+        expect(styleRules.some(({ selector, style }) =>
+            selector.includes("input[type=\"range\"]:focus-visible") && style.includes('outline: 2px solid var(--focus-color)'),
         )).toBe(true);
         expect(styleRules.some(({ selector, style }) =>
-            selector.includes('.meter-slider:disabled') && selector.includes('.track-slider-input:disabled') && style.includes('opacity: 0.5'),
+            selector.includes("input[type=\"range\"]:disabled") && style.includes('opacity: 0.5'),
         )).toBe(true);
-        expect(sourceStyles).toMatch(/::-webkit-slider-thumb:hover[^}]*transform:\s*scale\(1\.1\);[^}]*background:\s*var\(--thumb-hover\);[^}]*box-shadow:/s);
-        expect(sourceStyles).toMatch(/::-moz-range-thumb:hover[^}]*transform:\s*scale\(1\.1\);[^}]*background:\s*var\(--thumb-hover\);[^}]*box-shadow:/s);
+        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]:not\(:disabled\):hover::\-webkit-slider-thumb,\s*input\[type=['"]range['"]\]:not\(:disabled\):hover::\-moz-range-thumb\s*\{[^}]*transform:\s*scale\(1\.18\);[^}]*background:\s*var\(--slider-thumb-hover-fill\);[^}]*box-shadow:/s);
+        expect(sourceStyles).toMatch(/input\[type=['"]range['"]\]:not\(:disabled\):active::\-webkit-slider-thumb,\s*input\[type=['"]range['"]\]:not\(:disabled\):active::\-moz-range-thumb\s*\{[^}]*transform:\s*scale\(1\.05\);/s);
 
         const hoverSlider = page.locator('.track-slider-input[name="volume"]');
-        const thumbBounds = await hoverSlider.boundingBox();
-        const thumbValues = await hoverSlider.evaluate((element) => ({
-            min: Number(element.min),
-            max: Number(element.max),
-            value: Number(element.value),
-        }));
-        const thumbX = thumbBounds.x + 7 + ((thumbValues.value - thumbValues.min) / (thumbValues.max - thumbValues.min)) * (thumbBounds.width - 14);
         const thumbColors = await hoverSlider.evaluate((element) => ({
-            color: getComputedStyle(element).getPropertyValue('--thumb-color').trim(),
-            hover: getComputedStyle(element).getPropertyValue('--thumb-hover').trim(),
+            fill: getComputedStyle(element).getPropertyValue('--slider-thumb-fill').trim(),
+            hoverFill: getComputedStyle(element).getPropertyValue('--slider-thumb-hover-fill').trim(),
+            accent: getComputedStyle(element).getPropertyValue('--slider-category-accent').trim(),
         }));
-        await page.mouse.move(thumbX, thumbBounds.y + thumbBounds.height / 2);
-        expect(thumbColors.color).not.toBe('');
-        expect(thumbColors.hover).not.toBe('');
-        expect(thumbColors.color).not.toBe(thumbColors.hover);
-        expect(thumbColors.color).not.toMatch(/^#(?:000000|ffffff)$/i);
-        expect(thumbColors.hover).not.toMatch(/^#(?:000000|ffffff)$/i);
+        expect(thumbColors.fill).toBe(themeSliderColors.thumbFill);
+        expect(thumbColors.hoverFill).toBe(themeSliderColors.thumbHoverFill);
+        expect(thumbColors.accent).not.toBe('');
+        const categoryAccents = await page.evaluate(() => ['volume', 'panning'].map((name) =>
+            getComputedStyle(document.querySelector(`.track-slider-input[name="${name}"]`)).getPropertyValue('--slider-category-accent').trim(),
+        ));
+        expect(new Set(categoryAccents).size).toBe(2);
         themeThumbColors.push(thumbColors);
 
         for (const slider of [gain, pan, inputMeter, outputMeter]) {
@@ -335,8 +376,8 @@ test('track and meter sliders share thumb geometry, theme contrast, keyboard and
         }
     }
 
-    expect(themeThumbColors[0].color).not.toBe(themeThumbColors[1].color);
-    expect(themeThumbColors[0].hover).not.toBe(themeThumbColors[1].hover);
+    expect(themeThumbColors[0].fill).not.toBe(themeThumbColors[1].fill);
+    expect(themeThumbColors[0].hoverFill).not.toBe(themeThumbColors[1].hoverFill);
 });
 
 test('footer dropdowns stay viewport-aligned and scroll without expanding the footer', async ({ page }) => {
@@ -405,7 +446,8 @@ test('footer dropdowns stay viewport-aligned and scroll without expanding the fo
     expect(await audioFormat.evaluate((element) => element.parentElement.classList.contains('status-bar-right-text-wrap'))).toBe(true);
     expect(await page.locator('.status-bar-container').innerText()).toContain(await audioFormat.innerText());
 
-    await page.getByRole('button', { name: 'Selection Setup' }).click();
+    await page.keyboard.press('Escape');
+    await expect(selectionMenu).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
     await footerRegion.evaluate((element) => {
         const trigger = element.querySelector('.audio-control-col-left-margin .dropdown-btn');
@@ -434,6 +476,7 @@ test('footer dropdowns stay viewport-aligned and scroll without expanding the fo
     expect(narrowBounds.document.height).toBeLessThanOrEqual(narrowBounds.viewport.height);
 
     await page.getByText('Video Frames', { exact: true }).hover();
+    await expect(submenu).toBeVisible();
     const narrowSubmenuBounds = await submenu.boundingBox();
     expect(narrowSubmenuBounds).not.toBeNull();
     expect(narrowSubmenuBounds.x).toBeGreaterThanOrEqual(0);

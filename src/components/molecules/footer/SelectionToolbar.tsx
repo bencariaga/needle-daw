@@ -4,7 +4,7 @@ import { checkIcon, cogIcon } from '@/ts/icons';
 import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { Icon } from '@iconify/react/offline';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TIME_FORMATS = ['seconds', 'seconds + milliseconds', 'hh:mm:ss', 'dd:hh:mm:ss', 'hh:mm:ss + hundredths', 'hh:mm:ss + milliseconds', 'hh:mm:ss + samples', 'samples', 'hh:mm:ss + film frames (24 fps)', 'film frames (24 fps)', 'hh:mm:ss + NTSC drop frames', 'hh:mm:ss + NTSC non-drop frames', 'NTSC frames', 'hh:mm:ss + PAL frames (25 fps)', 'PAL frames (25 fps)', 'hh:mm:ss + CDDA frames (75 fps)', 'CDDA frames (75 fps)', 'bar:beat', 'bar:beat:tick'] as const;
 
@@ -170,6 +170,7 @@ export default function SelectionToolbar() {
     const [isOpen, setIsOpen] = useState(false);
     const dropdownAnchorRef = useRef<HTMLButtonElement>(null);
     const [, setTick] = useState(0);
+    const closeMenu = useCallback(() => setIsOpen(false), []);
 
     useEffect(() => {
         const handler = () => setTick((t) => t + 1);
@@ -231,7 +232,7 @@ export default function SelectionToolbar() {
     return (
         <div className="selection-toolbar">
             {isOpen && (
-                <AnchoredDropdown anchorRef={dropdownAnchorRef} align="end" className="selection-toolbar-dropdown" onClose={() => setIsOpen(false)}>
+                <AnchoredDropdown anchorRef={dropdownAnchorRef} align="end" className="selection-toolbar-dropdown" onClose={closeMenu}>
                     <div className="dropdown-menu-header">Selection Mode</div>
                     {SELECTION_MODES.map(([value, label]) => renderMenuItem<SelectionMode>(value, label, selectionMode, setSelectionMode))}
                     <div className="dropdown-menu-divider" />

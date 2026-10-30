@@ -54,7 +54,16 @@ export default function DropdownMenu({ anchorRef, type, currentValue, onSelect, 
                 <>
                     <div className="dropdown-menu-divider" />
                     {SUB_DROPDOWN_MENUS.map(([label, subOptions]) => (
-                        <SubDropdownMenu key={label} label={label} options={subOptions} onSelect={handleSelect} currentValue={currentValue} isOpen={activeSubMenu === label} onOpen={() => setActiveSubMenu(label)} onClose={() => setActiveSubMenu(null)} />
+                        <SubDropdownMenu
+                            key={label}
+                            label={label}
+                            options={subOptions}
+                            onSelect={handleSelect}
+                            currentValue={currentValue}
+                            isOpen={activeSubMenu === label}
+                            onOpen={() => setActiveSubMenu(label)}
+                            onClose={() => setActiveSubMenu((current) => (current === label ? null : current))}
+                        />
                     ))}
                 </>
             )}

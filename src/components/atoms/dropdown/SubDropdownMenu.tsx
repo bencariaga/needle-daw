@@ -1,6 +1,7 @@
 import { caretRightIcon, checkIcon } from '@/ts/icons';
 import { Icon } from '@iconify/react/offline';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 
 interface SubDropdownMenuProps {
     label: string;
@@ -17,6 +18,24 @@ export default function SubDropdownMenu({ label, options, onSelect, currentValue
     const triggerRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const [panelPosition, setPanelPosition] = useState<{ left: number; top: number } | null>(null);
+    const closeTimerRef = useRef<number | null>(null);
+
+    const cancelClose = () => {
+        if (closeTimerRef.current !== null) {
+            window.clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+        }
+    };
+
+    const scheduleClose = () => {
+        cancelClose();
+        closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            onClose();
+        }, 120);
+    };
+
+    useEffect(() => () => cancelClose(), []);
 
     useLayoutEffect(() => {
         const trigger = triggerRef.current;
@@ -60,8 +79,16 @@ export default function SubDropdownMenu({ label, options, onSelect, currentValue
     };
 
     return (
-        <div className="sub-dropdown-container" onMouseEnter={onOpen} onMouseLeave={onClose}>
-            <div ref={triggerRef} className={`sub-dropdown-trigger ${isAnySelected ? 'sub-dropdown-trigger-selected' : ''}`}>
+        <div className="sub-dropdown-container">
+            <div
+                ref={triggerRef}
+                className={`sub-dropdown-trigger ${isAnySelected ? 'sub-dropdown-trigger-selected' : ''}`}
+                onMouseEnter={() => {
+                    cancelClose();
+                    onOpen();
+                }}
+                onMouseLeave={scheduleClose}
+            >
                 <div className="dropdown-menu-item-content">
                     <Icon icon={checkIcon} className={`dropdown-menu-check ${isAnySelected ? 'dropdown-menu-check-visible' : 'dropdown-menu-check-hidden'}`} />
                     <span className="dropdown-menu-item-text-medium">{label}</span>
@@ -70,8 +97,14 @@ export default function SubDropdownMenu({ label, options, onSelect, currentValue
                 <Icon icon={caretRightIcon} className="sub-dropdown-caret" />
             </div>
 
-            {isOpen && (
-                <div ref={panelRef} className="sub-dropdown-panel" style={panelStyle}>
+            {isOpen && createPortal(
+                <div
+                    ref={panelRef}
+                    className="sub-dropdown-panel"
+                    style={panelStyle}
+                    onMouseEnter={cancelClose}
+                    onMouseLeave={scheduleClose}
+                >
                     {options.map((option) => {
                         const isSelected = currentValue === option;
 
@@ -84,7 +117,8 @@ export default function SubDropdownMenu({ label, options, onSelect, currentValue
                             </button>
                         );
                     })}
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );

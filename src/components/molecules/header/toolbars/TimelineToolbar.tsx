@@ -1,9 +1,10 @@
+import { AnchoredDropdown } from '@/components/atoms/dropdown';
 import { checkIcon, cogIcon } from '@/ts/icons';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { pixelToTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { STORAGE_KEYS, readStorage, writeStorage } from '@/ts/storage';
 import { Icon } from '@iconify/react/offline';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 // ─── Tick helpers ──────────────────────────────────────────────────────────
 
@@ -98,6 +99,7 @@ function TimelineTick({ tick, duration, totalVirtualWidth, scrollOffset, step }:
 type TimeFormat = 'minutes-seconds' | 'beats-measures';
 
 interface TimelineDropdownProps {
+    anchorRef: RefObject<HTMLButtonElement | null>;
     onClose: () => void;
     timeFormat: TimeFormat;
     loopMakesSelection: boolean;
@@ -161,7 +163,7 @@ function ActionItem({ label, onClick }: ActionItemProps) {
     );
 }
 
-function TimelineDropdown({ onClose, timeFormat, loopMakesSelection, enableLooping, scrollToPlayhead, continuousScrolling, onTimeFormatChange, onToggleLoopMakesSelection, onToggleEnableLooping, onClearLoop, onSetLoopToSelection, onToggleScrollToPlayhead, onToggleContinuousScrolling }: TimelineDropdownProps) {
+function TimelineDropdown({ anchorRef, onClose, timeFormat, loopMakesSelection, enableLooping, scrollToPlayhead, continuousScrolling, onTimeFormatChange, onToggleLoopMakesSelection, onToggleEnableLooping, onClearLoop, onSetLoopToSelection, onToggleScrollToPlayhead, onToggleContinuousScrolling }: TimelineDropdownProps) {
     const handleRadioSelect = (value: TimeFormat) => {
         onTimeFormatChange(value);
         onClose();
@@ -173,7 +175,7 @@ function TimelineDropdown({ onClose, timeFormat, loopMakesSelection, enableLoopi
     };
 
     return (
-        <div className="timeline-options-dropdown absolute top-full left-0 z-20 mt-2">
+        <AnchoredDropdown anchorRef={anchorRef} className="timeline-options-dropdown" onClose={onClose}>
             {/* Time format radio group */}
             <RadioItem label="Minutes and Seconds" value="minutes-seconds" currentValue={timeFormat} onSelect={handleRadioSelect} />
             <RadioItem label="Beats and Measures" value="beats-measures" currentValue={timeFormat} onSelect={handleRadioSelect} />
@@ -191,7 +193,7 @@ function TimelineDropdown({ onClose, timeFormat, loopMakesSelection, enableLoopi
             {/* Scroll settings */}
             <CheckItem label="Scroll view to playhead" checked={scrollToPlayhead} onClick={onToggleScrollToPlayhead} />
             <CheckItem label="Continuous scrolling" checked={continuousScrolling} onClick={onToggleContinuousScrolling} />
-        </div>
+        </AnchoredDropdown>
     );
 }
 
@@ -202,6 +204,8 @@ export default function TimelineToolbar() {
 
     // Timeline options state — all persisted in localStorage
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const dropdownAnchorRef = useRef<HTMLButtonElement>(null);
+    const closeDropdown = useCallback(() => setIsDropdownOpen(false), []);
     const [timeFormat, setTimeFormat] = useState<TimeFormat>(() => readStorage(STORAGE_KEYS.TIMELINE_TIME_FORMAT, 'minutes-seconds'));
     const [loopMakesSelection, setLoopMakesSelection] = useState(() => readStorage(STORAGE_KEYS.TIMELINE_LOOP_MAKES_SELECTION, true));
     const [enableLooping, setEnableLooping] = useState(() => readStorage(STORAGE_KEYS.TIMELINE_ENABLE_LOOPING, true));
@@ -214,19 +218,6 @@ export default function TimelineToolbar() {
     useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_ENABLE_LOOPING, enableLooping), [enableLooping]);
     useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_SCROLL_TO_PLAYHEAD, scrollToPlayhead), [scrollToPlayhead]);
     useEffect(() => writeStorage(STORAGE_KEYS.TIMELINE_CONTINUOUS_SCROLLING, continuousScrolling), [continuousScrolling]);
-
-    // Click-outside to close dropdown
-    const containerRef = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        if (!isDropdownOpen) return;
-        const handleClickOutside = (e: MouseEvent) => {
-            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-                setIsDropdownOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [isDropdownOpen]);
 
     // Waveform tick listener
     useEffect(() => {
@@ -260,7 +251,8 @@ export default function TimelineToolbar() {
     for (let tick = firstTick; tick <= lastTick + 0.0001; tick += step) ticks.push(tick);
 
     const dropdownProps = {
-        onClose: () => setIsDropdownOpen(false),
+        anchorRef: dropdownAnchorRef,
+        onClose: closeDropdown,
         timeFormat,
         loopMakesSelection,
         enableLooping,
@@ -289,8 +281,8 @@ export default function TimelineToolbar() {
 
     return (
         <div className="timeline-toolbar">
-            <div ref={containerRef} className="relative flex">
-                <button title="Timeline Options" className="timeline-options-btn" onClick={handleCogClick}>
+            <div className="relative flex">
+                <button ref={dropdownAnchorRef} title="Timeline Options" className="timeline-options-btn" onClick={handleCogClick}>
                     <Icon icon={cogIcon} className="icon-base" />
                 </button>
 
