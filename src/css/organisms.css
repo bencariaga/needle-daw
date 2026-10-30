@@ -131,8 +131,51 @@
 
 .daw-track-row {
     @apply flex w-full shrink-0 items-stretch gap-1;
+    position: relative;
     height: 350px;
     min-height: 350px;
+}
+
+.daw-track-row-drop-before::before,
+.daw-track-row-drop-after::before {
+    position: absolute;
+    z-index: 30;
+    right: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--focus-color);
+    content: '';
+    pointer-events: none;
+}
+
+.daw-track-row-drop-before::before {
+    top: -5px;
+}
+
+.daw-track-row-drop-after::before {
+    bottom: -5px;
+}
+
+.daw-main-track-dragging .daw-track-row {
+    user-select: none;
+}
+
+.track-height-resize-handle {
+    position: absolute;
+    z-index: 20;
+    right: 0;
+    bottom: -4px;
+    left: 0;
+    height: 8px;
+    cursor: row-resize;
+    touch-action: none;
+}
+
+.track-height-resize-handle:hover,
+.track-height-resize-handle:focus-visible {
+    background: color-mix(in srgb, var(--focus-color) 45%, transparent);
+    outline: none;
 }
 
 .daw-track-row-selected {

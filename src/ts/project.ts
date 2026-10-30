@@ -3,7 +3,7 @@
  *
  * Implements the multi-track mixing & project model for Needle DAW:
  * - Project definition with ID, title, sampleRate, tempo, timeSignature, tracks
- * - Per-track properties: id, name, gainDb, pan, muted, soloed, collapsed, buffer, startOffset
+ * - Per-track properties: identity, audio, mix controls, layout, and selection metadata
  * - Track creation, deletion, reordering, renaming, selection, mute, solo, gain, pan
  * - Project serialization: versioned .needle files, legacy JSON import, localStorage persistence
  * - Audio mixing: offline/real-time multi-track mixdown
@@ -23,12 +23,18 @@ export interface TrackModel {
     muted: boolean;
     soloed: boolean;
     collapsed: boolean;
+    height?: number;
+    channelSplitRatio?: number;
     color?: string;
     isSelected: boolean;
     startOffset: number; // seconds
     mediaId?: string;
     audioBuffer?: AudioBuffer | null;
 }
+
+export const DEFAULT_TRACK_HEIGHT = 350;
+export const MIN_TRACK_HEIGHT = 220;
+export const MAX_TRACK_HEIGHT = 800;
 
 export interface ProjectModel {
     id: string;
@@ -87,6 +93,8 @@ function createDefaultProject(): ProjectModel {
                 muted: false,
                 soloed: false,
                 collapsed: false,
+                height: DEFAULT_TRACK_HEIGHT,
+                channelSplitRatio: 0.5,
                 isSelected: true,
                 startOffset: 0,
             },
@@ -181,6 +189,8 @@ export function addTrack(name?: string): TrackModel {
         muted: false,
         soloed: false,
         collapsed: false,
+        height: DEFAULT_TRACK_HEIGHT,
+        channelSplitRatio: 0.5,
         isSelected: false,
         startOffset: 0,
     };
@@ -283,6 +293,27 @@ export function moveTrackToBottom(id: string): void {
     moveTrack(id, currentProject.tracks.length - 1);
 }
 
+export function setTrackHeight(id: string, height: number): void {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    if (!track || !finiteNumber(height)) return;
+    const boundedHeight = Math.round(Math.max(MIN_TRACK_HEIGHT, Math.min(MAX_TRACK_HEIGHT, height)));
+    if ((track.height ?? DEFAULT_TRACK_HEIGHT) === boundedHeight) return;
+    track.height = boundedHeight;
+    notifyProjectChanged();
+}
+
+export function setTrackChannelSplitRatio(id: string, ratio: number): void {
+    const track = currentProject.tracks.find((candidate) => candidate.id === id);
+    if (!track || !finiteNumber(ratio)) return;
+    const boundedRatio = Math.max(0.1, Math.min(0.9, ratio));
+    if ((track.channelSplitRatio ?? 0.5) === boundedRatio) return;
+    track.channelSplitRatio = boundedRatio;
+    if (currentProject.focusedTrackId === id && state.channelSplitRatio !== boundedRatio) {
+        state.setChannelSplitRatio(boundedRatio);
+    }
+    notifyProjectChanged();
+}
+
 export function toggleTrackCollapsed(id: string): void {
     const track = currentProject.tracks.find((candidate) => candidate.id === id);
     if (!track) return;
@@ -312,6 +343,7 @@ export function focusTrack(id: string): void {
     currentProject.selectedTrackId = id;
     state.setAudioBuffer(track.audioBuffer ?? null);
     state.setTrackStartOffset(track.startOffset);
+    state.setChannelSplitRatio(track.channelSplitRatio ?? 0.5);
     const history = trackHistory.get(id);
     state.setUndoHistory(history?.undo ?? []);
     state.setRedoHistory(history?.redo ?? []);
@@ -613,8 +645,8 @@ function validateProject(value: unknown): ProjectModel | null {
     const trackIds = new Set<string>();
     for (const trackValue of value.tracks) {
         if (!isRecord(trackValue)) return null;
-        const { id, name, gainDb, pan, muted, soloed, collapsed, color, isSelected, startOffset, mediaId } = trackValue;
-        if (typeof id !== 'string' || !id || trackIds.has(id) || typeof name !== 'string' || !finiteNumber(gainDb) || !finiteNumber(pan) || pan < -1 || pan > 1 || typeof muted !== 'boolean' || typeof soloed !== 'boolean' || typeof collapsed !== 'boolean' || (color !== undefined && typeof color !== 'string') || typeof isSelected !== 'boolean' || !finiteNumber(startOffset) || startOffset < 0 || (mediaId !== undefined && (typeof mediaId !== 'string' || !mediaId))) {
+        const { id, name, gainDb, pan, muted, soloed, collapsed, height, channelSplitRatio, color, isSelected, startOffset, mediaId } = trackValue;
+        if (typeof id !== 'string' || !id || trackIds.has(id) || typeof name !== 'string' || !finiteNumber(gainDb) || !finiteNumber(pan) || pan < -1 || pan > 1 || typeof muted !== 'boolean' || typeof soloed !== 'boolean' || typeof collapsed !== 'boolean' || (height !== undefined && (!finiteNumber(height) || height < MIN_TRACK_HEIGHT || height > MAX_TRACK_HEIGHT)) || (channelSplitRatio !== undefined && (!finiteNumber(channelSplitRatio) || channelSplitRatio < 0.1 || channelSplitRatio > 0.9)) || (color !== undefined && typeof color !== 'string') || typeof isSelected !== 'boolean' || !finiteNumber(startOffset) || startOffset < 0 || (mediaId !== undefined && (typeof mediaId !== 'string' || !mediaId))) {
             return null;
         }
         trackIds.add(id);
@@ -626,6 +658,8 @@ function validateProject(value: unknown): ProjectModel | null {
             muted,
             soloed,
             collapsed,
+            height: typeof height === 'number' ? height : DEFAULT_TRACK_HEIGHT,
+            channelSplitRatio: typeof channelSplitRatio === 'number' ? channelSplitRatio : 0.5,
             color: typeof color === 'string' ? color : undefined,
             isSelected,
             startOffset,

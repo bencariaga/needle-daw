@@ -1030,6 +1030,22 @@ input[type='range']:disabled::-moz-range-thumb {
     @apply flex items-center gap-[3px] overflow-hidden px-[5px] whitespace-nowrap;
 }
 
+.track-drag-handle {
+    @apply flex h-5 w-4 shrink-0 cursor-grab items-center justify-center rounded;
+    color: var(--text-secondary);
+    touch-action: none;
+}
+
+.track-drag-handle:hover,
+.track-drag-handle:focus-visible {
+    background: var(--control-hover);
+    color: var(--text-primary);
+}
+
+.track-drag-handle:active {
+    cursor: grabbing;
+}
+
 .track-title {
     @apply truncate font-semibold;
     color: var(--text-primary);

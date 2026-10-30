@@ -50,6 +50,73 @@ test('version 1 single-track audio projects remain readable', async ({ page }) =
     expect(restored.sample).toBeCloseTo(0.125, 4);
 });
 
+test('track heights and stereo channel proportions survive a project round trip', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const setup = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Track Layout Persistence');
+
+        const firstBuffer = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        firstBuffer.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        firstBuffer.getChannelData(1).set([-0.5, 0.375, -0.25, 0.125]);
+        const first = project.addAudioTrack(firstBuffer, 'First Stereo');
+
+        const second = project.addTrack('Second Stereo');
+        const secondBuffer = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        secondBuffer.getChannelData(0).set([-0.75, 0.5, -0.25, 0.125]);
+        secondBuffer.getChannelData(1).set([0.25, -0.125, 0.5, -0.75]);
+        project.selectTrack(second.id);
+        project.addAudioTrack(secondBuffer, 'Second Stereo');
+        project.setTrackHeight(first.id, 420);
+        project.setTrackChannelSplitRatio(first.id, 0.68);
+        project.setTrackHeight(second.id, 280);
+        project.setTrackChannelSplitRatio(second.id, 0.32);
+
+        return {
+            firstId: first.id,
+            secondId: second.id,
+            firstSamples: Array.from(firstBuffer.getChannelData(0)),
+            secondSamples: Array.from(secondBuffer.getChannelData(0)),
+        };
+    });
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const projectBytes = await readDownload(await downloadPromise);
+    const manifestLength = projectBytes.readUInt32LE(12);
+    const manifest = JSON.parse(projectBytes.subarray(16, 16 + manifestLength).toString('utf8'));
+    expect(manifest.project.tracks.map(({ id, height, channelSplitRatio }) => ({ id, height, channelSplitRatio }))).toEqual([
+        { id: setup.firstId, height: 420, channelSplitRatio: 0.68 },
+        { id: setup.secondId, height: 280, channelSplitRatio: 0.32 },
+    ]);
+
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'track-layout.needle', mimeType: 'application/octet-stream', buffer: projectBytes });
+
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/project.ts')).getProject().title)).toBe('Track Layout Persistence');
+    const restored = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().map((track) => ({
+            id: track.id,
+            height: track.height,
+            channelSplitRatio: track.channelSplitRatio,
+            channels: track.audioBuffer?.numberOfChannels,
+            samples: track.audioBuffer ? Array.from(track.audioBuffer.getChannelData(0)) : [],
+        }));
+    });
+
+    expect(restored).toEqual([
+        { id: setup.firstId, height: 420, channelSplitRatio: 0.68, channels: 2, samples: setup.firstSamples },
+        { id: setup.secondId, height: 280, channelSplitRatio: 0.32, channels: 2, samples: setup.secondSamples },
+    ]);
+});
+
 test('opening a project with no tracks preserves the current project', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();

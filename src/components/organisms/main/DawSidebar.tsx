@@ -1,5 +1,5 @@
 import { TickHeader, TickList, TrackControls } from '@/components/molecules/sidebar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 interface TickItem {
@@ -16,13 +16,33 @@ interface DawSidebarProps {
     trackMuted?: boolean;
     trackSoloed?: boolean;
     isCollapsed?: boolean;
+    isFocused?: boolean;
     canDelete?: boolean;
-    onToggleCollapsed?: () => void;
+    channelCount?: number;
+    channelSplitRatio?: number;
+    onTrackDragStart?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
     onSelectTrack?: () => void;
+    onToggleCollapsed?: () => void;
     onDelete?: () => void;
 }
 
-export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, isCollapsed, canDelete, onToggleCollapsed, onSelectTrack, onDelete }: DawSidebarProps = {}) {
+export default function DawSidebar({
+    trackId,
+    trackTitle,
+    trackGainDb,
+    trackPan,
+    trackMuted,
+    trackSoloed,
+    isCollapsed,
+    isFocused = false,
+    canDelete,
+    channelCount = 2,
+    channelSplitRatio = 0.5,
+    onTrackDragStart,
+    onSelectTrack,
+    onToggleCollapsed,
+    onDelete,
+}: DawSidebarProps = {}) {
     const rawTicks = [
         ['1', 'tick-width-wide', true],
         ['0.5', 'tick-width-narrow', false],
@@ -32,20 +52,16 @@ export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan,
     ] as [string, string, boolean][];
 
     const ticks: TickItem[] = rawTicks.map(([value, width, isBold]) => ({ value, width, isBold }));
+    const [liveSplitRatio, setLiveSplitRatio] = useState(channelSplitRatio);
 
-    const [numChannels, setNumChannels] = useState(() => (state.audioBuffer ? state.audioBuffer.numberOfChannels : 2));
-    const [splitRatio, setSplitRatio] = useState(() => state.channelSplitRatio);
+    useEffect(() => setLiveSplitRatio(channelSplitRatio), [channelSplitRatio]);
 
     useEffect(() => {
-        const handler = () => {
-            setNumChannels(state.audioBuffer ? state.audioBuffer.numberOfChannels : 2);
-            setSplitRatio(state.channelSplitRatio);
-        };
-        window.addEventListener('channel-layout-update', handler);
-        return () => {
-            window.removeEventListener('channel-layout-update', handler);
-        };
-    }, []);
+        if (!isFocused) return;
+        const handleLayoutChange = () => setLiveSplitRatio(state.channelSplitRatio);
+        window.addEventListener('channel-layout-update', handleLayoutChange);
+        return () => window.removeEventListener('channel-layout-update', handleLayoutChange);
+    }, [isFocused]);
 
     return (
         <aside
@@ -65,17 +81,18 @@ export default function DawSidebar({ trackId, trackTitle, trackGainDb, trackPan,
                 canDelete={canDelete}
                 onSelectTrack={onSelectTrack}
                 onToggleCollapsed={onToggleCollapsed}
+                onTrackDragStart={onTrackDragStart}
                 onDelete={onDelete}
             />
 
             <div className="sidebar-ticks-container">
                 <TickHeader />
-                {Array.from({ length: numChannels }, (_, channel) => (
+                {Array.from({ length: channelCount }, (_, channel) => (
                     <TickList
                         key={channel}
                         ticks={ticks}
                         style={{
-                            flex: numChannels === 2 ? (channel === 0 ? splitRatio : 1 - splitRatio) : 1,
+                            flex: channelCount === 2 ? (channel === 0 ? liveSplitRatio : 1 - liveSplitRatio) : 1,
                             height: 0,
                         }}
                     />

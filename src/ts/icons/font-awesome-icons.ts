@@ -29,6 +29,7 @@ export const recordIcon = getIcon(fa6Icons, 'circle');
 export const iCursorIcon = getIcon(fa6Icons, 'i-cursor');
 export const magnifyIcon = getIcon(fa6Icons, 'magnifying-glass');
 export const penIcon = getIcon(fa6Icons, 'pen');
+export const gripVerticalIcon = getIcon(fa6Icons, 'grip-vertical');
 export const asteriskIcon = getIcon(fa6Icons, 'asterisk');
 export const shareFromSquareIcon = getIcon(fa6Icons, 'share-from-square');
 export const scissorsIcon = getIcon(fa6Icons, 'scissors');

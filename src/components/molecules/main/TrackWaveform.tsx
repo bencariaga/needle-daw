@@ -5,7 +5,7 @@ import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculati
 import { timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { createChannelWaveformCache, getPixelSampleRange, sampleToCanvasY, summarizeCachedWaveformRange, type ChannelWaveformCache } from '@/ts/main-page/track-waveform/renderer/shapes/waveform-data';
 import * as state from '@/ts/main-page/track-waveform/state';
-import { getTracks } from '@/ts/project';
+import { getTracks, setTrackChannelSplitRatio } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
 import { useEffect, useRef, useState } from 'react';
 
@@ -13,17 +13,23 @@ interface TrackWaveformProps {
     audioBuffer: AudioBuffer | null;
     startOffset: number;
     isSelected: boolean;
+    trackId: string;
+    channelSplitRatio: number;
 }
 
 export function TrackWaveform(props: TrackWaveformProps) {
-    if (props.isSelected) return <ActiveTrackWaveform />;
-    if (props.audioBuffer) return <StaticTrackWaveform audioBuffer={props.audioBuffer} startOffset={props.startOffset} isSelected={false} />;
+    if (props.isSelected) return <ActiveTrackWaveform trackId={props.trackId} channelSplitRatio={props.channelSplitRatio} />;
+    if (props.audioBuffer) return <StaticTrackWaveform audioBuffer={props.audioBuffer} startOffset={props.startOffset} isSelected={false} trackId={props.trackId} channelSplitRatio={props.channelSplitRatio} />;
     return null;
 }
 
-function ActiveTrackWaveform() {
+function ActiveTrackWaveform({ trackId, channelSplitRatio }: Pick<TrackWaveformProps, 'trackId' | 'channelSplitRatio'>) {
     const [loadingMessage, setLoadingMessage] = useState<string | null>(state.audioBuffer ? null : 'Loading audio track...');
     const waveformRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (state.channelSplitRatio !== channelSplitRatio) state.setChannelSplitRatio(channelSplitRatio);
+    }, [channelSplitRatio]);
 
     useEffect(() => {
         if (!waveformRef.current) return;
@@ -35,14 +41,19 @@ function ActiveTrackWaveform() {
         window.addEventListener('audio-import-status', handleImportStatus);
 
         const controller = new AbortController();
-        const cleanup = initTrackWaveform(waveformRef.current, (isLoading) => setLoadingMessage(isLoading ? 'Loading audio track...' : null), controller.signal);
+        const cleanup = initTrackWaveform(
+            waveformRef.current,
+            (isLoading) => setLoadingMessage(isLoading ? 'Loading audio track...' : null),
+            controller.signal,
+            (ratio) => setTrackChannelSplitRatio(trackId, ratio),
+        );
 
         return () => {
             window.removeEventListener('audio-import-status', handleImportStatus);
             controller.abort();
             cleanup();
         };
-    }, []);
+    }, [trackId]);
 
     return (
         <div className="track-waveform-container">
@@ -62,7 +73,7 @@ function ActiveTrackWaveform() {
     );
 }
 
-function StaticTrackWaveform({ audioBuffer, startOffset }: TrackWaveformProps & { audioBuffer: AudioBuffer }) {
+function StaticTrackWaveform({ audioBuffer, startOffset, channelSplitRatio }: TrackWaveformProps & { audioBuffer: AudioBuffer }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const cacheRef = useRef<{ buffer: AudioBuffer; channels: ChannelWaveformCache[] } | null>(null);
 
@@ -93,7 +104,7 @@ function StaticTrackWaveform({ audioBuffer, startOffset }: TrackWaveformProps & 
             const timelineDuration = state.audioBuffer?.duration ?? Math.max(...getTracks().map((track) => track.startOffset + (track.audioBuffer?.duration ?? 0)), audioBuffer.duration);
             const virtualWidth = width * state.zoomLevel;
             const samplesPerPixel = (audioBuffer.sampleRate * timelineDuration) / virtualWidth;
-            const channelBoundaries = getChannelBoundaries(audioBuffer.numberOfChannels, height, state.channelSplitRatio);
+            const channelBoundaries = getChannelBoundaries(audioBuffer.numberOfChannels, height, channelSplitRatio);
             for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
                 const samples = audioBuffer.getChannelData(channel);
                 const yOffset = channelBoundaries[channel]!;
@@ -143,7 +154,7 @@ function StaticTrackWaveform({ audioBuffer, startOffset }: TrackWaveformProps & 
             observer.disconnect();
             window.removeEventListener('waveform-update', draw);
         };
-    }, [audioBuffer, startOffset]);
+    }, [audioBuffer, channelSplitRatio, startOffset]);
 
     return (
         <div className="track-waveform-container" aria-label="Track waveform">

@@ -1,10 +1,10 @@
 import { SidebarSlider } from '@/components/molecules/sidebar';
-import { chevronDownIcon, chevronUpIcon, xmarkIcon } from '@/ts/icons';
+import { chevronDownIcon, chevronUpIcon, gripVerticalIcon, xmarkIcon } from '@/ts/icons';
 import { applyMute, setTrackGainDb, setTrackPan as setTrackPanDb } from '@/ts/main-page/track-waveform/state';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { getTracks, setTrackGain, setTrackPan, toggleTrackMute, toggleTrackSolo } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 interface TrackControlsProps {
     trackId?: string;
@@ -16,11 +16,12 @@ interface TrackControlsProps {
     isCollapsed?: boolean;
     canDelete?: boolean;
     onSelectTrack?: () => void;
+    onTrackDragStart?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
     onToggleCollapsed?: () => void;
     onDelete?: () => void;
 }
 
-export default function TrackControls({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, isCollapsed = false, canDelete = true, onSelectTrack, onToggleCollapsed, onDelete }: TrackControlsProps = {}) {
+export default function TrackControls({ trackId, trackTitle, trackGainDb, trackPan, trackMuted, trackSoloed, isCollapsed = false, canDelete = true, onSelectTrack, onTrackDragStart, onToggleCollapsed, onDelete }: TrackControlsProps = {}) {
     const hasTrackState = trackGainDb !== undefined && trackPan !== undefined && trackMuted !== undefined && trackSoloed !== undefined;
     const currentTrack = hasTrackState ? undefined : trackId ? getTracks().find((track) => track.id === trackId) : getTracks()[0];
     const [fallbackGainDb, setFallbackGainDb] = useState(currentTrack?.gainDb ?? state.trackGainDb);
@@ -97,6 +98,14 @@ export default function TrackControls({ trackId, trackTitle, trackGainDb, trackP
             <div className="track-controls-inner">
                 <div className="track-header">
                     <div className="track-title-wrapper">
+                        <button
+                            type="button"
+                            title="Drag to reorder track"
+                            aria-label={`Drag to reorder track ${trackTitle || 'Audio Track'}`}
+                            className="track-drag-handle"
+                            onPointerDown={(event) => onTrackDragStart?.(event)}>
+                            <Icon icon={gripVerticalIcon} />
+                        </button>
                         <button
                             title="Delete Track"
                             aria-label={`Delete track ${trackTitle || 'Audio Track'}`}

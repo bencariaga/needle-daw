@@ -16,7 +16,12 @@ import { isStereoDividerHit } from '@/ts/main-page/track-waveform/renderer/calcu
 import { clampScroll, resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
-export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (isLoading: boolean) => void, signal?: AbortSignal): () => void {
+export function initTrackWaveform(
+    container: HTMLDivElement,
+    onLoadingStatus?: (isLoading: boolean) => void,
+    signal?: AbortSignal,
+    onChannelSplitRatioCommit?: (ratio: number) => void,
+): () => void {
     if (!container) return () => {};
 
     state.setContainerElement(container);
@@ -140,6 +145,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
         const y = e.clientY - rect.top;
         if (isStereoDividerHit(state.audioBuffer.numberOfChannels, y, rect.height, state.channelSplitRatio, 8)) {
             state.setChannelSplitRatio(0.5);
+            onChannelSplitRatioCommit?.(0.5);
             scheduleDrawWaveform();
         }
     };
@@ -147,6 +153,7 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
     const handleMouseUp = (e: MouseEvent) => {
         if (isDraggingDivider) {
             isDraggingDivider = false;
+            onChannelSplitRatioCommit?.(state.channelSplitRatio);
             return;
         }
 
@@ -158,7 +165,6 @@ export function initTrackWaveform(container: HTMLDivElement, onLoadingStatus?: (
     };
 
     const handleMouseLeave = () => {
-        isDraggingDivider = false;
         if (!isDraggingTrack && state.hoverEdge) {
             state.setHoverEdge(null);
             scheduleDrawWaveform();

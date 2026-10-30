@@ -9,15 +9,46 @@ import {
     focusTrack,
     getProject,
     getTracks,
+    moveTrack,
     removeTrack,
     selectTrack,
     selectTrackRange,
+    setTrackHeight,
     toggleTrackCollapsed,
     toggleTrackSelection,
+    DEFAULT_TRACK_HEIGHT,
+    MAX_TRACK_HEIGHT,
+    MIN_TRACK_HEIGHT,
     type TrackModel,
 } from '@/ts/project';
 import { Icon } from '@iconify/react/offline';
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+
+interface TrackDropIndicator {
+    trackId: string;
+    position: 'before' | 'after';
+}
+
+interface TrackHeightPreview {
+    trackId: string;
+    height: number;
+}
+
+interface TrackDragInteraction {
+    trackId: string;
+    pointerId: number;
+    startY: number;
+    isDragging: boolean;
+    destinationIndex: number;
+}
+
+interface TrackResizeInteraction {
+    trackId: string;
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    height: number;
+}
 
 interface DawTrackRowProps {
     trackId: string;
@@ -31,11 +62,18 @@ interface DawTrackRowProps {
     isCollapsed: boolean;
     isMenuOpen: boolean;
     focusMenuOnOpen: boolean;
+    trackHeight: number;
+    channelSplitRatio: number;
+    isDropBefore: boolean;
+    isDropAfter: boolean;
     audioBuffer?: AudioBuffer | null;
     startOffset: number;
     isFirstTrack: boolean;
     tracks: TrackModel[];
     setRowRef: (trackId: string, element: HTMLDivElement | null) => void;
+    onTrackDragStart: (trackId: string, event: ReactPointerEvent<HTMLButtonElement>) => void;
+    onTrackResizeStart: (trackId: string, event: ReactPointerEvent<HTMLDivElement>) => void;
+    onAdjustTrackHeight: (trackId: string, delta: number) => void;
     onFocusRow: (trackId: string) => void;
     onOpenMenu: (trackId: string, keyboard?: boolean) => void;
     onCloseMenu: () => void;
@@ -55,18 +93,25 @@ const DawTrackRow = memo(function DawTrackRow({
     isCollapsed,
     isMenuOpen,
     focusMenuOnOpen,
+    trackHeight,
+    channelSplitRatio,
+    isDropBefore,
+    isDropAfter,
     audioBuffer,
     startOffset,
     isFirstTrack,
     tracks,
     setRowRef,
+    onTrackDragStart,
+    onTrackResizeStart,
+    onAdjustTrackHeight,
     onFocusRow,
     onOpenMenu,
     onCloseMenu,
     onDelete,
     onDuplicate,
 }: DawTrackRowProps) {
-    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
         const target = event.target as HTMLElement;
         if (target.closest('input, textarea, select, [contenteditable="true"], [role="slider"]')) return;
         if (target.closest('.track-menu')) return;
@@ -97,8 +142,9 @@ const DawTrackRow = memo(function DawTrackRow({
 
     return (
         <div
-            className={`daw-track-row ${isSelected ? 'daw-track-row-selected' : ''} ${isFocused ? 'daw-track-row-focused' : ''}`}
+            className={`daw-track-row ${isSelected ? 'daw-track-row-selected' : ''} ${isFocused ? 'daw-track-row-focused' : ''} ${isDropBefore ? 'daw-track-row-drop-before' : ''} ${isDropAfter ? 'daw-track-row-drop-after' : ''}`}
             ref={(element) => setRowRef(trackId, element)}
+            style={{ height: isCollapsed ? 48 : trackHeight, minHeight: isCollapsed ? 48 : trackHeight }}
             data-track-id={trackId}
             data-has-audio={Boolean(audioBuffer)}
             data-collapsed={isCollapsed}
@@ -117,7 +163,11 @@ const DawTrackRow = memo(function DawTrackRow({
                 trackMuted={muted}
                 trackSoloed={soloed}
                 isCollapsed={isCollapsed}
+                isFocused={isFocused}
                 canDelete={tracks.length > 1}
+                channelCount={audioBuffer?.numberOfChannels ?? 2}
+                channelSplitRatio={channelSplitRatio}
+                onTrackDragStart={(event) => onTrackDragStart(trackId, event)}
                 onSelectTrack={() => selectTrack(trackId)}
                 onToggleCollapsed={() => toggleTrackCollapsed(trackId)}
                 onDelete={() => onDelete(trackId)}
@@ -139,13 +189,38 @@ const DawTrackRow = memo(function DawTrackRow({
                     onDuplicate={() => onDuplicate(trackId)}
                 />
                 {!isCollapsed && (audioBuffer || (isFirstTrack && isFocused) ? (
-                    <TrackWaveform audioBuffer={audioBuffer ?? null} startOffset={startOffset} isSelected={isFocused} />
+                    <TrackWaveform
+                        audioBuffer={audioBuffer ?? null}
+                        startOffset={startOffset}
+                        isSelected={isFocused}
+                        trackId={trackId}
+                        channelSplitRatio={channelSplitRatio}
+                    />
                 ) : (
                     <div className="flex flex-1 items-center justify-center bg-slate-900/30 p-4 text-xs text-slate-400" role="status">
                         No audio in this track. Import audio to add a playable track.
                     </div>
                 ))}
             </div>
+            {!isCollapsed && (
+                <div
+                    className="track-height-resize-handle"
+                    role="separator"
+                    aria-label={`Resize track ${name} height`}
+                    aria-orientation="horizontal"
+                    aria-valuemin={MIN_TRACK_HEIGHT}
+                    aria-valuemax={MAX_TRACK_HEIGHT}
+                    aria-valuenow={trackHeight}
+                    tabIndex={0}
+                    onPointerDown={(event) => onTrackResizeStart(trackId, event)}
+                    onKeyDown={(event) => {
+                        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onAdjustTrackHeight(trackId, event.key === 'ArrowUp' ? 10 : -10);
+                    }}
+                />
+            )}
         </div>
     );
 });
@@ -154,7 +229,12 @@ export default function DawMain() {
     const [tracks, setTracks] = useState<TrackModel[]>(() => getTracks());
     const [focusedTrackId, setFocusedTrackId] = useState<string | null>(() => getProject().focusedTrackId);
     const [openMenu, setOpenMenu] = useState<{ trackId: string; keyboard: boolean } | null>(null);
+    const [draggedTrackId, setDraggedTrackId] = useState<string | null>(null);
+    const [dropIndicator, setDropIndicator] = useState<TrackDropIndicator | null>(null);
+    const [trackResizePreview, setTrackResizePreview] = useState<TrackHeightPreview | null>(null);
     const rowRefs = useRef(new Map<string, HTMLDivElement>());
+    const trackDragRef = useRef<TrackDragInteraction | null>(null);
+    const trackResizeRef = useRef<TrackResizeInteraction | null>(null);
 
     useEffect(() => {
         const handler = () => {
@@ -166,6 +246,85 @@ export default function DawMain() {
         return () => {
             window.removeEventListener('project-update', handler);
             if (state.isPlaying || state.isFadingOut) stop(true);
+        };
+    }, []);
+
+    useEffect(() => {
+        const handlePointerMove = (event: PointerEvent) => {
+            const drag = trackDragRef.current;
+            if (drag && drag.pointerId === event.pointerId) {
+                if (!drag.isDragging && Math.abs(event.clientY - drag.startY) < 5) return;
+                event.preventDefault();
+                if (!drag.isDragging) {
+                    drag.isDragging = true;
+                    setDraggedTrackId(drag.trackId);
+                }
+
+                const orderedTracks = getTracks();
+                const remainingTracks = orderedTracks.filter((track) => track.id !== drag.trackId);
+                const insertionIndex = remainingTracks.findIndex((track) => {
+                    const row = rowRefs.current.get(track.id);
+                    if (!row) return false;
+                    const rect = row.getBoundingClientRect();
+                    return event.clientY < rect.top + rect.height / 2;
+                });
+                const targetIndex = insertionIndex < 0 ? remainingTracks.length : insertionIndex;
+                drag.destinationIndex = Math.min(targetIndex, orderedTracks.length - 1);
+                const targetTrack = remainingTracks[targetIndex];
+                setDropIndicator(targetTrack
+                    ? { trackId: targetTrack.id, position: 'before' }
+                    : remainingTracks.length
+                        ? { trackId: remainingTracks[remainingTracks.length - 1]!.id, position: 'after' }
+                        : null);
+            }
+
+            const resize = trackResizeRef.current;
+            if (resize && resize.pointerId === event.pointerId) {
+                event.preventDefault();
+                resize.height = Math.round(Math.max(MIN_TRACK_HEIGHT, Math.min(MAX_TRACK_HEIGHT, resize.startHeight + event.clientY - resize.startY)));
+                setTrackResizePreview({ trackId: resize.trackId, height: resize.height });
+            }
+        };
+
+        const finishPointerInteraction = (event: PointerEvent, commit: boolean) => {
+            const drag = trackDragRef.current;
+            if (drag && drag.pointerId === event.pointerId) {
+                trackDragRef.current = null;
+                setDraggedTrackId(null);
+                setDropIndicator(null);
+                if (commit && drag.isDragging) moveTrack(drag.trackId, drag.destinationIndex);
+            }
+
+            const resize = trackResizeRef.current;
+            if (resize && resize.pointerId === event.pointerId) {
+                trackResizeRef.current = null;
+                setTrackResizePreview(null);
+                if (commit) setTrackHeight(resize.trackId, resize.height);
+            }
+        };
+
+        const handlePointerUp = (event: PointerEvent) => finishPointerInteraction(event, true);
+        const handlePointerCancel = (event: PointerEvent) => finishPointerInteraction(event, false);
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            if (!trackDragRef.current && !trackResizeRef.current) return;
+            event.preventDefault();
+            trackDragRef.current = null;
+            trackResizeRef.current = null;
+            setDraggedTrackId(null);
+            setDropIndicator(null);
+            setTrackResizePreview(null);
+        };
+
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', handlePointerUp);
+        window.addEventListener('pointercancel', handlePointerCancel);
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove);
+            window.removeEventListener('pointerup', handlePointerUp);
+            window.removeEventListener('pointercancel', handlePointerCancel);
+            window.removeEventListener('keydown', handleKeyDown);
         };
     }, []);
 
@@ -200,8 +359,42 @@ export default function DawMain() {
         setOpenMenu({ trackId, keyboard });
     };
 
+    const beginTrackDrag = (trackId: string, event: ReactPointerEvent<HTMLButtonElement>) => {
+        if (event.button !== 0 || getTracks().length < 2) return;
+        event.preventDefault();
+        event.stopPropagation();
+        trackResizeRef.current = null;
+        trackDragRef.current = {
+            trackId,
+            pointerId: event.pointerId,
+            startY: event.clientY,
+            isDragging: false,
+            destinationIndex: getTracks().findIndex((track) => track.id === trackId),
+        };
+    };
+
+    const beginTrackResize = (trackId: string, event: ReactPointerEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        trackDragRef.current = null;
+        const currentHeight = event.currentTarget.closest<HTMLElement>('.daw-track-row')?.getBoundingClientRect().height ?? DEFAULT_TRACK_HEIGHT;
+        trackResizeRef.current = {
+            trackId,
+            pointerId: event.pointerId,
+            startY: event.clientY,
+            startHeight: currentHeight,
+            height: currentHeight,
+        };
+    };
+
+    const adjustTrackHeight = (trackId: string, delta: number) => {
+        const track = getTracks().find((candidate) => candidate.id === trackId);
+        if (track) setTrackHeight(trackId, (track.height ?? DEFAULT_TRACK_HEIGHT) + delta);
+    };
+
     return (
-        <main className="daw-main flex flex-col gap-2 overflow-y-auto p-2">
+        <main className={`daw-main flex flex-col gap-2 overflow-y-auto p-2 ${draggedTrackId ? 'daw-main-track-dragging' : ''}`}>
             {tracks.map((track, index) => (
                 <DawTrackRow
                     key={track.id}
@@ -214,6 +407,10 @@ export default function DawMain() {
                     isSelected={track.isSelected}
                     isFocused={focusedTrackId === track.id}
                     isCollapsed={track.collapsed}
+                    channelSplitRatio={track.channelSplitRatio ?? 0.5}
+                    trackHeight={trackResizePreview?.trackId === track.id ? trackResizePreview.height : track.height ?? DEFAULT_TRACK_HEIGHT}
+                    isDropBefore={dropIndicator?.trackId === track.id && dropIndicator.position === 'before'}
+                    isDropAfter={dropIndicator?.trackId === track.id && dropIndicator.position === 'after'}
                     isMenuOpen={openMenu?.trackId === track.id}
                     focusMenuOnOpen={Boolean(openMenu && openMenu.trackId === track.id && openMenu.keyboard)}
                     audioBuffer={track.audioBuffer}
@@ -221,6 +418,9 @@ export default function DawMain() {
                     isFirstTrack={index === 0}
                     tracks={tracks}
                     setRowRef={setRowRef}
+                    onTrackDragStart={beginTrackDrag}
+                    onTrackResizeStart={beginTrackResize}
+                    onAdjustTrackHeight={adjustTrackHeight}
                     onFocusRow={focusRow}
                     onOpenMenu={openTrackMenu}
                     onCloseMenu={closeTrackMenu}

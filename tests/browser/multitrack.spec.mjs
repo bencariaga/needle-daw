@@ -113,16 +113,25 @@ test('track focus, track selection, and reordering remain independent', async ({
         project.focusTrack(second.id);
         const focusOnly = {
             focusedTrackId: project.getProject().focusedTrackId,
-            selectedTrackIds: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+            selectedTrackIds: project
+                .getTracks()
+                .filter((track) => track.isSelected)
+                .map((track) => track.id),
             activeBufferIsFocusedTrack: state.audioBuffer === (second.audioBuffer ?? null),
         };
 
         project.toggleTrackSelection(second.id);
-        const toggled = project.getTracks().filter((track) => track.isSelected).map((track) => track.id);
+        const toggled = project
+            .getTracks()
+            .filter((track) => track.isSelected)
+            .map((track) => track.id);
         project.selectTrackRange(third.id);
         const ranged = {
             focusedTrackId: project.getProject().focusedTrackId,
-            selectedTrackIds: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+            selectedTrackIds: project
+                .getTracks()
+                .filter((track) => track.isSelected)
+                .map((track) => track.id),
         };
 
         project.updateTrackProperties(first.id, { gainDb: -6, pan: 0.25, startOffset: 0.1 });
@@ -136,7 +145,10 @@ test('track focus, track selection, and reordering remain independent', async ({
             toggled,
             ranged,
             focusedAfterMove: project.getProject().focusedTrackId,
-            selectedAfterMove: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+            selectedAfterMove: project
+                .getTracks()
+                .filter((track) => track.isSelected)
+                .map((track) => track.id),
             movedTrack: {
                 id: movedFirst.id,
                 name: movedFirst.name,
@@ -193,7 +205,10 @@ test('track keyboard navigation and management menu perform real operations', as
         const project = await import('/src/ts/project.ts');
         return {
             focusedTrackId: project.getProject().focusedTrackId,
-            selectedTrackIds: project.getTracks().filter((track) => track.isSelected).map((track) => track.id),
+            selectedTrackIds: project
+                .getTracks()
+                .filter((track) => track.isSelected)
+                .map((track) => track.id),
             thirdMuted: project.getTracks()[2].muted,
         };
     });
@@ -209,7 +224,10 @@ test('track keyboard navigation and management menu perform real operations', as
 
     let selectedTrackIds = await page.evaluate(async () => {
         const project = await import('/src/ts/project.ts');
-        return project.getTracks().filter((track) => track.isSelected).map((track) => track.id);
+        return project
+            .getTracks()
+            .filter((track) => track.isSelected)
+            .map((track) => track.id);
     });
     expect(selectedTrackIds).toEqual([trackIds[0]]);
 
@@ -218,7 +236,10 @@ test('track keyboard navigation and management menu perform real operations', as
     await expect(thirdRow).toBeFocused();
     selectedTrackIds = await page.evaluate(async () => {
         const project = await import('/src/ts/project.ts');
-        return project.getTracks().filter((track) => track.isSelected).map((track) => track.id);
+        return project
+            .getTracks()
+            .filter((track) => track.isSelected)
+            .map((track) => track.id);
     });
     expect(selectedTrackIds).toEqual([trackIds[1], trackIds[2]]);
 
@@ -302,6 +323,186 @@ test('switching track focus preserves the shared timeline selection and viewport
     });
     expect(result.firstTrackSamples).toEqual(result.expectedFirstTrackSamples);
     expect(result.secondTrackSamples).toEqual(result.expectedSecondTrackSamples);
+});
+
+test('track rows reorder and resize without changing track audio or selection', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const setup = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Track Layout Interaction');
+
+        const first = state.audioCtx.createBuffer(1, 4, state.audioCtx.sampleRate);
+        first.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        const firstTrack = project.addAudioTrack(first, 'First');
+        const secondTrack = project.addTrack('Second');
+        const second = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        second.getChannelData(0).set([-0.5, 0.25, -0.125, 0.75]);
+        second.getChannelData(1).set([0.25, -0.75, 0.5, -0.25]);
+        project.selectTrack(secondTrack.id);
+        project.addAudioTrack(second, 'Second');
+        project.setTrackHeight(firstTrack.id, 260);
+        project.setTrackHeight(secondTrack.id, 260);
+        project.selectTrack(firstTrack.id);
+
+        return {
+            firstId: firstTrack.id,
+            secondId: secondTrack.id,
+            firstSamples: Array.from(first.getChannelData(0)),
+            secondSamples: Array.from(second.getChannelData(0)),
+        };
+    });
+
+    const firstRow = page.locator(`[data-track-id="${setup.firstId}"]`);
+    const secondRow = page.locator(`[data-track-id="${setup.secondId}"]`);
+    await firstRow.focus();
+    await expect(firstRow).toHaveCSS('height', '260px');
+    await expect(secondRow).toHaveCSS('height', '260px');
+    await expect(firstRow).toBeFocused();
+
+    const dragHandle = page.getByRole('button', { name: 'Drag to reorder track First' });
+    const handleBounds = await dragHandle.boundingBox();
+    const secondBounds = await secondRow.boundingBox();
+    if (!handleBounds || !secondBounds) throw new Error('Track drag targets are not visible.');
+    await page.mouse.move(handleBounds.x + handleBounds.width / 2, handleBounds.y + handleBounds.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(secondBounds.x + secondBounds.width / 2, secondBounds.y + secondBounds.height * 0.75, { steps: 8 });
+    await expect(secondRow).toHaveClass(/daw-track-row-drop-after/);
+    await page.mouse.up();
+
+    await expect(page.locator('.daw-track-row').nth(0)).toHaveAttribute('data-track-id', setup.secondId);
+    await expect(page.locator('.daw-track-row').nth(1)).toHaveAttribute('data-track-id', setup.firstId);
+    await expect(firstRow).toBeFocused();
+
+    const resizeHandle = firstRow.getByRole('separator', { name: 'Resize track First height' });
+    await resizeHandle.scrollIntoViewIfNeeded();
+    const resizeBounds = await resizeHandle.boundingBox();
+    if (!resizeBounds) throw new Error('Track resize handle is not visible.');
+    const rowBounds = await firstRow.boundingBox();
+    const resizeTarget = await page.evaluate(
+        ({ x, y }) => {
+            const element = document.elementFromPoint(x, y);
+            return { tag: element?.tagName ?? 'none', className: element?.className?.toString() ?? 'no target' };
+        },
+        { x: resizeBounds.x + resizeBounds.width / 2, y: resizeBounds.y + resizeBounds.height / 2 },
+    );
+    expect(resizeTarget.className, JSON.stringify({ resizeBounds, rowBounds, resizeTarget })).toContain('track-height-resize-handle');
+    await page.mouse.move(resizeBounds.x + resizeBounds.width / 2, resizeBounds.y + resizeBounds.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(resizeBounds.x + resizeBounds.width / 2, resizeBounds.y + resizeBounds.height / 2 + 60, { steps: 6 });
+    await expect(firstRow).toHaveCSS('height', '320px');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(firstRow).toHaveCSS('height', '260px');
+
+    await resizeHandle.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(firstRow).toHaveCSS('height', '270px');
+
+    const after = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const tracks = project.getTracks();
+        return {
+            focusedTrackId: project.getProject().focusedTrackId,
+            selectedTrackIds: tracks.filter((track) => track.isSelected).map((track) => track.id),
+            tracks: tracks.map((track) => ({
+                id: track.id,
+                height: track.height,
+                samples: track.audioBuffer ? Array.from(track.audioBuffer.getChannelData(0)) : [],
+            })),
+        };
+    });
+    expect(after.focusedTrackId).toBe(setup.firstId);
+    expect(after.selectedTrackIds).toEqual([setup.firstId]);
+    expect(after.tracks).toEqual([
+        { id: setup.secondId, height: 260, samples: setup.secondSamples },
+        { id: setup.firstId, height: 270, samples: setup.firstSamples },
+    ]);
+
+    const heightBounds = await page.evaluate(async (trackId) => {
+        const project = await import('/src/ts/project.ts');
+        project.setTrackHeight(trackId, project.MIN_TRACK_HEIGHT - 1);
+        const minimum = project.getTracks().find((track) => track.id === trackId)?.height;
+        project.setTrackHeight(trackId, project.MAX_TRACK_HEIGHT + 1);
+        const maximum = project.getTracks().find((track) => track.id === trackId)?.height;
+        return { minimum, maximum };
+    }, setup.firstId);
+    expect(heightBounds).toEqual({ minimum: 220, maximum: 800 });
+    await expect(firstRow).toHaveCSS('height', '800px');
+});
+
+test('stereo channel height ratios remain independent per track', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const setup = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Independent Channel Heights');
+        const firstBuffer = state.audioCtx.createBuffer(2, 8, state.audioCtx.sampleRate);
+        firstBuffer.getChannelData(0).fill(0.25);
+        firstBuffer.getChannelData(1).fill(-0.25);
+        const first = project.addAudioTrack(firstBuffer, 'First Stereo');
+
+        const second = project.addTrack('Second Stereo');
+        const secondBuffer = state.audioCtx.createBuffer(2, 8, state.audioCtx.sampleRate);
+        secondBuffer.getChannelData(0).fill(-0.5);
+        secondBuffer.getChannelData(1).fill(0.5);
+        project.selectTrack(second.id);
+        project.addAudioTrack(secondBuffer, 'Second Stereo');
+        project.setTrackHeight(first.id, 260);
+        project.setTrackHeight(second.id, 260);
+        project.selectTrack(first.id);
+
+        return {
+            firstId: first.id,
+            secondId: second.id,
+            firstSamples: Array.from(firstBuffer.getChannelData(0)),
+            secondSamples: Array.from(secondBuffer.getChannelData(0)),
+        };
+    });
+
+    const dragDividerTo = async (trackId, ratioChange) => {
+        const row = page.locator(`[data-track-id="${trackId}"]`);
+        const canvas = row.locator('canvas');
+        await expect(canvas).toBeVisible();
+        const bounds = await canvas.boundingBox();
+        if (!bounds) throw new Error('Stereo waveform is not visible.');
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y + bounds.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + bounds.height * ratioChange, { steps: 6 });
+        await page.mouse.up();
+    };
+
+    await dragDividerTo(setup.firstId, 0.12);
+    await expect.poll(() => page.evaluate(async (id) => (await import('/src/ts/project.ts')).getTracks().find((track) => track.id === id)?.channelSplitRatio, setup.firstId)).toBeGreaterThan(0.6);
+
+    await page.getByRole('button', { name: 'Select Second Stereo from track controls' }).click();
+    await dragDividerTo(setup.secondId, -0.12);
+    await expect.poll(() => page.evaluate(async (id) => (await import('/src/ts/project.ts')).getTracks().find((track) => track.id === id)?.channelSplitRatio, setup.secondId)).toBeLessThan(0.4);
+
+    await page.getByRole('button', { name: 'Select First Stereo from track controls' }).click();
+    const ratios = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().map((track) => ({
+            id: track.id,
+            ratio: track.channelSplitRatio,
+            samples: Array.from(track.audioBuffer.getChannelData(0)),
+        }));
+    });
+
+    expect(ratios).toEqual([
+        { id: setup.firstId, ratio: expect.any(Number), samples: setup.firstSamples },
+        { id: setup.secondId, ratio: expect.any(Number), samples: setup.secondSamples },
+    ]);
+    expect(ratios[0].ratio).toBeGreaterThan(0.6);
+    expect(ratios[1].ratio).toBeLessThan(0.4);
 });
 
 test('additional import preserves, edits, and persists independent track audio', async ({ page, browser }) => {
