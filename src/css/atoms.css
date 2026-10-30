@@ -4,7 +4,7 @@
 }
 
 .logo-ring {
-    @apply absolute inset-0 animate-[spin_50s_linear_infinite] rounded-full border-2 border-dashed border-black dark:border-gray-600;
+    @apply absolute inset-0 rounded-full border-2 border-dashed border-black dark:border-gray-600;
 }
 
 .logo-inner {
@@ -21,13 +21,13 @@
 }
 
 .progress-bar {
-    @apply absolute top-0 right-0 bottom-0 border-[0.5] border-gray-700 bg-gray-200 transition-none duration-150 ease-out;
+    @apply absolute top-0 right-0 bottom-0 border-[0.5] border-gray-700 bg-gray-200;
 }
 
 /* src\components\atoms\ThemeToggler.tsx and src\components\atoms\ViewModeToggler.tsx */
 .theme-toggler-btn,
 .view-mode-toggler-btn {
-    @apply flex h-17 w-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-gray-400 bg-white px-3 pt-1 text-gray-800 shadow-sm transition-all hover:border-black hover:bg-gray-200;
+    @apply flex h-17 w-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-gray-400 bg-white px-3 pt-1 text-gray-800 shadow-sm hover:border-black hover:bg-gray-200;
 }
 
 .theme-toggler-icon-container {
@@ -52,7 +52,7 @@
 
 .theme-toggler-icon,
 .view-mode-toggler-icon {
-    @apply absolute inset-0 flex transform items-center justify-center transition-all duration-300;
+    @apply absolute inset-0 flex transform items-center justify-center;
 }
 
 .theme-toggler-icon-visible,
@@ -87,10 +87,6 @@
     background: var(--control-hover);
 }
 
-.theme-switching .daw-theme-toggle {
-    transition: none !important;
-}
-
 .daw-theme-toggle .theme-toggler-icon-container {
     @apply h-5 w-5;
 }
@@ -105,7 +101,7 @@
 
 /* src\components\atoms\TimeDisplay.tsx */
 .time-display-container {
-    @apply flex h-8 w-50 cursor-pointer items-center justify-between rounded-md border pr-2 pl-3 transition-colors;
+    @apply flex h-8 w-50 cursor-pointer items-center justify-between rounded-md border pr-2 pl-3;
     border-color: var(--border-strong);
     background: var(--time-field-surface);
     color: var(--time-field-text);
@@ -152,7 +148,7 @@
 }
 
 .stepper-btn {
-    @apply flex flex-1 cursor-pointer items-center justify-center transition-colors;
+    @apply flex flex-1 cursor-pointer items-center justify-center;
     color: var(--text-secondary);
 }
 
@@ -171,7 +167,7 @@
 
 /* src\components\atoms\dropdown\DropdownButton.tsx */
 .dropdown-btn {
-    @apply flex h-8 cursor-pointer items-center justify-between border pr-2 pl-4 transition-colors;
+    @apply flex h-8 cursor-pointer items-center justify-between border pr-2 pl-4;
     border-color: var(--border-strong);
     background: var(--control-surface);
     color: var(--text-primary);
@@ -212,7 +208,7 @@
 }
 
 .dropdown-menu-item {
-    @apply flex w-full cursor-pointer items-center py-2 pr-3 pl-[10px] text-left text-xs transition-colors duration-75;
+    @apply flex w-full cursor-pointer items-center py-2 pr-3 pl-[10px] text-left text-xs;
     color: var(--text-primary);
 }
 
@@ -231,7 +227,7 @@
 }
 
 .dropdown-menu-check {
-    @apply mr-[6px] h-3.5 w-3.5 shrink-0 transition-opacity duration-75;
+    @apply mr-[6px] h-3.5 w-3.5 shrink-0;
     color: var(--accent-color);
 }
 
@@ -274,7 +270,7 @@
 }
 
 .sub-dropdown-trigger {
-    @apply flex w-full cursor-pointer items-center justify-between border-0 bg-transparent px-3 py-[6px] text-left text-sm transition-colors duration-75;
+    @apply flex w-full cursor-pointer items-center justify-between border-0 bg-transparent px-3 py-[6px] text-left text-sm;
     color: var(--text-primary);
 }
 
@@ -312,7 +308,7 @@
 }
 
 .sub-dropdown-item {
-    @apply flex w-full cursor-pointer items-center px-3 py-[6px] text-left text-sm transition-colors duration-75;
+    @apply flex w-full cursor-pointer items-center px-3 py-[6px] text-left text-sm;
     color: var(--text-primary);
 }
 

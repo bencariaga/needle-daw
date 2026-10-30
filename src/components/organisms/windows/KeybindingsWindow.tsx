@@ -105,7 +105,7 @@ export default function KeybindingsWindow({ isOpen, onClose }: KeybindingsWindow
                 <div className="flex justify-end pt-2 border-t border-slate-800">
                     <button
                         onClick={onClose}
-                        className="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-xs font-semibold transition"
+                        className="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-xs font-semibold"
                     >
                         Got It
                     </button>

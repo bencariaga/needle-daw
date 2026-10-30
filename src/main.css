@@ -86,18 +86,6 @@
     }
 }
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
 .app-container {
     @apply relative flex min-h-screen flex-col overflow-hidden select-none;
     background: var(--app-chrome);
@@ -136,13 +124,6 @@ textarea:focus-visible {
     :root {
         --track-controls-width: 9.75rem;
     }
-}
-
-.theme-switching,
-.theme-switching *,
-.theme-switching *::before,
-.theme-switching *::after {
-    transition: none !important;
 }
 
 html:not(.dark) .main-page-container [class*='bg-slate-900'] {

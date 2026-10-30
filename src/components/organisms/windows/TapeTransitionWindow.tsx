@@ -137,7 +137,7 @@ export default function TapeTransitionWindow({ isOpen, onClose }: TapeTransition
                         <span className="font-bold text-sm tracking-wide text-white">Tape Stop / Tape Start (Varispeed)</span>
                         <div className="flex rounded bg-slate-900 p-0.5 border border-slate-700 text-xs">
                             <button
-                                className={`px-2.5 py-0.5 rounded font-semibold transition-colors ${
+                                className={`px-2.5 py-0.5 rounded font-semibold ${
                                     settings.type === 'stop' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
                                 }`}
                                 onClick={() => updateTapeSettings({ type: 'stop' })}
@@ -145,7 +145,7 @@ export default function TapeTransitionWindow({ isOpen, onClose }: TapeTransition
                                 Tape Stop
                             </button>
                             <button
-                                className={`px-2.5 py-0.5 rounded font-semibold transition-colors ${
+                                className={`px-2.5 py-0.5 rounded font-semibold ${
                                     settings.type === 'start' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
                                 }`}
                                 onClick={() => updateTapeSettings({ type: 'start' })}
@@ -274,7 +274,7 @@ export default function TapeTransitionWindow({ isOpen, onClose }: TapeTransition
                     <div className="flex items-center gap-2">
                         <button
                             onClick={() => handleTriggerRealtime(settings.type)}
-                            className="px-3.5 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 font-medium transition-colors"
+                            className="px-3.5 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 font-medium"
                         >
                             Preview Real-Time
                         </button>
@@ -283,7 +283,7 @@ export default function TapeTransitionWindow({ isOpen, onClose }: TapeTransition
                     <div className="flex items-center gap-2">
                         <button
                             onClick={() => handleApplyRender(settings.type)}
-                            className={`px-4 py-1.5 rounded text-white font-bold border shadow-sm transition-colors ${
+                            className={`px-4 py-1.5 rounded text-white font-bold border shadow-sm ${
                                 settings.type === 'stop'
                                     ? 'bg-cyan-600 hover:bg-cyan-500 border-cyan-400'
                                     : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400'

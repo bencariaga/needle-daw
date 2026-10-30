@@ -400,7 +400,7 @@ export default function TimeWarpWindow({ isOpen, onClose }: TimeWarpWindowProps)
                                 <button
                                     key={pt.id}
                                     onClick={() => setSelectedPointId(pt.id)}
-                                    className={`px-2 py-0.5 rounded font-medium text-xs border transition-colors ${
+                                    className={`px-2 py-0.5 rounded font-medium text-xs border ${
                                         isSelected
                                             ? 'bg-amber-600 text-white border-amber-400'
                                             : 'bg-slate-700 text-slate-200 border-slate-600 hover:bg-slate-600'

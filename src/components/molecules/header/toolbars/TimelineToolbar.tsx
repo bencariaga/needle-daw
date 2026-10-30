@@ -143,7 +143,7 @@ interface CheckItemProps {
 function CheckItem({ label, checked, onClick }: CheckItemProps) {
     return (
         <button className="timeline-dropdown-item" onClick={onClick}>
-            <Icon icon={checkIcon} className={`timeline-dropdown-check transition-opacity duration-75 ${checked ? 'opacity-100' : 'opacity-0'}`} />
+            <Icon icon={checkIcon} className={`timeline-dropdown-check ${checked ? 'opacity-100' : 'opacity-0'}`} />
             {label}
         </button>
     );

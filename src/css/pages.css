@@ -1,15 +1,11 @@
 /* src\components\pages\LoadingPage.tsx */
 .loader-container {
-    @apply fixed inset-0 z-50 flex flex-col items-center justify-center bg-cover bg-center font-sans transition-all duration-700 select-none;
+    @apply fixed inset-0 z-50 flex flex-col items-center justify-center bg-cover bg-center font-sans select-none;
     background-image: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0)), url('/vaporwave-morning.png');
     background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
     background-attachment: fixed;
-    transition:
-        all 0.7s cubic-bezier(0.4, 0, 0.2, 1),
-        width 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-        height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .loader-container-fadeout {
@@ -26,9 +22,6 @@
 
 .loader-card {
     @apply relative mx-4 flex w-full max-w-lg flex-col items-center overflow-hidden rounded-[32px] border-2 border-gray-400 bg-gray-200 px-10 py-14 text-center shadow-[0_32px_64px_-10px_rgba(0,0,0,0.14)] dark:border-gray-600 dark:bg-gray-800 dark:shadow-[0_40px_80px_-12px_rgba(0,0,0,0.85)];
-    transition:
-        width 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-        height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .loader-blur {
@@ -48,7 +41,7 @@
 }
 
 .status-spinner {
-    @apply animate-spin text-lg text-gray-500 dark:text-white;
+    @apply text-lg text-gray-500 dark:text-white;
 }
 
 /* src\components\pages\MainPage.tsx */

@@ -430,7 +430,7 @@ export default function DawMain() {
             ))}
 
             <div className="flex items-center px-2 py-1">
-                <button title="Add Audio Track" onClick={() => addTrack()} className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-600 bg-slate-700/80 px-3 py-1 text-xs text-slate-200 transition hover:bg-slate-600 hover:text-white">
+                <button title="Add Audio Track" onClick={() => addTrack()} className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-600 bg-slate-700/80 px-3 py-1 text-xs text-slate-200 hover:bg-slate-600 hover:text-white">
                     <Icon icon={plusIcon} className="text-sm" />
                     <span>Add Track</span>
                 </button>

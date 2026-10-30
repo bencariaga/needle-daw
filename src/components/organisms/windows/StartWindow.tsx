@@ -51,7 +51,7 @@ export default function StartWindow({ isOpen, onClose }: StartWindowProps) {
                 <div className="grid grid-cols-2 gap-3">
                     <button
                         onClick={handleNew}
-                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg transition text-left group"
+                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg text-left group"
                     >
                         <div className="text-cyan-400 font-semibold text-sm mb-1 group-hover:text-cyan-300">
                             + New Project
@@ -62,7 +62,7 @@ export default function StartWindow({ isOpen, onClose }: StartWindowProps) {
 
                     <button
                         onClick={handleOpen}
-                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg transition text-left group"
+                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg text-left group"
                     >
                         <div className="text-cyan-400 font-semibold text-sm mb-1 group-hover:text-cyan-300">
                             📂 Open Project
@@ -73,7 +73,7 @@ export default function StartWindow({ isOpen, onClose }: StartWindowProps) {
 
                     <button
                         onClick={handleImport}
-                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg transition text-left group"
+                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg text-left group"
                     >
                         <div className="text-emerald-400 font-semibold text-sm mb-1 group-hover:text-emerald-300">
                             📥 Import Audio
@@ -84,7 +84,7 @@ export default function StartWindow({ isOpen, onClose }: StartWindowProps) {
 
                     <button
                         onClick={handleLoadDemo}
-                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg transition text-left group"
+                        className="flex flex-col items-start p-4 bg-slate-800/80 hover:bg-slate-750 hover:border-cyan-500/60 border border-slate-700 rounded-lg text-left group"
                     >
                         <div className="text-amber-400 font-semibold text-sm mb-1 group-hover:text-amber-300">
                             🎵 Load Demo Audio

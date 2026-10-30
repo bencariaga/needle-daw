@@ -86,7 +86,7 @@ export default function TransportToolbar() {
         [stopIcon, 'Stop', playbackStatus === 'stopped' && !isRecording ? 'text-red-500' : 'text-gray-700'],
         [skipBackwardIcon, 'Skip to Start', 'text-gray-700'],
         [skipForwardIcon, 'Skip to End', 'text-gray-700'],
-        [recordIcon, 'Record', isRecording ? 'text-red-500 animate-pulse' : 'text-red-700'],
+        [recordIcon, 'Record', isRecording ? 'text-red-500' : 'text-red-700'],
         [repeatIcon, 'Loop', isLooping ? 'text-indigo-600 font-bold' : 'text-gray-400'],
     ] as [IconifyIcon, string, string][];
 
@@ -96,7 +96,7 @@ export default function TransportToolbar() {
                 const isButtonActive = (title === 'Loop' && isLooping) || (title === 'Record' && isRecording) || (title === 'Play' && playbackStatus === 'playing' && !isRecording) || (title === 'Pause' && playbackStatus === 'paused');
 
                 return (
-                    <button key={index} title={title} aria-pressed={isButtonActive} onClick={() => handleAction(title)} className={`transport-btn cursor-pointer transition ${isButtonActive ? 'bg-black/10 shadow-inner dark:bg-white/10' : 'hover:bg-black/5 dark:hover:bg-white/5'}`}>
+                    <button key={index} title={title} aria-pressed={isButtonActive} onClick={() => handleAction(title)} className={`transport-btn cursor-pointer ${isButtonActive ? 'bg-black/10 shadow-inner dark:bg-white/10' : 'hover:bg-black/5 dark:hover:bg-white/5'}`}>
                         <Icon icon={icon} className={iconClass(icon, colorClass)} />
                     </button>
                 );

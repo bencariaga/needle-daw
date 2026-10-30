@@ -45,7 +45,7 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
                     <span>© 2026 Needle DAW Team</span>
                     <button
                         onClick={onClose}
-                        className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-medium transition"
+                        className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-medium"
                     >
                         Close
                     </button>

@@ -476,7 +476,7 @@ export default function EqualizerWindow({ isOpen, onClose }: EqualizerWindowProp
                                 <button
                                     key={band.id}
                                     onClick={() => setSelectedBandId(band.id)}
-                                    className={`px-2.5 py-1 rounded font-medium text-xs border transition-colors ${
+                                    className={`px-2.5 py-1 rounded font-medium text-xs border ${
                                         isSelected
                                             ? 'bg-sky-600 text-white border-sky-400 shadow-sm'
                                             : band.enabled

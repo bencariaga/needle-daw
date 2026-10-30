@@ -35,7 +35,7 @@ export default function BaseWindow({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
             onClick={(e) => {
                 if (e.target === e.currentTarget) {
                     onClose();
@@ -55,7 +55,7 @@ export default function BaseWindow({
                     <button
                         onClick={onClose}
                         title="Close (Esc)"
-                        className="w-7 h-7 flex items-center justify-center rounded text-slate-400 hover:text-white hover:bg-slate-700 transition text-base font-bold leading-none"
+                        className="w-7 h-7 flex items-center justify-center rounded text-slate-400 hover:text-white hover:bg-slate-700 text-base font-bold leading-none"
                     >
                         ✕
                     </button>

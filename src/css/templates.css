@@ -24,7 +24,7 @@
 .header-tool-btn,
 .sharing-effects-btn,
 .transport-btn {
-    @apply cursor-pointer border transition-colors;
+    @apply cursor-pointer border;
     border-color: var(--border-strong);
     background: var(--control-surface);
     color: var(--text-primary);
@@ -61,7 +61,7 @@
 
 .track-header-icon-btn,
 .track-slider-icon-btn {
-    @apply cursor-pointer text-center font-bold transition-colors;
+    @apply cursor-pointer text-center font-bold;
     color: var(--text-secondary);
 }
 
@@ -72,7 +72,7 @@
 
 .track-state-btn,
 .track-view-btn {
-    @apply min-h-7 cursor-pointer rounded border px-2 py-[2px] text-center text-[10px] font-semibold transition-colors;
+    @apply min-h-7 cursor-pointer rounded border px-2 py-[2px] text-center text-[10px] font-semibold;
     border-color: var(--border-strong);
     background: var(--control-surface);
     color: var(--text-primary);
