@@ -11,14 +11,28 @@ export let audioSources: AudioBufferSourceNode[] = [];
 export let gainNode: GainNode | null = null;
 export let pannerNode: StereoPannerNode | null = null;
 
-// Undo/Redo history (AudioBuffer and timeline snapshots)
-export interface HistoryEntry {
-    buffer: AudioBuffer;
+// Undo/Redo history (audio edits and project track-state changes)
+export interface AudioBufferHistoryEntry {
+    kind: 'audio-buffer';
+    trackId: string;
+    buffer: AudioBuffer | null;
+    mediaId?: string;
     selectionStart: number;
     selectionEnd: number;
     pauseTime: number;
     trackStartOffset: number;
 }
+
+export interface TrackStructureHistoryEntry {
+    kind: 'track-structure';
+    undo: () => void;
+    redo: () => void;
+    mergeKey?: string;
+    lastUpdatedAt: number;
+    refreshAfter?: () => void;
+}
+
+export type HistoryEntry = AudioBufferHistoryEntry | TrackStructureHistoryEntry;
 export let undoHistory: HistoryEntry[] = [];
 export let redoHistory: HistoryEntry[] = [];
 

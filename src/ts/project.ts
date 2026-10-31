@@ -126,7 +126,84 @@ let currentProject: ProjectModel = (() => {
 })();
 
 let trackSelectionAnchorId: string | null = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
-const trackHistory = new Map<string, { undo: state.HistoryEntry[]; redo: state.HistoryEntry[] }>();
+
+interface TrackStructureSnapshot {
+    project: ProjectModel;
+    trackReferences: Map<string, TrackModel>;
+    trackSelectionAnchorId: string | null;
+    selectionStart: number;
+    selectionEnd: number;
+    pauseTime: number;
+}
+
+function cloneTrack(track: TrackModel): TrackModel {
+    return { ...track };
+}
+
+function captureTrackStructureSnapshot(): TrackStructureSnapshot {
+    return {
+        project: {
+            ...currentProject,
+            timeSignature: [...currentProject.timeSignature],
+            tracks: currentProject.tracks.map(cloneTrack),
+        },
+        trackReferences: new Map(currentProject.tracks.map((track) => [track.id, track])),
+        trackSelectionAnchorId,
+        selectionStart: state.selectionStart,
+        selectionEnd: state.selectionEnd,
+        pauseTime: state.pauseTime,
+    };
+}
+
+function restoreTrackStructureSnapshot(snapshot: TrackStructureSnapshot): void {
+    stopPlaybackForTrackMutation();
+    const currentTracks = new Map(currentProject.tracks.map((track) => [track.id, track]));
+    const restoredTracks = snapshot.project.tracks.map((savedTrack) => {
+        const track = snapshot.trackReferences.get(savedTrack.id) ?? currentTracks.get(savedTrack.id) ?? cloneTrack(savedTrack);
+        Object.assign(track, savedTrack);
+        return track;
+    });
+    currentProject = {
+        ...snapshot.project,
+        timeSignature: [...snapshot.project.timeSignature],
+        tracks: restoredTracks,
+    };
+    trackSelectionAnchorId = snapshot.trackSelectionAnchorId;
+
+    const focusedTrack = getFocusedTrack();
+    state.setAudioBuffer(focusedTrack?.audioBuffer ?? null);
+    state.setTrackStartOffset(focusedTrack?.startOffset ?? 0);
+    state.setChannelSplitRatio(focusedTrack?.channelSplitRatio ?? 0.5);
+    syncFocusedTrackAudioControls(focusedTrack);
+    state.setSelectionStart(snapshot.selectionStart);
+    state.setSelectionEnd(snapshot.selectionEnd);
+    state.setPauseTime(snapshot.pauseTime);
+    notifyProjectChanged();
+}
+
+function recordTrackStructureChange(before: TrackStructureSnapshot, mergeKey?: string): void {
+    const now = Date.now();
+    const lastEntry = state.undoHistory[state.undoHistory.length - 1];
+    if (mergeKey && lastEntry?.kind === 'track-structure' && lastEntry.mergeKey === mergeKey && now - lastEntry.lastUpdatedAt < 750) {
+        lastEntry.refreshAfter?.();
+        lastEntry.lastUpdatedAt = now;
+    } else {
+        let after = captureTrackStructureSnapshot();
+        const entry: state.TrackStructureHistoryEntry = {
+            kind: 'track-structure',
+            undo: () => restoreTrackStructureSnapshot(before),
+            redo: () => restoreTrackStructureSnapshot(after),
+            mergeKey,
+            lastUpdatedAt: now,
+            refreshAfter: () => {
+                after = captureTrackStructureSnapshot();
+            },
+        };
+        state.setUndoHistory([...state.undoHistory, entry].slice(-50));
+    }
+    state.setRedoHistory([]);
+    window.dispatchEvent(new CustomEvent('waveform-update'));
+}
 
 function persistProject(): void {
     try {
@@ -175,7 +252,48 @@ export function getFocusedTrack(): TrackModel | undefined {
     return currentProject.tracks.find((track) => track.id === currentProject.focusedTrackId);
 }
 
+export function captureTrackAudioHistory(trackId: string): state.AudioBufferHistoryEntry | null {
+    const track = currentProject.tracks.find((candidate) => candidate.id === trackId);
+    if (!track) return null;
+    return {
+        kind: 'audio-buffer',
+        trackId,
+        buffer: track.audioBuffer ?? null,
+        mediaId: track.mediaId,
+        selectionStart: state.selectionStart,
+        selectionEnd: state.selectionEnd,
+        pauseTime: state.pauseTime,
+        trackStartOffset: track.startOffset,
+    };
+}
+
+export function restoreTrackAudioHistory(entry: state.AudioBufferHistoryEntry): boolean {
+    const track = currentProject.tracks.find((candidate) => candidate.id === entry.trackId);
+    if (!track) {
+        state.setStatusRightText('Unable to restore audio history because its track no longer exists.');
+        return false;
+    }
+
+    track.audioBuffer = entry.buffer;
+    if (entry.mediaId) track.mediaId = entry.mediaId;
+    else delete track.mediaId;
+    track.startOffset = entry.trackStartOffset;
+    state.setSelectionStart(entry.selectionStart);
+    state.setSelectionEnd(entry.selectionEnd);
+    state.setPauseTime(entry.pauseTime);
+
+    if (currentProject.focusedTrackId === track.id) {
+        state.setTrackStartOffset(entry.trackStartOffset);
+        state.setAudioBuffer(entry.buffer);
+        if (entry.mediaId) track.mediaId = entry.mediaId;
+        else delete track.mediaId;
+    }
+    notifyProjectChanged();
+    return true;
+}
+
 export function addTrack(name?: string): TrackModel {
+    const before = captureTrackStructureSnapshot();
     const trackNumber = currentProject.tracks.length + 1;
     const id = createTrackId();
     const newTrack: TrackModel = {
@@ -192,12 +310,14 @@ export function addTrack(name?: string): TrackModel {
         startOffset: 0,
     };
     currentProject.tracks.push(newTrack);
+    recordTrackStructureChange(before);
     notifyProjectChanged();
     return newTrack;
 }
 
 export function addAudioTrack(audioBuffer: AudioBuffer, name: string): TrackModel {
     stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
     const displayName = name.replace(/\.[^.]+$/, '').trim();
     const selectedTrack = getSelectedTrack();
     if (selectedTrack && !selectedTrack.audioBuffer) {
@@ -205,14 +325,31 @@ export function addAudioTrack(audioBuffer: AudioBuffer, name: string): TrackMode
         selectedTrack.name = displayName || selectedTrack.name;
         selectedTrack.mediaId = `media-${selectedTrack.id}`;
         state.setAudioBuffer(audioBuffer);
+        recordTrackStructureChange(before);
         notifyProjectChanged();
         return selectedTrack;
     }
 
-    const track = addTrack(displayName || undefined);
+    const trackNumber = currentProject.tracks.length + 1;
+    const id = createTrackId();
+    const track: TrackModel = {
+        id,
+        name: displayName || `Audio Track ${trackNumber}`,
+        gainDb: 0,
+        pan: 0,
+        muted: false,
+        soloed: false,
+        collapsed: false,
+        height: DEFAULT_TRACK_HEIGHT,
+        channelSplitRatio: 0.5,
+        isSelected: false,
+        startOffset: 0,
+    };
+    currentProject.tracks.push(track);
     track.audioBuffer = audioBuffer;
     track.mediaId = `media-${track.id}`;
     selectTrack(track.id);
+    recordTrackStructureChange(before);
     return track;
 }
 
@@ -228,35 +365,33 @@ export function removeTrack(id: string): void {
     if (currentProject.tracks.length <= 1) {
         return;
     }
-    stopPlaybackForTrackMutation();
     const removedIndex = currentProject.tracks.findIndex((track) => track.id === id);
     if (removedIndex < 0) return;
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
     const wasFocused = currentProject.focusedTrackId === id;
-    const wasAnchor = trackSelectionAnchorId === id;
     currentProject.tracks = currentProject.tracks.filter((t) => t.id !== id);
     if (wasFocused) {
         const nextFocused = currentProject.tracks[Math.min(removedIndex, currentProject.tracks.length - 1)]!;
         focusTrack(nextFocused.id);
     }
-    trackHistory.delete(id);
-    if (wasAnchor) {
+    if (trackSelectionAnchorId === id) {
         trackSelectionAnchorId = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
     }
     if (!currentProject.tracks.some((track) => track.isSelected) && currentProject.focusedTrackId) {
         const focusedTrack = currentProject.tracks.find((track) => track.id === currentProject.focusedTrackId);
         if (focusedTrack) focusedTrack.isSelected = true;
     }
+    recordTrackStructureChange(before);
     notifyProjectChanged();
 }
 
 export function duplicateTrack(id: string): TrackModel | undefined {
     const index = currentProject.tracks.findIndex((track) => track.id === id);
     if (index < 0) return undefined;
+    const before = captureTrackStructureSnapshot();
     const source = currentProject.tracks[index]!;
-    let duplicateId: string;
-    do {
-        duplicateId = `track-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    } while (currentProject.tracks.some((track) => track.id === duplicateId));
+    const duplicateId = createTrackId();
 
     const duplicate: TrackModel = {
         ...source,
@@ -267,6 +402,7 @@ export function duplicateTrack(id: string): TrackModel | undefined {
     };
     currentProject.tracks.splice(index + 1, 0, duplicate);
     selectTrack(duplicate.id);
+    recordTrackStructureChange(before);
     return duplicate;
 }
 
@@ -275,8 +411,10 @@ export function moveTrack(id: string, destinationIndex: number): void {
     if (currentIndex < 0 || !Number.isInteger(destinationIndex)) return;
     const targetIndex = Math.max(0, Math.min(destinationIndex, currentProject.tracks.length - 1));
     if (currentIndex === targetIndex) return;
+    const before = captureTrackStructureSnapshot();
     const [track] = currentProject.tracks.splice(currentIndex, 1);
     currentProject.tracks.splice(targetIndex, 0, track!);
+    recordTrackStructureChange(before);
     notifyProjectChanged();
 }
 
@@ -298,18 +436,10 @@ export function moveTrackToBottom(id: string): void {
     moveTrack(id, currentProject.tracks.length - 1);
 }
 
-function clearTrackAudioHistory(...trackIds: string[]): void {
-    for (const id of trackIds) trackHistory.delete(id);
-    if (trackIds.includes(currentProject.focusedTrackId ?? '')) {
-        state.setUndoHistory([]);
-        state.setRedoHistory([]);
-    }
-}
-
-function syncFocusedTrackAudioControls(track: TrackModel): void {
-    state.setTrackGainDb(track.gainDb);
-    state.setTrackPan(track.pan);
-    state.applyMute(track.muted);
+function syncFocusedTrackAudioControls(track?: TrackModel): void {
+    state.setTrackGainDb(track?.gainDb ?? 0);
+    state.setTrackPan(track?.pan ?? 0);
+    state.applyMute(track?.muted ?? false);
     state.setIsSoloed(currentProject.tracks.some((candidate) => candidate.soloed));
 }
 
@@ -351,6 +481,7 @@ function splitStereoTrack(id: string, keepStereoPanning: boolean): boolean {
     };
 
     stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
     focusTrack(id);
     state.setTrackStartOffset(track.startOffset);
     track.name = `${track.name} Left`;
@@ -358,9 +489,9 @@ function splitStereoTrack(id: string, keepStereoPanning: boolean): boolean {
     track.channelSplitRatio = 0.5;
     track.audioBuffer = leftBuffer;
     currentProject.tracks.splice(index + 1, 0, rightTrack);
-    clearTrackAudioHistory(id, rightId);
     state.setAudioBuffer(leftBuffer);
     syncFocusedTrackAudioControls(track);
+    recordTrackStructureChange(before);
     notifyProjectChanged();
     return true;
 }
@@ -438,6 +569,7 @@ export function makeStereoTrack(id: string): boolean {
     stereoBuffer.getChannelData(1).set(second.audioBuffer.getChannelData(0), layout.secondOffset);
 
     stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
     focusTrack(id);
     first.audioBuffer = stereoBuffer;
     first.startOffset = layout.startOffset;
@@ -446,10 +578,10 @@ export function makeStereoTrack(id: string): boolean {
     first.isSelected ||= second.isSelected;
     if (trackSelectionAnchorId === second.id) trackSelectionAnchorId = id;
     currentProject.tracks.splice(index + 1, 1);
-    clearTrackAudioHistory(id, second.id);
     state.setAudioBuffer(stereoBuffer);
     state.setTrackStartOffset(first.startOffset);
     syncFocusedTrackAudioControls(first);
+    recordTrackStructureChange(before);
     notifyProjectChanged();
     return true;
 }
@@ -469,7 +601,9 @@ export function swapStereoChannels(id: string): boolean {
     state.setTrackStartOffset(track.startOffset);
     const previousBuffer = track.audioBuffer;
     if (!previousBuffer) return false;
-    const historyEntry: state.HistoryEntry = {
+    const historyEntry: state.AudioBufferHistoryEntry = {
+        kind: 'audio-buffer',
+        trackId: id,
         buffer: previousBuffer,
         selectionStart: state.selectionStart,
         selectionEnd: state.selectionEnd,
@@ -514,39 +648,32 @@ export function setTrackChannelSplitRatio(id: string, ratio: number): void {
 export function toggleTrackCollapsed(id: string): void {
     const track = currentProject.tracks.find((candidate) => candidate.id === id);
     if (!track) return;
+    const before = captureTrackStructureSnapshot();
     track.collapsed = !track.collapsed;
+    recordTrackStructureChange(before);
     notifyProjectChanged();
 }
 
 export function renameTrack(id: string, newName: string): void {
     const track = currentProject.tracks.find((t) => t.id === id);
-    if (track) {
-        track.name = newName.trim() || track.name;
-        notifyProjectChanged();
-    }
+    const trimmedName = newName.trim();
+    if (!track || !trimmedName || track.name === trimmedName) return;
+    const before = captureTrackStructureSnapshot();
+    track.name = trimmedName;
+    recordTrackStructureChange(before);
+    notifyProjectChanged();
 }
 
 export function focusTrack(id: string): void {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (!track) return;
-    const previousId = currentProject.focusedTrackId;
-    if (previousId === id) {
-        return;
-    }
-    if (previousId) {
-        trackHistory.set(previousId, { undo: [...state.undoHistory], redo: [...state.redoHistory] });
-    }
+    if (currentProject.focusedTrackId === id) return;
     currentProject.focusedTrackId = id;
     currentProject.selectedTrackId = id;
     state.setAudioBuffer(track.audioBuffer ?? null);
     state.setTrackStartOffset(track.startOffset);
     state.setChannelSplitRatio(track.channelSplitRatio ?? 0.5);
-    const history = trackHistory.get(id);
-    state.setUndoHistory(history?.undo ?? []);
-    state.setRedoHistory(history?.redo ?? []);
-    state.setTrackGainDb(track.gainDb);
-    state.setTrackPan(track.pan);
-    state.applyMute(track.muted);
+    syncFocusedTrackAudioControls(track);
     notifyProjectChanged();
 }
 
@@ -586,54 +713,50 @@ export function selectTrackRange(id: string): void {
 
 export function setTrackGain(id: string, gainDb: number): void {
     const track = currentProject.tracks.find((t) => t.id === id);
-    if (track) {
-        stopPlaybackForTrackMutation();
-        track.gainDb = gainDb;
-        if (id === currentProject.selectedTrackId || id === currentProject.tracks[0]?.id) {
-            state.setTrackGainDb(gainDb);
-        }
-        notifyProjectChanged();
-    }
+    if (!track || !finiteNumber(gainDb) || track.gainDb === gainDb) return;
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
+    track.gainDb = gainDb;
+    if (id === currentProject.focusedTrackId) state.setTrackGainDb(gainDb);
+    recordTrackStructureChange(before, `gain:${id}`);
+    notifyProjectChanged();
 }
 
 export function setTrackPan(id: string, pan: number): void {
     const track = currentProject.tracks.find((t) => t.id === id);
-    if (track) {
-        stopPlaybackForTrackMutation();
-        track.pan = Math.max(-1, Math.min(1, pan));
-        if (id === currentProject.selectedTrackId || id === currentProject.tracks[0]?.id) {
-            state.setTrackPan(pan);
-        }
-        notifyProjectChanged();
-    }
+    if (!track || !finiteNumber(pan)) return;
+    const boundedPan = Math.max(-1, Math.min(1, pan));
+    if (track.pan === boundedPan) return;
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
+    track.pan = boundedPan;
+    if (id === currentProject.focusedTrackId) state.setTrackPan(boundedPan);
+    recordTrackStructureChange(before, `pan:${id}`);
+    notifyProjectChanged();
 }
 
 export function toggleTrackMute(id: string): boolean {
     const track = currentProject.tracks.find((t) => t.id === id);
-    if (track) {
-        stopPlaybackForTrackMutation();
-        track.muted = !track.muted;
-        if (id === currentProject.selectedTrackId || id === currentProject.tracks[0]?.id) {
-            state.applyMute(track.muted);
-        }
-        notifyProjectChanged();
-        return track.muted;
-    }
-    return false;
+    if (!track) return false;
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
+    track.muted = !track.muted;
+    if (id === currentProject.focusedTrackId) state.applyMute(track.muted);
+    recordTrackStructureChange(before);
+    notifyProjectChanged();
+    return track.muted;
 }
 
 export function toggleTrackSolo(id: string): boolean {
     const track = currentProject.tracks.find((t) => t.id === id);
-    if (track) {
-        stopPlaybackForTrackMutation();
-        track.soloed = !track.soloed;
-        // Solo logic: check if any track is soloed
-        const anySolo = currentProject.tracks.some((t) => t.soloed);
-        state.setIsSoloed(anySolo);
-        notifyProjectChanged();
-        return track.soloed;
-    }
-    return false;
+    if (!track) return false;
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
+    track.soloed = !track.soloed;
+    state.setIsSoloed(currentProject.tracks.some((candidate) => candidate.soloed));
+    recordTrackStructureChange(before);
+    notifyProjectChanged();
+    return track.soloed;
 }
 
 export function updateTrackProperties(id: string, updates: Partial<Omit<TrackModel, 'id'>>): void {
@@ -646,6 +769,12 @@ export function updateTrackProperties(id: string, updates: Partial<Omit<TrackMod
             stopPlaybackForTrackMutation();
         }
         Object.assign(track, updates);
+        if (currentProject.focusedTrackId === id) {
+            if ('audioBuffer' in updates) state.setAudioBuffer(track.audioBuffer ?? null);
+            if ('startOffset' in updates) state.setTrackStartOffset(track.startOffset);
+            if ('channelSplitRatio' in updates) state.setChannelSplitRatio(track.channelSplitRatio ?? 0.5);
+            syncFocusedTrackAudioControls(track);
+        }
         notifyProjectChanged();
     }
 }
@@ -666,11 +795,12 @@ export function newProject(title = 'Untitled Project'): void {
     currentProject = createDefaultProject();
     trackSelectionAnchorId = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
     currentProject.title = title;
-    trackHistory.clear();
     state.setAudioBuffer(null);
+    state.setTrackStartOffset(0);
+    state.setChannelSplitRatio(0.5);
+    syncFocusedTrackAudioControls(getFocusedTrack());
     state.setUndoHistory([]);
     state.setRedoHistory([]);
-    state.setTrackStartOffset(0);
     state.setPauseTime(0);
     state.setPlaybackStatus('stopped');
     state.setSelectionStart(0);
@@ -1017,10 +1147,11 @@ export function openProjectFile(): void {
             if (state.isPlaying || state.isFadingOut) stop(true);
             currentProject = decoded.project;
             trackSelectionAnchorId = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
-            trackHistory.clear();
             const selectedTrack = getSelectedTrack();
             state.setAudioBuffer(selectedTrack?.audioBuffer ?? null);
             state.setTrackStartOffset(selectedTrack?.audioBuffer ? selectedTrack.startOffset : 0);
+            state.setChannelSplitRatio(selectedTrack?.channelSplitRatio ?? 0.5);
+            syncFocusedTrackAudioControls(selectedTrack);
             state.setPauseTime(0);
             state.setPlaybackStatus('stopped');
             state.setSelectionStart(0);
@@ -1070,12 +1201,12 @@ export function mixdownProject(): AudioBuffer | null {
         if (!isAudible) continue;
 
         const linearGain = Math.pow(10, track.gainDb / 20);
-        const panAngle = (track.pan + 1) * (Math.PI / 4);
-        const gainL = Math.cos(panAngle) * linearGain;
-        const gainR = Math.sin(panAngle) * linearGain;
+        const monoPanAngle = (track.pan + 1) * (Math.PI / 4);
+        const stereoPanAngle = (track.pan <= 0 ? track.pan + 1 : track.pan) * (Math.PI / 2);
         const buffer = track.audioBuffer!;
+        const isMono = buffer.numberOfChannels === 1;
         const sourceL = buffer.getChannelData(0);
-        const sourceR = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : sourceL;
+        const sourceR = isMono ? sourceL : buffer.getChannelData(1);
         const firstOutputFrame = Math.ceil(track.startOffset * sampleRate);
         const lastOutputFrame = Math.min(totalSamples, Math.ceil((track.startOffset + buffer.duration) * sampleRate));
 
@@ -1086,8 +1217,16 @@ export function mixdownProject(): AudioBuffer | null {
             const nextIndex = Math.min(sourceIndex + 1, buffer.length - 1);
             const left = sourceL[sourceIndex]! + fraction * (sourceL[nextIndex]! - sourceL[sourceIndex]!);
             const right = sourceR[sourceIndex]! + fraction * (sourceR[nextIndex]! - sourceR[sourceIndex]!);
-            masterL[frame] += left * gainL;
-            masterR[frame] += right * gainR;
+            if (isMono) {
+                masterL[frame] += left * Math.cos(monoPanAngle) * linearGain;
+                masterR[frame] += left * Math.sin(monoPanAngle) * linearGain;
+            } else if (track.pan <= 0) {
+                masterL[frame] += (left + right * Math.cos(stereoPanAngle)) * linearGain;
+                masterR[frame] += right * Math.sin(stereoPanAngle) * linearGain;
+            } else {
+                masterL[frame] += left * Math.cos(stereoPanAngle) * linearGain;
+                masterR[frame] += (right + left * Math.sin(stereoPanAngle)) * linearGain;
+            }
         }
     }
 

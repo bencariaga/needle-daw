@@ -75,6 +75,7 @@ test('track heights and stereo channel proportions survive a project round trip'
         project.setTrackChannelSplitRatio(first.id, 0.68);
         project.setTrackHeight(second.id, 280);
         project.setTrackChannelSplitRatio(second.id, 0.32);
+        project.updateTrackProperties(second.id, { gainDb: -7, pan: 0.25, muted: true, soloed: true });
 
         return {
             firstId: first.id,
@@ -110,6 +111,18 @@ test('track heights and stereo channel proportions survive a project round trip'
             samples: track.audioBuffer ? Array.from(track.audioBuffer.getChannelData(0)) : [],
         }));
     });
+
+    const activeControls = await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            channelSplitRatio: state.channelSplitRatio,
+            gainDb: state.trackGainDb,
+            pan: state.trackPan,
+            muted: state.isMuted,
+            soloed: state.isSoloed,
+        };
+    });
+    expect(activeControls).toEqual({ channelSplitRatio: 0.32, gainDb: -7, pan: 0.25, muted: true, soloed: true });
 
     expect(restored).toEqual([
         { id: setup.firstId, height: 420, channelSplitRatio: 0.68, channels: 2, samples: setup.firstSamples },

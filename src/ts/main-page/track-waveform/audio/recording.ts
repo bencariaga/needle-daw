@@ -12,7 +12,7 @@
 import { stop as stopPlayback } from '@/ts/main-page/track-waveform/audio/playback';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import { resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
-import { getProject } from '@/ts/project';
+import { captureTrackAudioHistory, getProject } from '@/ts/project';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 let mediaStream: MediaStream | null = null;
@@ -141,18 +141,12 @@ export function stopRecording(): AudioBuffer | null {
         offset += recordedLeftChunks[i].length;
     }
 
-    // Save previous buffer to undo history if exists
-    if (state.audioBuffer) {
-        state.setUndoHistory([
-            ...state.undoHistory,
-            {
-                buffer: state.audioBuffer,
-                selectionStart: state.selectionStart,
-                selectionEnd: state.selectionEnd,
-                pauseTime: state.pauseTime,
-                trackStartOffset: state.trackStartOffset,
-            },
-        ]);
+    // Record the previous buffer, including an empty track, so the first take is reversible.
+    const trackId = getProject().focusedTrackId;
+    const historyEntry = trackId ? captureTrackAudioHistory(trackId) : null;
+    if (historyEntry) {
+        state.setUndoHistory([...state.undoHistory, historyEntry].slice(-50));
+        state.setRedoHistory([]);
     }
 
     state.setAudioBuffer(newBuffer);

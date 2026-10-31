@@ -811,6 +811,65 @@ test('creating a project is blocked during recording without losing the active t
     });
 });
 
+test('recording the first take on an empty track supports undo and redo', async ({ page }) => {
+    await enterEditor(page);
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const recording = await import('/src/ts/main-page/track-waveform/audio/recording.ts');
+        const edit = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        const context = state.audioCtx;
+        if (context?.state === 'suspended') await context.resume();
+        project.newProject('Empty Recording Undo');
+
+        const track = project.getFocusedTrack();
+        const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+        const originalCreateMediaStreamSource = context.createMediaStreamSource;
+        const originalCreateScriptProcessor = context.createScriptProcessor;
+        const fakeStream = { getTracks: () => [{ stop: () => {} }] };
+        navigator.mediaDevices.getUserMedia = async () => fakeStream;
+        context.createMediaStreamSource = () => ({ connect: () => {}, disconnect: () => {} });
+        context.createScriptProcessor = () => {
+            window.__emptyTrackRecordingProcessor = { onaudioprocess: null, connect: () => {}, disconnect: () => {} };
+            return window.__emptyTrackRecordingProcessor;
+        };
+
+        try {
+            await recording.startRecording();
+            window.__emptyTrackRecordingProcessor.onaudioprocess({
+                inputBuffer: {
+                    numberOfChannels: 2,
+                    getChannelData: (channel) => new Float32Array(channel === 0 ? [0.25, -0.25] : [0.5, -0.5]),
+                },
+            });
+            const recorded = recording.stopRecording();
+            const recordedSamples = Array.from(recorded.getChannelData(0));
+            edit.undo();
+            const undoRestoredEmptyTrack = track.audioBuffer === null && state.audioBuffer === null && !track.mediaId;
+            edit.redo();
+
+            return {
+                recordedSamples,
+                undoRestoredEmptyTrack,
+                redoRestoredSamples: Array.from(track.audioBuffer.getChannelData(0)),
+                activeBufferMatchesTrack: state.audioBuffer === track.audioBuffer,
+            };
+        } finally {
+            navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+            context.createMediaStreamSource = originalCreateMediaStreamSource;
+            context.createScriptProcessor = originalCreateScriptProcessor;
+        }
+    });
+
+    expect(result).toEqual({
+        recordedSamples: [0.25, -0.25],
+        undoRestoredEmptyTrack: true,
+        redoRestoredSamples: [0.25, -0.25],
+        activeBufferMatchesTrack: true,
+    });
+});
+
 test('opening a project is blocked during recording until the take is finalized', async ({ page }) => {
     await enterEditor(page);
     await createProject(page, [{ name: 'Original', duration: 2 }]);

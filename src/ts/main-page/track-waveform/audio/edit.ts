@@ -15,6 +15,7 @@ import { removeSampleRange, sampleIndexToTimelineTime, sliceSampleRange, timelin
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations/current-time';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { captureTrackAudioHistory, getProject, restoreTrackAudioHistory } from '@/ts/project';
 
 const MAX_UNDO_STEPS = 50;
 
@@ -28,13 +29,11 @@ let clipboard: Float32Array[] | null = null;
 /** Push the current buffer onto the undo stack, clear redo. */
 function saveToUndo() {
     if (!state.audioBuffer) return;
-    const entry: state.HistoryEntry = {
-        buffer: state.audioBuffer,
-        selectionStart: state.selectionStart,
-        selectionEnd: state.selectionEnd,
-        pauseTime: state.isPlaying || state.isFadingOut ? getCurrentTime() : state.pauseTime,
-        trackStartOffset: state.trackStartOffset,
-    };
+    const trackId = getProject().focusedTrackId;
+    if (!trackId) return;
+    const entry = captureTrackAudioHistory(trackId);
+    if (!entry) return;
+    entry.pauseTime = state.isPlaying || state.isFadingOut ? getCurrentTime() : state.pauseTime;
     const next = [...state.undoHistory, entry];
     if (next.length > MAX_UNDO_STEPS) next.shift();
     state.setUndoHistory(next);
@@ -200,26 +199,24 @@ export function undo() {
     if (state.undoHistory.length === 0) return;
     const prev = state.undoHistory[state.undoHistory.length - 1];
 
-    // Push current to redo
-    if (state.audioBuffer) {
-        state.setRedoHistory([
-            ...state.redoHistory,
-            {
-                buffer: state.audioBuffer,
-                selectionStart: state.selectionStart,
-                selectionEnd: state.selectionEnd,
-                pauseTime: state.pauseTime,
-                trackStartOffset: state.trackStartOffset,
-            },
-        ]);
+    if (prev.kind === 'track-structure') {
+        state.setUndoHistory(state.undoHistory.slice(0, -1));
+        state.setRedoHistory([...state.redoHistory, prev]);
+        prev.undo();
+        return;
     }
 
+    const currentEntry = captureTrackAudioHistory(prev.trackId);
+    if (!currentEntry) return;
+    if (state.isPlaying || state.isFadingOut) {
+        currentEntry.pauseTime = getCurrentTime();
+        stop(true);
+        state.setPlaybackStatus('paused');
+    }
+    if (!restoreTrackAudioHistory(prev)) return;
     state.setUndoHistory(state.undoHistory.slice(0, -1));
-    state.setSelectionStart(prev.selectionStart);
-    state.setSelectionEnd(prev.selectionEnd);
-    state.setPauseTime(prev.pauseTime);
-    state.setTrackStartOffset(prev.trackStartOffset);
-    applyNewBuffer(prev.buffer, prev.pauseTime);
+    state.setRedoHistory([...state.redoHistory, currentEntry]);
+    if (getProject().focusedTrackId === prev.trackId) drawWaveform();
 }
 
 /** Redo the last undone operation. */
@@ -227,26 +224,24 @@ export function redo() {
     if (state.redoHistory.length === 0) return;
     const next = state.redoHistory[state.redoHistory.length - 1];
 
-    // Push current to undo
-    if (state.audioBuffer) {
-        state.setUndoHistory([
-            ...state.undoHistory,
-            {
-                buffer: state.audioBuffer,
-                selectionStart: state.selectionStart,
-                selectionEnd: state.selectionEnd,
-                pauseTime: state.pauseTime,
-                trackStartOffset: state.trackStartOffset,
-            },
-        ]);
+    if (next.kind === 'track-structure') {
+        state.setRedoHistory(state.redoHistory.slice(0, -1));
+        state.setUndoHistory([...state.undoHistory, next].slice(-50));
+        next.redo();
+        return;
     }
 
+    const currentEntry = captureTrackAudioHistory(next.trackId);
+    if (!currentEntry) return;
+    if (state.isPlaying || state.isFadingOut) {
+        currentEntry.pauseTime = getCurrentTime();
+        stop(true);
+        state.setPlaybackStatus('paused');
+    }
+    if (!restoreTrackAudioHistory(next)) return;
     state.setRedoHistory(state.redoHistory.slice(0, -1));
-    state.setSelectionStart(next.selectionStart);
-    state.setSelectionEnd(next.selectionEnd);
-    state.setPauseTime(next.pauseTime);
-    state.setTrackStartOffset(next.trackStartOffset);
-    applyNewBuffer(next.buffer, next.pauseTime);
+    state.setUndoHistory([...state.undoHistory, currentEntry].slice(-50));
+    if (getProject().focusedTrackId === next.trackId) drawWaveform();
 }
 
 /** Expose current clipboard existence for UI enable/disable checks. */

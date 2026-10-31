@@ -71,8 +71,9 @@ test('two independent audio buffers render as selectable waveform lanes', async 
     ]);
     expect(result.mixdown).toHaveLength(2);
     for (let frame = 0; frame < 4; frame++) {
-        expect(result.mixdown[0][frame]).toBeCloseTo((result.trackData[0].samples[frame] + result.trackData[1].samples[frame]) / Math.sqrt(2), 6);
-        expect(result.mixdown[1][frame]).toBeCloseTo((result.trackData[0].samples[frame] + [0.75, 0.5, -0.5, -0.75][frame]) / Math.sqrt(2), 6);
+        const monoContribution = result.trackData[0].samples[frame] / Math.sqrt(2);
+        expect(result.mixdown[0][frame]).toBeCloseTo(monoContribution + result.trackData[1].samples[frame], 6);
+        expect(result.mixdown[1][frame]).toBeCloseTo(monoContribution + [0.75, 0.5, -0.5, -0.75][frame], 6);
     }
 
     await page.getByRole('button', { name: 'Select track Audio Track 1' }).click();
@@ -560,6 +561,295 @@ test('incompatible mono tracks cannot be joined and stereo channel swapping supp
     expect(edit.redone).toEqual(swappedExpected);
 });
 
+test('track structure and audio edits share ordered undo and redo history', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        project.newProject('Track Operation History');
+        const track = project.getTracks()[0];
+        track.name = 'Undo Source';
+        track.startOffset = 0.125;
+        const buffer = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).set([0.125, -0.25, 0.375, -0.5]);
+        buffer.getChannelData(1).set([-0.75, 0.5, -0.125, 0.25]);
+        state.setAudioBuffer(buffer);
+
+        project.splitStereoToMono(track.id);
+        const splitIds = project.getTracks().map((entry) => entry.id);
+        project.focusTrack(splitIds[1]);
+        editing.undo();
+        const undoneSplit = {
+            tracks: project.getTracks().map((entry) => ({
+                id: entry.id,
+                name: entry.name,
+                startOffset: entry.startOffset,
+                channels: entry.audioBuffer.numberOfChannels,
+                samples: Array.from(entry.audioBuffer.getChannelData(0)),
+            })),
+            focusedTrackId: project.getProject().focusedTrackId,
+        };
+        editing.redo();
+
+        state.setSelectionStart(track.startOffset);
+        state.setSelectionEnd(track.startOffset + 2 / state.audioBuffer.sampleRate);
+        editing.silenceSelection();
+        editing.undo();
+        const undoneAudioEdit = project.getTracks().map((entry) => Array.from(entry.audioBuffer.getChannelData(0)));
+        editing.undo();
+        const restoredStereo = project.getTracks().map((entry) => ({
+            id: entry.id,
+            channels: entry.audioBuffer.numberOfChannels,
+            samples: Array.from(entry.audioBuffer.getChannelData(0)),
+        }));
+        editing.redo();
+        editing.redo();
+        const redoneAudioEdit = project.getTracks().map((entry) => Array.from(entry.audioBuffer.getChannelData(0)));
+
+        project.makeStereoTrack(splitIds[0]);
+        const joined = project.getTracks().map((entry) => ({
+            id: entry.id,
+            channels: entry.audioBuffer.numberOfChannels,
+            left: Array.from(entry.audioBuffer.getChannelData(0)),
+            right: Array.from(entry.audioBuffer.getChannelData(1)),
+        }));
+        editing.undo();
+        const undoneJoinAfterEdit = project.getTracks().map((entry) => entry.id);
+        editing.redo();
+        const redoneJoin = project.getTracks().map((entry) => ({
+            id: entry.id,
+            channels: entry.audioBuffer.numberOfChannels,
+            left: Array.from(entry.audioBuffer.getChannelData(0)),
+            right: Array.from(entry.audioBuffer.getChannelData(1)),
+        }));
+
+        return {
+            originalId: track.id,
+            rightId: splitIds[1],
+            undoneSplit,
+            undoneAudioEdit,
+            restoredStereo,
+            redoneAudioEdit,
+            joined,
+            undoneJoinAfterEdit,
+            redoneJoin,
+        };
+    });
+
+    expect(result.undoneSplit).toEqual({
+        tracks: [
+            {
+                id: result.originalId,
+                name: 'Undo Source',
+                startOffset: 0.125,
+                channels: 2,
+                samples: [0.125, -0.25, 0.375, -0.5],
+            },
+        ],
+        focusedTrackId: result.originalId,
+    });
+    expect(result.undoneAudioEdit).toEqual([
+        [0.125, -0.25, 0.375, -0.5],
+        [-0.75, 0.5, -0.125, 0.25],
+    ]);
+    expect(result.restoredStereo).toEqual([
+        { id: result.originalId, channels: 2, samples: [0.125, -0.25, 0.375, -0.5] },
+    ]);
+    expect(result.redoneAudioEdit[0]).toEqual([0, 0, 0.375, -0.5]);
+    expect(result.joined).toEqual([
+        {
+            id: result.originalId,
+            channels: 2,
+            left: [0, 0, 0.375, -0.5],
+            right: [-0.75, 0.5, -0.125, 0.25],
+        },
+    ]);
+    expect(result.undoneJoinAfterEdit).toEqual([result.originalId, result.rightId]);
+    expect(result.redoneJoin).toEqual(result.joined);
+});
+
+test('create, duplicate, move, and delete track actions restore identity and ordering', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        project.newProject('Track Structure History');
+        const first = project.getTracks()[0];
+        first.name = 'First';
+        const buffer = state.audioCtx.createBuffer(1, 3, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).set([0.25, -0.5, 0.75]);
+        state.setAudioBuffer(buffer);
+        const second = project.addTrack('Second');
+        const third = project.addTrack('Third');
+        project.moveTrackToBottom(first.id);
+        const orderAfterMove = project.getTracks().map((track) => track.id);
+        const duplicate = project.duplicateTrack(second.id);
+        const duplicateState = {
+            id: duplicate.id,
+            name: duplicate.name,
+            copiedSamples: Array.from(duplicate.audioBuffer?.getChannelData(0) ?? []),
+        };
+        project.removeTrack(third.id);
+        const orderAfterDelete = project.getTracks().map((track) => track.id);
+        editing.undo();
+        const orderAfterUndoDelete = project.getTracks().map((track) => track.id);
+        editing.undo();
+        const orderAfterUndoDuplicate = project.getTracks().map((track) => track.id);
+        editing.undo();
+        const orderAfterUndoMove = project.getTracks().map((track) => track.id);
+        editing.undo();
+        const orderAfterUndoCreateThird = project.getTracks().map((track) => track.id);
+        editing.undo();
+        const orderAfterUndoCreateSecond = project.getTracks().map((track) => track.id);
+        editing.redo();
+        editing.redo();
+        editing.redo();
+        editing.redo();
+        editing.redo();
+        return {
+            firstId: first.id,
+            secondId: second.id,
+            thirdId: third.id,
+            duplicateState,
+            orderAfterMove,
+            orderAfterDelete,
+            orderAfterUndoDelete,
+            orderAfterUndoDuplicate,
+            orderAfterUndoMove,
+            orderAfterUndoCreateThird,
+            orderAfterUndoCreateSecond,
+            orderAfterRedoAll: project.getTracks().map((track) => track.id),
+            firstSamples: Array.from(project.getTracks().find((track) => track.id === first.id).audioBuffer.getChannelData(0)),
+        };
+    });
+
+    expect(result.orderAfterMove).toEqual([result.secondId, result.thirdId, result.firstId]);
+    expect(result.duplicateState).toMatchObject({
+        name: 'Second copy',
+        copiedSamples: [],
+    });
+    expect(result.orderAfterDelete).toEqual([result.secondId, result.duplicateState.id, result.firstId]);
+    expect(result.orderAfterUndoDelete).toEqual([result.secondId, result.duplicateState.id, result.thirdId, result.firstId]);
+    expect(result.orderAfterUndoDuplicate).toEqual([result.secondId, result.thirdId, result.firstId]);
+    expect(result.orderAfterUndoMove).toEqual([result.firstId, result.secondId, result.thirdId]);
+    expect(result.orderAfterUndoCreateThird).toEqual([result.firstId, result.secondId]);
+    expect(result.orderAfterUndoCreateSecond).toEqual([result.firstId]);
+    expect(result.orderAfterRedoAll).toEqual([result.secondId, result.duplicateState.id, result.firstId]);
+    expect(result.firstSamples).toEqual([0.25, -0.5, 0.75]);
+});
+
+test('non-focused track controls do not overwrite focused state and property changes undo', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        const editing = await import('/src/ts/main-page/track-waveform/audio/edit.ts');
+        project.newProject('Focused Control State');
+        const first = project.getTracks()[0];
+        const second = project.addTrack('Second');
+        project.setTrackGain(second.id, -6);
+        project.setTrackGain(second.id, -8);
+        project.setTrackPan(second.id, 0.25);
+        project.setTrackPan(second.id, 0.5);
+        project.toggleTrackMute(second.id);
+        const firstStillFocused = {
+            trackGainDb: state.trackGainDb,
+            trackPan: state.trackPan,
+            isMuted: state.isMuted,
+        };
+        project.focusTrack(second.id);
+        const focusedSecond = {
+            trackGainDb: state.trackGainDb,
+            trackPan: state.trackPan,
+            isMuted: state.isMuted,
+        };
+        project.setTrackGain(first.id, -12);
+        const focusedStateAfterFirstTrackChange = state.trackGainDb;
+        editing.undo();
+        const afterUndoNonFocusedGain = first.gainDb;
+        editing.undo();
+        const afterUndoMute = second.muted;
+        editing.undo();
+        const afterUndoPan = second.pan;
+        editing.undo();
+        const afterUndoGain = second.gainDb;
+        return {
+            firstStillFocused,
+            focusedSecond,
+            focusedStateAfterFirstTrackChange,
+            afterUndoNonFocusedGain,
+            afterUndoMute,
+            afterUndoPan,
+            afterUndoGain,
+        };
+    });
+
+    expect(result.firstStillFocused).toEqual({ trackGainDb: 0, trackPan: 0, isMuted: false });
+    expect(result.focusedSecond).toEqual({ trackGainDb: -8, trackPan: 0.5, isMuted: true });
+    expect(result.focusedStateAfterFirstTrackChange).toBe(-8);
+    expect(result.afterUndoNonFocusedGain).toBe(0);
+    expect(result.afterUndoMute).toBe(false);
+    expect(result.afterUndoPan).toBe(0);
+    expect(result.afterUndoGain).toBe(0);
+});
+
+test('project mixdown matches stereo track playback panning', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const result = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Stereo Pan Mixdown');
+        const track = project.getTracks()[0];
+        const buffer = state.audioCtx.createBuffer(2, 4, state.audioCtx.sampleRate);
+        buffer.getChannelData(0).set([0.25, -0.5, 0.75, -1]);
+        buffer.getChannelData(1).set([-0.125, 0.375, -0.625, 0.875]);
+        state.setAudioBuffer(buffer);
+
+        const results = [];
+        for (const pan of [-1, -0.5, 0, 0.5, 1]) {
+            project.setTrackPan(track.id, pan);
+            const mixed = project.mixdownProject();
+            const offline = new OfflineAudioContext(2, buffer.length, buffer.sampleRate);
+            const source = offline.createBufferSource();
+            const panner = offline.createStereoPanner();
+            source.buffer = buffer;
+            panner.pan.value = pan;
+            source.connect(panner);
+            panner.connect(offline.destination);
+            source.start();
+            const rendered = await offline.startRendering();
+            results.push({
+                pan,
+                mixed: [Array.from(mixed.getChannelData(0)), Array.from(mixed.getChannelData(1))],
+                rendered: [Array.from(rendered.getChannelData(0)), Array.from(rendered.getChannelData(1))],
+            });
+        }
+        return results;
+    });
+
+    for (const { pan, mixed, rendered } of result) {
+        for (let channel = 0; channel < 2; channel++) {
+            mixed[channel].forEach((sample, index) => {
+                expect(sample, `pan ${pan}, channel ${channel}, sample ${index}`).toBeCloseTo(rendered[channel][index], 6);
+            });
+        }
+    }
+});
+
 test('switching track focus preserves the shared timeline selection and viewport', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
@@ -797,7 +1087,7 @@ test('stereo channel height ratios remain independent per track', async ({ page 
     expect(ratios[1].ratio).toBeLessThan(0.4);
 });
 
-test('additional import preserves, edits, and persists independent track audio', async ({ page, browser }) => {
+test('additional import preserves track audio with chronological cross-track undo', async ({ page, browser }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Continue Session' }).click();
     await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
@@ -876,26 +1166,36 @@ test('additional import preserves, edits, and persists independent track audio',
         editing.cutSelection();
         const firstAfterCut = Array.from(state.audioBuffer.getChannelData(0));
         project.selectTrack(secondId);
-        const secondUndo = state.undoHistory.length;
+        const undoCount = state.undoHistory.length;
         editing.undo();
+        const firstAfterUndo = Array.from(project.getTracks()[0].audioBuffer.getChannelData(0));
+        const secondAfterUndoingFirst = Array.from(project.getTracks()[1].audioBuffer.getChannelData(0));
         editing.redo();
+        const firstAfterRedo = Array.from(project.getTracks()[0].audioBuffer.getChannelData(0));
         const secondAfterRedo = Array.from(state.audioBuffer.getChannelData(0));
+        editing.undo();
         editing.undo();
 
         return {
             firstBefore,
             firstAfterSecondEdit,
             firstAfterCut,
+            firstAfterUndo,
+            secondAfterUndoingFirst,
+            firstAfterRedo,
             secondAfterCut,
             secondAfterRedo,
             secondAfterUndo: Array.from(state.audioBuffer.getChannelData(0)),
-            secondUndo,
+            undoCount,
         };
     });
     expect(editResult.firstAfterSecondEdit).toEqual(editResult.firstBefore);
     expect(editResult.firstAfterCut).toEqual(editResult.firstBefore.slice(1));
     expect(editResult.secondAfterCut).toEqual(imported.tracks[1].samples[0].filter((_, index) => index !== 1 && index !== 2));
-    expect(editResult.secondUndo).toBe(1);
+    expect(editResult.undoCount).toBe(2);
+    expect(editResult.firstAfterUndo).toEqual(editResult.firstBefore);
+    expect(editResult.secondAfterUndoingFirst).toEqual(editResult.secondAfterCut);
+    expect(editResult.firstAfterRedo).toEqual(editResult.firstAfterCut);
     expect(editResult.secondAfterRedo).toEqual(editResult.secondAfterCut);
     expect(editResult.secondAfterUndo).toEqual(imported.tracks[1].samples[0]);
 
@@ -929,7 +1229,7 @@ test('additional import preserves, edits, and persists independent track audio',
         };
     });
     expect(stateAfterInvalidOpen.title).toBe('Multitrack Round Trip');
-    expect(stateAfterInvalidOpen.tracks.map((track) => track.samples)).toEqual([[editResult.firstAfterCut], imported.tracks[1].samples]);
+    expect(stateAfterInvalidOpen.tracks.map((track) => track.samples)).toEqual([imported.tracks[0].samples, imported.tracks[1].samples]);
     expect(stateAfterInvalidOpen.activeSamples).toEqual(imported.tracks[1].samples[0]);
 
     const reopenedPage = await browser.newPage();
@@ -958,7 +1258,7 @@ test('additional import preserves, edits, and persists independent track audio',
         };
     });
     expect(restored.tracks.map(({ id, name, sampleRate: rate, channels, samples }) => ({ id, name, sampleRate: rate, channels, samples }))).toEqual([
-        { id: imported.tracks[0].id, name: 'First Mono', sampleRate, channels: 1, samples: [editResult.firstAfterCut] },
+        { id: imported.tracks[0].id, name: 'First Mono', sampleRate, channels: 1, samples: [editResult.firstBefore] },
         { id: imported.tracks[1].id, name: 'Second Stereo', sampleRate, channels: 2, samples: [imported.tracks[1].samples[0], imported.tracks[1].samples[1]] },
     ]);
     expect(restored.selectedTrackId).toBe(imported.tracks[1].id);
