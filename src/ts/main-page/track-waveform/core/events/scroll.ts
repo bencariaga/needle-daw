@@ -6,7 +6,9 @@ export function handleWheel(e: WheelEvent) {
     e.preventDefault();
 
     const rect = state.canvasInstance.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
+    const mouseX = rect.width > 0
+        ? ((e.clientX - rect.left) / rect.width) * state.canvasInstance.width
+        : 0;
 
     if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
         state.setScrollOffset(state.scrollOffset + (e.deltaY || e.deltaX));

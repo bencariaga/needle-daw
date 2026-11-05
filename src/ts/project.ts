@@ -13,6 +13,7 @@ import { encodeWav } from '@/ts/main-page/track-waveform/audio/export';
 import { stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { initAudio } from '@/ts/main-page/track-waveform/audio/setup';
 import * as state from '@/ts/main-page/track-waveform/state';
+import { clampClipStartOffset } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 // (readStorage / writeStorage reserved for future per-key persistence)
 
 export interface TrackModel {
@@ -33,6 +34,11 @@ export interface TrackModel {
 }
 
 export type PopulatedTrackModel = TrackModel & { audioBuffer: AudioBuffer };
+
+export interface TrackPositionChange {
+    moveBy(deltaSeconds: number): void;
+    commit(): void;
+}
 
 export const DEFAULT_TRACK_HEIGHT = 350;
 export const MIN_TRACK_HEIGHT = 220;
@@ -56,6 +62,7 @@ const PROJECT_FILE_VERSION = 2;
 const PROJECT_FILE_HEADER_SIZE = 16;
 const MAX_PROJECT_FILE_SIZE = 512 * 1024 * 1024;
 const MAX_PROJECT_TRACKS = 256;
+const MAX_TRACK_START_OFFSET_SECONDS = Number.MAX_SAFE_INTEGER / (2 * 384000);
 let projectPickerSequence = 0;
 
 interface ProjectMediaManifest {
@@ -248,6 +255,57 @@ export function getTracks(): TrackModel[] {
 
 export function getAudioEditTargets(): PopulatedTrackModel[] {
     return getTrackOperationTargets().filter((track): track is PopulatedTrackModel => track.audioBuffer !== null && track.audioBuffer !== undefined);
+}
+
+export function beginSelectedTrackPositionChange(): TrackPositionChange | null {
+    const targets = getAudioEditTargets();
+    if (targets.length === 0) return null;
+
+    const before = captureTrackStructureSnapshot();
+    const initialOffsets = new Map(targets.map((track) => [track.id, track.startOffset]));
+    let changed = false;
+    let committed = false;
+    let playbackStopped = false;
+
+    return {
+        moveBy(deltaSeconds) {
+            if (committed || !finiteNumber(deltaSeconds)) return;
+            if (deltaSeconds === 0) return;
+            if (!playbackStopped) {
+                stopPlaybackForTrackMutation();
+                playbackStopped = true;
+            }
+            const width = state.canvasInstance?.width ?? 0;
+            const zoom = state.zoomLevel;
+            changed = false;
+
+            for (const track of targets) {
+                if (!track.audioBuffer) continue;
+                const initialOffset = initialOffsets.get(track.id);
+                if (initialOffset === undefined) continue;
+                const nextOffset = clampClipStartOffset(
+                    initialOffset + deltaSeconds,
+                    track.audioBuffer.duration,
+                    width,
+                    zoom,
+                    track.audioBuffer.length,
+                );
+                track.startOffset = nextOffset;
+                if (track.id === currentProject.focusedTrackId) state.setTrackStartOffset(nextOffset, false);
+                changed ||= nextOffset !== initialOffset;
+            }
+
+            window.dispatchEvent(new CustomEvent('project-update', { detail: currentProject }));
+            window.dispatchEvent(new CustomEvent('waveform-update'));
+        },
+        commit() {
+            if (committed) return;
+            committed = true;
+            if (!changed) return;
+            recordTrackStructureChange(before);
+            notifyProjectChanged();
+        },
+    };
 }
 
 function getTrackOperationTargets(): TrackModel[] {
@@ -867,8 +925,8 @@ export function toggleTrackSolo(id: string): boolean {
 export function updateTrackProperties(id: string, updates: Partial<Omit<TrackModel, 'id'>>): void {
     const track = currentProject.tracks.find((t) => t.id === id);
     if (track) {
-        if ('startOffset' in updates && (!finiteNumber(updates.startOffset) || updates.startOffset < 0)) {
-            throw new RangeError('Track start offset must be a finite, non-negative number.');
+        if ('startOffset' in updates && (!finiteNumber(updates.startOffset) || Math.abs(updates.startOffset) > MAX_TRACK_START_OFFSET_SECONDS)) {
+            throw new RangeError('Track start offset is outside the safe timeline range.');
         }
         if (['audioBuffer', 'gainDb', 'muted', 'pan', 'soloed', 'startOffset'].some((key) => key in updates)) {
             stopPlaybackForTrackMutation();
@@ -937,7 +995,7 @@ window.addEventListener('active-audio-buffer-change', (event) => {
 window.addEventListener('active-track-offset-change', (event) => {
     const track = getSelectedTrack();
     const offset = (event as CustomEvent<number>).detail;
-    if (!track?.audioBuffer || !finiteNumber(offset) || offset < 0) return;
+    if (!track?.audioBuffer || !finiteNumber(offset)) return;
     if (track.startOffset !== offset) stopPlaybackForTrackMutation();
     track.startOffset = offset;
     persistProject();
@@ -1078,7 +1136,7 @@ function validateProject(value: unknown): ProjectModel | null {
     for (const trackValue of value.tracks) {
         if (!isRecord(trackValue)) return null;
         const { id, name, gainDb, pan, muted, soloed, collapsed, height, channelSplitRatio, color, isSelected, startOffset, mediaId } = trackValue;
-        if (typeof id !== 'string' || !id || trackIds.has(id) || typeof name !== 'string' || !finiteNumber(gainDb) || !finiteNumber(pan) || pan < -1 || pan > 1 || typeof muted !== 'boolean' || typeof soloed !== 'boolean' || typeof collapsed !== 'boolean' || (height !== undefined && (!finiteNumber(height) || height < MIN_TRACK_HEIGHT || height > MAX_TRACK_HEIGHT)) || (channelSplitRatio !== undefined && (!finiteNumber(channelSplitRatio) || channelSplitRatio < 0.1 || channelSplitRatio > 0.9)) || (color !== undefined && typeof color !== 'string') || typeof isSelected !== 'boolean' || !finiteNumber(startOffset) || startOffset < 0 || (mediaId !== undefined && (typeof mediaId !== 'string' || !mediaId))) {
+        if (typeof id !== 'string' || !id || trackIds.has(id) || typeof name !== 'string' || !finiteNumber(gainDb) || !finiteNumber(pan) || pan < -1 || pan > 1 || typeof muted !== 'boolean' || typeof soloed !== 'boolean' || typeof collapsed !== 'boolean' || (height !== undefined && (!finiteNumber(height) || height < MIN_TRACK_HEIGHT || height > MAX_TRACK_HEIGHT)) || (channelSplitRatio !== undefined && (!finiteNumber(channelSplitRatio) || channelSplitRatio < 0.1 || channelSplitRatio > 0.9)) || (color !== undefined && typeof color !== 'string') || typeof isSelected !== 'boolean' || !finiteNumber(startOffset) || Math.abs(startOffset) > MAX_TRACK_START_OFFSET_SECONDS || (mediaId !== undefined && (typeof mediaId !== 'string' || !mediaId))) {
             return null;
         }
         trackIds.add(id);
@@ -1295,9 +1353,23 @@ export function mixdownProject(): AudioBuffer | null {
     if (!audioTracks.length) return null;
     const hasSolo = tracks.some((t) => t.soloed);
     const sampleRate = ctx.sampleRate;
-    const totalDuration = Math.max(...audioTracks.map((track) => track.startOffset + track.audioBuffer!.duration));
+    const timelineStart = Math.min(0, ...audioTracks.map((track) => track.startOffset));
+    const timelineEnd = Math.max(...audioTracks.map((track) => track.startOffset + track.audioBuffer!.duration));
+    const totalDuration = timelineEnd - timelineStart;
     const totalSamples = Math.ceil(totalDuration * sampleRate);
-    const masterBuffer = ctx.createBuffer(2, totalSamples, sampleRate);
+    if (!Number.isSafeInteger(totalSamples) || totalSamples < 1 || totalSamples > 0xffffffff) {
+        state.setStatusRightText('Cannot mix down: the project timeline exceeds the browser audio buffer limit.');
+        return null;
+    }
+
+    let masterBuffer: AudioBuffer;
+    try {
+        masterBuffer = ctx.createBuffer(2, totalSamples, sampleRate);
+    } catch (error) {
+        state.setStatusRightText('Cannot mix down: the browser could not allocate the output audio buffer.');
+        console.error('Project mixdown buffer allocation failed.', error);
+        return null;
+    }
     const masterL = masterBuffer.getChannelData(0);
     const masterR = masterBuffer.getChannelData(1);
 
@@ -1312,13 +1384,14 @@ export function mixdownProject(): AudioBuffer | null {
         const isMono = buffer.numberOfChannels === 1;
         const sourceL = buffer.getChannelData(0);
         const sourceR = isMono ? sourceL : buffer.getChannelData(1);
-        const firstOutputFrame = Math.ceil(track.startOffset * sampleRate);
-        const lastOutputFrame = Math.min(totalSamples, Math.ceil((track.startOffset + buffer.duration) * sampleRate));
+        const firstOutputFrame = Math.max(0, Math.ceil((track.startOffset - timelineStart) * sampleRate));
+        const lastOutputFrame = Math.min(totalSamples, Math.ceil((track.startOffset + buffer.duration - timelineStart) * sampleRate));
 
         for (let frame = firstOutputFrame; frame < lastOutputFrame; frame++) {
-            const sourcePosition = (frame / sampleRate - track.startOffset) * buffer.sampleRate;
-            const sourceIndex = Math.floor(sourcePosition);
-            const fraction = sourcePosition - sourceIndex;
+            const sourcePosition = (frame / sampleRate + timelineStart - track.startOffset) * buffer.sampleRate;
+            const boundedSourcePosition = Math.max(0, Math.min(buffer.length - 1, sourcePosition));
+            const sourceIndex = Math.floor(boundedSourcePosition);
+            const fraction = boundedSourcePosition - sourceIndex;
             const nextIndex = Math.min(sourceIndex + 1, buffer.length - 1);
             const left = sourceL[sourceIndex]! + fraction * (sourceL[nextIndex]! - sourceL[sourceIndex]!);
             const right = sourceR[sourceIndex]! + fraction * (sourceR[nextIndex]! - sourceR[sourceIndex]!);

@@ -59,7 +59,7 @@ async function openWaveformWithOffsetFixture(page) {
     }, finalSamples);
 }
 
-test('manager drag survives container leave and selects the final offset-clip sample', async ({ page }) => {
+test('manager drag survives container leave and continues the time selection beyond the offset clip', async ({ page }) => {
     const fixture = await openWaveformWithOffsetFixture(page);
     expect(fixture.startX).toBeGreaterThan(fixture.rectLeft);
     expect(fixture.startX).toBeLessThan(fixture.right);
@@ -91,7 +91,7 @@ test('manager drag survives container leave and selects the final offset-clip sa
 
     expect(result.leaveCount).toBeGreaterThan(0);
     expect(result.range).toEqual([5833, 6000]);
-    expect(result.selectionEnd).toBe(result.clipEnd);
+    expect(result.selectionEnd).toBeGreaterThan(result.clipEnd);
     expect(result.selectedTail).toEqual(finalSamples);
 
     const selectionAfterMouseUp = await page.evaluate(async () => {

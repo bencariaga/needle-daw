@@ -1,5 +1,5 @@
 import { play, stop } from '@/ts/main-page/track-waveform/audio';
-import { pixelToClipTime } from '@/ts/main-page/track-waveform/core/helpers/timeline';
+import { clientXToTimelineTime } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
@@ -7,14 +7,15 @@ export function handleClick(e: MouseEvent) {
     if (!state.audioBuffer || !state.canvasInstance) return;
 
     const rect = state.canvasInstance.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
     const totalVirtualWidth = state.canvasInstance.width * state.zoomLevel;
-    const newTime = pixelToClipTime(
-        clickX,
+    const newTime = clientXToTimelineTime(
+        e.clientX,
+        rect.left,
+        rect.width,
+        state.canvasInstance.width,
         state.audioBuffer.duration,
         totalVirtualWidth,
         state.scrollOffset,
-        state.trackStartOffset,
     );
 
     if (e.shiftKey) {

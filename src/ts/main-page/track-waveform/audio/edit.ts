@@ -128,8 +128,18 @@ function regionRemove(src: AudioBuffer, startSample: number, endSample: number):
 /** Apply one atomic edit across tracks and refresh only the focused waveform. */
 function applyBufferChanges(changes: TrackBufferChange[], pauseTime = state.pauseTime) {
     if (changes.length === 0) return;
-    if (state.isPlaying || state.isFadingOut) stop(true);
+    const interruptedPlayback = state.isPlaying || state.isFadingOut;
+    if (interruptedPlayback) stop(true);
     state.setPauseTime(pauseTime);
+    if (interruptedPlayback) {
+        const latestHistory = state.undoHistory[state.undoHistory.length - 1];
+        const entries = latestHistory?.kind === 'audio-buffer-group'
+            ? latestHistory.entries
+            : latestHistory?.kind === 'audio-buffer'
+                ? [latestHistory]
+                : [];
+        entries.forEach((entry) => { entry.pauseTime = pauseTime; });
+    }
     for (const change of changes) {
         const track = getProject().tracks.find((candidate) => candidate.id === change.trackId);
         if (!track) continue;

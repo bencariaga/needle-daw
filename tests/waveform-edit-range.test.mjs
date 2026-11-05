@@ -8,6 +8,9 @@ import {
     timelineTimeToSampleIndex,
 } from '../src/ts/main-page/track-waveform/audio/edit-range.ts';
 import {
+    clampClipStartOffset,
+    clampTimelineScrollOffset,
+    getSafeTimelinePixelLimit,
     getMaxScrollForTimelineEnd,
     pixelToClipTime,
     pixelToTime,
@@ -97,11 +100,39 @@ test('offset clip selection covers first, middle, partial, and out-of-bounds sam
     assert.equal(timelineSelectionToSampleRange(clipStart - 1, clipStart - 0.1, clipStart, sampleRate, samples.length), null);
     assert.equal(timelineSelectionToSampleRange(clipEnd + 0.1, clipEnd + 1, clipStart, sampleRate, samples.length), null);
 
-    assert.equal(pixelToClipTime(0, samples.length / sampleRate, 100, 0, clipStart), 0);
+    assert.equal(pixelToClipTime(0, samples.length / sampleRate, 100, 0, clipStart), clipStart);
     const duration = samples.length / sampleRate;
     const maxScroll = getMaxScrollForTimelineEnd(100, 1, duration, clipEnd);
     assert.equal(pixelToClipTime(100, duration, 100, maxScroll, clipStart), clipEnd);
     assert.equal(pixelToClipTime(200, duration, 100, maxScroll, clipStart), clipEnd);
+});
+
+test('timeline scrolling can reach empty space and negative time within safe sample coordinates', () => {
+    const width = 800;
+    const zoom = 4;
+    const samples = 8000;
+    const limit = getSafeTimelinePixelLimit(width, zoom, samples);
+    const maxScroll = clampTimelineScrollOffset(Number.MAX_VALUE, width, zoom, samples);
+    const minScroll = clampTimelineScrollOffset(-Number.MAX_VALUE, width, zoom, samples);
+
+    assert.equal(maxScroll, limit);
+    assert.equal(minScroll, -limit);
+    assert.ok(maxScroll > (zoom - 1) * width);
+    assert.equal(clampTimelineScrollOffset(0, width, zoom, samples), 0);
+});
+
+test('clip positions are bounded by safe render coordinates while allowing either timeline direction', () => {
+    const width = 800;
+    const zoom = 4;
+    const duration = 1;
+    const sampleCount = 8000;
+    const virtualWidth = width * zoom;
+    const limit = getSafeTimelinePixelLimit(width, zoom, sampleCount);
+    const maxOffset = ((limit - virtualWidth) / virtualWidth) * duration;
+
+    assert.equal(clampClipStartOffset(-Number.MAX_VALUE, duration, width, zoom, sampleCount), -maxOffset);
+    assert.equal(clampClipStartOffset(Number.MAX_VALUE, duration, width, zoom, sampleCount), maxOffset);
+    assert.equal(clampClipStartOffset(-2, duration, width, zoom, sampleCount), -2);
 });
 
 test('fractional clip offsets preserve exact sample endpoints at 44.1 kHz', () => {

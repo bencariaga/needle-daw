@@ -22,8 +22,8 @@ const getDecimalPlaces = (val: number) => {
 const SECONDS_IN_HOUR = 3600;
 const SECONDS_IN_MINUTE = 60;
 
-const formatTickTime = (time: number, step: number) => {
-    if (time < 0) return '0.0';
+const formatTickTime = (time: number, step: number): string => {
+    if (time < 0) return `-${formatTickTime(-time, step)}`;
 
     const decimalPlaces = getDecimalPlaces(step);
     const floor = Math.floor;

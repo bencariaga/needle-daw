@@ -147,9 +147,9 @@ export const setScrollOffset = (val: number) => {
     }
 };
 export const setWaveformMode = (val: 'both' | 'peak' | 'rms') => (waveformMode = val);
-export const setTrackStartOffset = (val: number) => {
+export const setTrackStartOffset = (val: number, dispatch = true) => {
     trackStartOffset = val;
-    window.dispatchEvent(new CustomEvent('active-track-offset-change', { detail: val }));
+    if (dispatch) window.dispatchEvent(new CustomEvent('active-track-offset-change', { detail: val }));
 };
 export const setHoverEdge = (val: 'left' | 'right' | null) => (hoverEdge = val);
 export const setShowClipping = (val: boolean) => {

@@ -11,9 +11,10 @@
 import { loadAudio } from '@/ts/main-page/track-waveform/audio';
 import { handleClick, handleKeyDown, handleWheel } from '@/ts/main-page/track-waveform/core';
 import { bindSelectionDragEvents, type SelectionDragBinding } from '@/ts/main-page/track-waveform/core/events/selection-drag';
-import { clientXToClipTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
+import { beginSelectedTrackPositionChange } from '@/ts/project';
+import { clientXToTimelineTime, timeToPixel } from '@/ts/main-page/track-waveform/core/helpers/timeline';
 import { isStereoDividerHit } from '@/ts/main-page/track-waveform/renderer/calculations';
-import { clampScroll, resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
+import { resizeCanvas, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 export function initTrackWaveform(
@@ -41,7 +42,8 @@ export function initTrackWaveform(
     let isDraggingDivider = false;
     let selectionDrag: SelectionDragBinding;
     let dragStartX = 0;
-    let initialTrackStartOffset = 0;
+    let dragSecondsPerCssPixel = 0;
+    let trackPositionChange: ReturnType<typeof beginSelectedTrackPositionChange> = null;
     let hasMoved = false;
 
     const handleMouseDown = (e: MouseEvent): boolean => {
@@ -59,15 +61,17 @@ export function initTrackWaveform(
         const width = state.canvasInstance.width;
         const totalVirtualWidth = width * state.zoomLevel;
         const duration = state.audioBuffer.duration;
-        const x = e.clientX - rect.left;
+        const x = rect.width > 0 ? ((e.clientX - rect.left) / rect.width) * width : 0;
+        const edgeThreshold = rect.width > 0 ? (12 * width) / rect.width : 12;
         const audioStartPixel = timeToPixel(state.trackStartOffset, duration, totalVirtualWidth, state.scrollOffset);
         const audioEndPixel = timeToPixel(state.trackStartOffset + duration, duration, totalVirtualWidth, state.scrollOffset);
 
         // If clicking on left or right clip boundary, initiate track drag
-        if (Math.abs(x - audioStartPixel) < 12 || Math.abs(x - audioEndPixel) < 12) {
+        if (Math.abs(x - audioStartPixel) < edgeThreshold || Math.abs(x - audioEndPixel) < edgeThreshold) {
             isDraggingTrack = true;
             dragStartX = e.clientX;
-            initialTrackStartOffset = state.trackStartOffset;
+            dragSecondsPerCssPixel = duration / (rect.width * state.zoomLevel);
+            trackPositionChange = beginSelectedTrackPositionChange();
             hasMoved = false;
             state.canvasInstance.style.cursor = 'col-resize';
             return false;
@@ -76,7 +80,7 @@ export function initTrackWaveform(
         // Otherwise, click/drag to select audio range (Audacity standard behavior)
         dragStartX = e.clientX;
         hasMoved = false;
-        const clickTime = clientXToClipTime(e.clientX, rect.left, rect.width, width, duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
+        const clickTime = clientXToTimelineTime(e.clientX, rect.left, rect.width, width, duration, totalVirtualWidth, state.scrollOffset);
         state.setSelectionStart(clickTime);
         state.setSelectionEnd(clickTime);
         state.setPauseTime(clickTime);
@@ -92,7 +96,7 @@ export function initTrackWaveform(
         const width = state.canvasInstance.width;
         const totalVirtualWidth = width * state.zoomLevel;
         const duration = state.audioBuffer.duration;
-        const x = e.clientX - rect.left;
+        const x = rect.width > 0 ? ((e.clientX - rect.left) / rect.width) * width : 0;
         const y = e.clientY - rect.top;
         const rectHeight = rect.height;
         const numChannels = state.audioBuffer.numberOfChannels;
@@ -107,9 +111,7 @@ export function initTrackWaveform(
         if (isDraggingTrack) {
             const deltaX = e.clientX - dragStartX;
             if (Math.abs(deltaX) > 3) hasMoved = true;
-            const deltaSeconds = (deltaX / totalVirtualWidth) * duration;
-            state.setTrackStartOffset(Math.max(0, initialTrackStartOffset + deltaSeconds));
-            clampScroll();
+            trackPositionChange?.moveBy(deltaX * dragSecondsPerCssPixel);
             scheduleDrawWaveform();
             return;
         }
@@ -117,7 +119,7 @@ export function initTrackWaveform(
         const audioStartPixel = timeToPixel(state.trackStartOffset, duration, totalVirtualWidth, state.scrollOffset);
         const audioEndPixel = timeToPixel(state.trackStartOffset + duration, duration, totalVirtualWidth, state.scrollOffset);
 
-        const threshold = 12;
+        const threshold = rect.width > 0 ? (12 * width) / rect.width : 12;
         let currentHover: 'left' | 'right' | null = null;
         if (Math.abs(x - audioStartPixel) < threshold) currentHover = 'left';
         else if (Math.abs(x - audioEndPixel) < threshold) currentHover = 'right';
@@ -159,6 +161,8 @@ export function initTrackWaveform(
 
         if (isDraggingTrack) {
             isDraggingTrack = false;
+            trackPositionChange?.commit();
+            trackPositionChange = null;
             if (!hasMoved) handleClick(e);
             return;
         }
@@ -179,7 +183,7 @@ export function initTrackWaveform(
             const rect = state.canvasInstance.getBoundingClientRect();
             const width = state.canvasInstance.width;
             const totalVirtualWidth = width * state.zoomLevel;
-            const currentTime = clientXToClipTime(e.clientX, rect.left, rect.width, width, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset, state.trackStartOffset);
+            const currentTime = clientXToTimelineTime(e.clientX, rect.left, rect.width, width, state.audioBuffer.duration, totalVirtualWidth, state.scrollOffset);
             state.setSelectionEnd(currentTime);
             scheduleDrawWaveform();
         },
