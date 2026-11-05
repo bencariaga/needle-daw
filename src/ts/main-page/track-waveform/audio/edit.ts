@@ -1,13 +1,11 @@
 /**
  * edit.ts — Audio editing operations for Needle DAW
  *
- * Each operation:
- *  1. Saves the current buffer to the undo history stack.
- *  2. Produces a new AudioBuffer via Web Audio API (non-destructive).
- *  3. Updates state and triggers a waveform redraw.
+ * Each operation snapshots its target track buffers, creates replacement
+ * AudioBuffers, and updates the focused waveform after applying the edit.
  *
- * The clipboard holds raw Float32Array channel data (one per channel)
- * so it survives AudioBuffer recreation.
+ * The clipboard stores sample-rate/channel-preserving track groups so
+ * selections can be copied and pasted across selected tracks.
  */
 
 import { stop } from '@/ts/main-page/track-waveform/audio/playback';
@@ -15,29 +13,63 @@ import { removeSampleRange, sampleIndexToTimelineTime, sliceSampleRange, timelin
 import { drawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import { getCurrentTime } from '@/ts/main-page/track-waveform/renderer/calculations/current-time';
 import * as state from '@/ts/main-page/track-waveform/state';
-import { captureTrackAudioHistory, getProject, restoreTrackAudioHistory } from '@/ts/project';
+import { captureTrackAudioHistory, getAudioEditTargets, getProject, restoreTrackAudioHistory, type PopulatedTrackModel } from '@/ts/project';
 
 const MAX_UNDO_STEPS = 50;
 
-// In-memory clipboard: channel data arrays keyed by channel index.
-let clipboard: Float32Array[] | null = null;
+interface ClipboardTrack {
+    sampleRate: number;
+    channels: Float32Array[];
+}
+
+interface TrackEditPlan {
+    track: PopulatedTrackModel;
+    buffer: AudioBuffer;
+    range: [number, number];
+}
+
+interface TrackBufferChange {
+    trackId: string;
+    buffer: AudioBuffer;
+    startOffset?: number;
+}
+
+let clipboard: ClipboardTrack[] | null = null;
 
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** Push the current buffer onto the undo stack, clear redo. */
-function saveToUndo() {
-    if (!state.audioBuffer) return;
-    const trackId = getProject().focusedTrackId;
-    if (!trackId) return;
-    const entry = captureTrackAudioHistory(trackId);
-    if (!entry) return;
-    entry.pauseTime = state.isPlaying || state.isFadingOut ? getCurrentTime() : state.pauseTime;
-    const next = [...state.undoHistory, entry];
+function getEditPlans(): TrackEditPlan[] {
+    const selectionStart = Math.min(state.selectionStart, state.selectionEnd);
+    const selectionEnd = Math.max(state.selectionStart, state.selectionEnd);
+    return getAudioEditTargets().flatMap((track) => {
+        const buffer = track.audioBuffer;
+        if (!buffer) return [];
+        const range = timelineSelectionToSampleRange(selectionStart, selectionEnd, track.startOffset, buffer.sampleRate, buffer.length);
+        return range ? [{ track, buffer, range }] : [];
+    });
+}
+
+export function hasAudioEditSelection(): boolean {
+    return getEditPlans().length > 0;
+}
+
+/** Push a single-track or grouped snapshot onto the shared history stack. */
+function saveToUndo(trackIds: string[]): boolean {
+    const entries = trackIds.flatMap((trackId) => {
+        const entry = captureTrackAudioHistory(trackId);
+        return entry ? [entry] : [];
+    });
+    if (entries.length !== trackIds.length || entries.length === 0) return false;
+    const historyEntry: state.HistoryEntry = entries.length === 1
+        ? entries[0]!
+        : { kind: 'audio-buffer-group', entries };
+    const next = [...state.undoHistory, historyEntry];
     if (next.length > MAX_UNDO_STEPS) next.shift();
     state.setUndoHistory(next);
     state.setRedoHistory([]);
+    return true;
 }
 
 /**
@@ -93,17 +125,22 @@ function regionRemove(src: AudioBuffer, startSample: number, endSample: number):
     return newBuf;
 }
 
-/** Map the timeline selection to the active clip's buffer-relative sample range. */
-function selectionSamples(): [number, number] | null {
-    if (!state.audioBuffer) return null;
-    return timelineSelectionToSampleRange(state.selectionStart, state.selectionEnd, state.trackStartOffset, state.audioBuffer.sampleRate, state.audioBuffer.length);
-}
-
-/** Apply a new buffer and refresh the display. */
-function applyNewBuffer(buf: AudioBuffer, pauseTime = state.pauseTime) {
+/** Apply one atomic edit across tracks and refresh only the focused waveform. */
+function applyBufferChanges(changes: TrackBufferChange[], pauseTime = state.pauseTime) {
+    if (changes.length === 0) return;
     if (state.isPlaying || state.isFadingOut) stop(true);
     state.setPauseTime(pauseTime);
-    state.setAudioBuffer(buf);
+    for (const change of changes) {
+        const track = getProject().tracks.find((candidate) => candidate.id === change.trackId);
+        if (!track) continue;
+        track.audioBuffer = change.buffer;
+        if (change.startOffset !== undefined) track.startOffset = change.startOffset;
+        if (track.id === getProject().focusedTrackId) {
+            if (change.startOffset !== undefined) state.setTrackStartOffset(change.startOffset);
+            state.setAudioBuffer(change.buffer);
+        }
+    }
+    window.dispatchEvent(new CustomEvent('project-update', { detail: getProject() }));
     drawWaveform();
     window.dispatchEvent(new CustomEvent('waveform-update'));
 }
@@ -114,84 +151,85 @@ function applyNewBuffer(buf: AudioBuffer, pauseTime = state.pauseTime) {
 
 /** Silence (zero) the selected region without removing it. */
 export function silenceSelection() {
-    if (!state.audioBuffer) return;
-    const range = selectionSamples();
-    if (!range) return;
-    saveToUndo();
-    const [startSample, endSample] = range;
+    const plans = getEditPlans();
+    if (!plans.length || !saveToUndo(plans.map(({ track }) => track.id))) return;
+    const changes = plans.map(({ track, buffer, range: [startSample, endSample] }) => ({
+        trackId: track.id,
+        buffer: regionReplace(buffer, startSample, endSample, null),
+    }));
     const pauseTime = state.isPlaying || state.isFadingOut ? getCurrentTime() : state.pauseTime;
-    applyNewBuffer(regionReplace(state.audioBuffer, startSample, endSample, null), pauseTime);
+    applyBufferChanges(changes, pauseTime);
 }
 
 /** Cut: copy selected region to clipboard, then remove it from the buffer. */
 export function cutSelection() {
-    if (!state.audioBuffer) return;
-    const range = selectionSamples();
-    if (!range) return;
-    saveToUndo();
-    const [startSample, endSample] = range;
-
-    // Copy region to clipboard
-    clipboard = [];
-    for (let c = 0; c < state.audioBuffer.numberOfChannels; c++) {
-        clipboard.push(state.audioBuffer.getChannelData(c).slice(startSample, endSample));
-    }
-
-    const newBuf = regionRemove(state.audioBuffer, startSample, endSample);
-
-    // Collapse selection to cut point
-    const cutTime = sampleIndexToTimelineTime(startSample, state.trackStartOffset, state.audioBuffer.sampleRate);
+    const plans = getEditPlans();
+    if (!plans.length || !saveToUndo(plans.map(({ track }) => track.id))) return;
+    copySelection();
+    const changes = plans.map(({ track, buffer, range: [startSample, endSample] }) => ({
+        trackId: track.id,
+        buffer: regionRemove(buffer, startSample, endSample),
+    }));
+    const focusedPlan = plans.find(({ track }) => track.id === getProject().focusedTrackId) ?? plans[0]!;
+    const cutTime = sampleIndexToTimelineTime(focusedPlan.range[0], focusedPlan.track.startOffset, focusedPlan.buffer.sampleRate);
     state.setSelectionStart(cutTime);
     state.setSelectionEnd(cutTime);
     state.setPauseTime(cutTime);
 
-    applyNewBuffer(newBuf);
+    applyBufferChanges(changes, cutTime);
 }
 
 /** Copy the selected region into the clipboard without modifying the buffer. */
 export function copySelection() {
-    if (!state.audioBuffer) return;
-    const range = selectionSamples();
-    if (!range) return;
-    const [startSample, endSample] = range;
-    clipboard = [];
-    for (let c = 0; c < state.audioBuffer.numberOfChannels; c++) {
-        clipboard.push(state.audioBuffer.getChannelData(c).slice(startSample, endSample));
-    }
+    if (state.selectionStart === state.selectionEnd) return;
+    const selectionStart = Math.min(state.selectionStart, state.selectionEnd);
+    const selectionEnd = Math.max(state.selectionStart, state.selectionEnd);
+    const targets = getAudioEditTargets();
+    if (targets.length === 0) return;
+    const copiedTracks = targets.map((track) => {
+        const buffer = track.audioBuffer;
+        const range = timelineSelectionToSampleRange(selectionStart, selectionEnd, track.startOffset, buffer.sampleRate, buffer.length);
+        const [startSample, endSample] = range ?? [0, 0];
+        return {
+            sampleRate: buffer.sampleRate,
+            channels: Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel).slice(startSample, endSample)),
+        };
+    });
+    if (copiedTracks.every(({ channels }) => channels.every((channel) => channel.length === 0))) return;
+    clipboard = copiedTracks;
 }
 
 /** Delete (same as cut but does not update clipboard). */
 export function deleteSelection() {
-    if (!state.audioBuffer) return;
-    const range = selectionSamples();
-    if (!range) return;
-    saveToUndo();
-    const [startSample, endSample] = range;
-
-    const newBuf = regionRemove(state.audioBuffer, startSample, endSample);
-    const cutTime = sampleIndexToTimelineTime(startSample, state.trackStartOffset, state.audioBuffer.sampleRate);
+    const plans = getEditPlans();
+    if (!plans.length || !saveToUndo(plans.map(({ track }) => track.id))) return;
+    const changes = plans.map(({ track, buffer, range: [startSample, endSample] }) => ({
+        trackId: track.id,
+        buffer: regionRemove(buffer, startSample, endSample),
+    }));
+    const focusedPlan = plans.find(({ track }) => track.id === getProject().focusedTrackId) ?? plans[0]!;
+    const cutTime = sampleIndexToTimelineTime(focusedPlan.range[0], focusedPlan.track.startOffset, focusedPlan.buffer.sampleRate);
     state.setSelectionStart(cutTime);
     state.setSelectionEnd(cutTime);
     state.setPauseTime(cutTime);
 
-    applyNewBuffer(newBuf);
+    applyBufferChanges(changes, cutTime);
 }
 
 /** Trim: remove everything OUTSIDE the selection. */
 export function trimToSelection() {
-    if (!state.audioBuffer) return;
-    const range = selectionSamples();
-    if (!range) return;
-    saveToUndo();
-    const [startSample, endSample] = range;
-    const sliced = regionSlice(state.audioBuffer, startSample, endSample);
-
-    state.setTrackStartOffset(sampleIndexToTimelineTime(startSample, state.trackStartOffset, state.audioBuffer.sampleRate));
+    const plans = getEditPlans();
+    if (!plans.length || !saveToUndo(plans.map(({ track }) => track.id))) return;
+    const changes = plans.map(({ track, buffer, range: [startSample, endSample] }) => ({
+        trackId: track.id,
+        buffer: regionSlice(buffer, startSample, endSample),
+        startOffset: sampleIndexToTimelineTime(startSample, track.startOffset, buffer.sampleRate),
+    }));
+    const focusedChange = changes.find(({ trackId }) => trackId === getProject().focusedTrackId) ?? changes[0]!;
     state.setSelectionStart(0);
     state.setSelectionEnd(0);
-    state.setPauseTime(state.trackStartOffset);
-
-    applyNewBuffer(sliced);
+    state.setPauseTime(focusedChange.startOffset!);
+    applyBufferChanges(changes, focusedChange.startOffset);
 }
 
 /** Undo the last edit operation. */
@@ -203,6 +241,26 @@ export function undo() {
         state.setUndoHistory(state.undoHistory.slice(0, -1));
         state.setRedoHistory([...state.redoHistory, prev]);
         prev.undo();
+        return;
+    }
+
+    if (prev.kind === 'audio-buffer-group') {
+        const currentEntries = prev.entries.map(({ trackId }) => captureTrackAudioHistory(trackId));
+        if (currentEntries.some((entry) => !entry)) return;
+        const validCurrentEntries = currentEntries.filter((entry): entry is state.AudioBufferHistoryEntry => entry !== null);
+        if (state.isPlaying || state.isFadingOut) {
+            const currentTime = getCurrentTime();
+            validCurrentEntries.forEach((entry) => { entry.pauseTime = currentTime; });
+            stop(true);
+            state.setPlaybackStatus('paused');
+        }
+        for (const entry of prev.entries) {
+            if (!restoreTrackAudioHistory(entry)) return;
+        }
+        state.setUndoHistory(state.undoHistory.slice(0, -1));
+        const redoEntry: state.AudioBufferGroupHistoryEntry = { kind: 'audio-buffer-group', entries: validCurrentEntries };
+        state.setRedoHistory([...state.redoHistory, redoEntry]);
+        if (prev.entries.some(({ trackId }) => getProject().focusedTrackId === trackId)) drawWaveform();
         return;
     }
 
@@ -231,6 +289,26 @@ export function redo() {
         return;
     }
 
+    if (next.kind === 'audio-buffer-group') {
+        const currentEntries = next.entries.map(({ trackId }) => captureTrackAudioHistory(trackId));
+        if (currentEntries.some((entry) => !entry)) return;
+        const validCurrentEntries = currentEntries.filter((entry): entry is state.AudioBufferHistoryEntry => entry !== null);
+        if (state.isPlaying || state.isFadingOut) {
+            const currentTime = getCurrentTime();
+            validCurrentEntries.forEach((entry) => { entry.pauseTime = currentTime; });
+            stop(true);
+            state.setPlaybackStatus('paused');
+        }
+        for (const entry of next.entries) {
+            if (!restoreTrackAudioHistory(entry)) return;
+        }
+        state.setRedoHistory(state.redoHistory.slice(0, -1));
+        const undoEntry: state.AudioBufferGroupHistoryEntry = { kind: 'audio-buffer-group', entries: validCurrentEntries };
+        state.setUndoHistory([...state.undoHistory, undoEntry].slice(-MAX_UNDO_STEPS));
+        if (next.entries.some(({ trackId }) => getProject().focusedTrackId === trackId)) drawWaveform();
+        return;
+    }
+
     const currentEntry = captureTrackAudioHistory(next.trackId);
     if (!currentEntry) return;
     if (state.isPlaying || state.isFadingOut) {
@@ -249,49 +327,85 @@ export function hasClipboard(): boolean {
     return clipboard !== null;
 }
 
+export function canPasteToSelectedTracks(): boolean {
+    const copiedTracks = clipboard;
+    if (!copiedTracks || !state.audioCtx) return false;
+    const targets = getAudioEditTargets();
+    if (targets.length !== copiedTracks.length) return false;
+    const hasTimeSelection = state.selectionStart !== state.selectionEnd;
+    let hasPasteContent = false;
+    for (let index = 0; index < targets.length; index++) {
+        const track = targets[index]!;
+        const source = copiedTracks[index]!;
+        const buffer = track.audioBuffer;
+        if ((source.channels[0]?.length ?? 0) === 0) continue;
+        if (source.sampleRate !== buffer.sampleRate || source.channels.length !== buffer.numberOfChannels) return false;
+        if (hasTimeSelection && !timelineSelectionToSampleRange(
+            state.selectionStart,
+            state.selectionEnd,
+            track.startOffset,
+            buffer.sampleRate,
+            buffer.length,
+        )) continue;
+        hasPasteContent = true;
+    }
+    return hasPasteContent;
+}
+
 /** Paste clipboard contents at the current cursor position or replace the active selection. */
 export function paste() {
-    if (!clipboard || !state.audioBuffer || !state.audioCtx) return;
-    saveToUndo();
-
-    const rate = state.audioBuffer.sampleRate;
-    const numChannels = state.audioBuffer.numberOfChannels;
-    const clipLen = clipboard[0]?.length || 0;
-    if (clipLen === 0) return;
-
-    const range = selectionSamples();
-    let insertSample: number;
-    let removeLen = 0;
-
-    if (range) {
-        insertSample = range[0];
-        removeLen = range[1] - range[0];
-    } else {
-        const insertTime = state.selectionStart === state.selectionEnd ? state.pauseTime : Math.min(state.selectionStart, state.selectionEnd);
-        insertSample = timelineTimeToSampleIndex(insertTime, state.trackStartOffset, rate, state.audioBuffer.length);
+    if (!clipboard || !state.audioCtx) return;
+    const targets = getAudioEditTargets();
+    if (targets.length !== clipboard.length) {
+        state.setStatusRightText('Paste cancelled: select the same number of audio tracks as the copied tracks.');
+        return;
     }
 
-    const newLength = state.audioBuffer.length - removeLen + clipLen;
-    const newBuf = state.audioCtx.createBuffer(numChannels, Math.max(1, newLength), rate);
+    const hasTimeSelection = state.selectionStart !== state.selectionEnd;
+    const plans: { track: PopulatedTrackModel; newBuffer: AudioBuffer; insertStartTime: number; insertEndTime: number }[] = [];
+    for (let index = 0; index < targets.length; index++) {
+        const track = targets[index]!;
+        const buffer = track.audioBuffer;
+        const source = clipboard[index]!;
+        const clipLength = source.channels[0]?.length ?? 0;
+        if (clipLength === 0) continue;
+        if (source.sampleRate !== buffer.sampleRate || source.channels.length !== buffer.numberOfChannels) {
+            state.setStatusRightText('Paste cancelled: copied audio must match the selected track sample rate and channel count.');
+            return;
+        }
 
-    for (let c = 0; c < numChannels; c++) {
-        const srcData = state.audioBuffer.getChannelData(c);
-        const dst = newBuf.getChannelData(c);
-        const clipData = clipboard[Math.min(c, clipboard.length - 1)];
-
-        // Before insertion point
-        dst.set(srcData.subarray(0, insertSample), 0);
-        // Inserted clipboard data
-        dst.set(clipData, insertSample);
-        // After replacement/insertion point
-        dst.set(srcData.subarray(insertSample + removeLen), insertSample + clipLen);
+        const range = timelineSelectionToSampleRange(
+            state.selectionStart,
+            state.selectionEnd,
+            track.startOffset,
+            buffer.sampleRate,
+            buffer.length,
+        );
+        if (hasTimeSelection && !range) continue;
+        const insertSample = range
+            ? range[0]
+            : timelineTimeToSampleIndex(state.pauseTime, track.startOffset, buffer.sampleRate, buffer.length);
+        const removeLength = range ? range[1] - range[0] : 0;
+        const newLength = buffer.length - removeLength + clipLength;
+        const newBuffer = state.audioCtx.createBuffer(buffer.numberOfChannels, Math.max(1, newLength), buffer.sampleRate);
+        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+            const sourceData = buffer.getChannelData(channel);
+            const destination = newBuffer.getChannelData(channel);
+            destination.set(sourceData.subarray(0, insertSample), 0);
+            destination.set(source.channels[channel]!, insertSample);
+            destination.set(sourceData.subarray(insertSample + removeLength), insertSample + clipLength);
+        }
+        plans.push({
+            track,
+            newBuffer,
+            insertStartTime: sampleIndexToTimelineTime(insertSample, track.startOffset, buffer.sampleRate),
+            insertEndTime: sampleIndexToTimelineTime(insertSample + clipLength, track.startOffset, buffer.sampleRate),
+        });
     }
-
-    const insertStartTime = sampleIndexToTimelineTime(insertSample, state.trackStartOffset, rate);
-    const newInsertEndTime = sampleIndexToTimelineTime(insertSample + clipLen, state.trackStartOffset, rate);
-    state.setSelectionStart(insertStartTime);
-    state.setSelectionEnd(newInsertEndTime);
-    state.setPauseTime(newInsertEndTime);
-
-    applyNewBuffer(newBuf);
+    if (!plans.length || !saveToUndo(plans.map(({ track }) => track.id))) return;
+    const focusedPlan = plans.find(({ track }) => track.id === getProject().focusedTrackId) ?? plans[0]!;
+    state.setSelectionStart(focusedPlan.insertStartTime);
+    state.setSelectionEnd(focusedPlan.insertEndTime);
+    state.setPauseTime(focusedPlan.insertEndTime);
+    applyBufferChanges(plans.map(({ track, newBuffer }) => ({ trackId: track.id, buffer: newBuffer })), focusedPlan.insertEndTime);
 }

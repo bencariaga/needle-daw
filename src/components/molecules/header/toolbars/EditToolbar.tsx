@@ -1,5 +1,5 @@
 import { arrowExpandHorizontalIcon, magnifyIcon, magnifyMinusIcon, magnifyPlusIcon, magnifyScanIcon, redoIcon, scissorsIcon, shareFromSquareIcon, silenceAudioSelectionIcon, trimAudioOutsideSelectionIcon, undoIcon } from '@/ts/icons';
-import { cutSelection, exportAudio, redo, silenceSelection, trimToSelection, undo } from '@/ts/main-page/track-waveform/audio';
+import { cutSelection, exportAudio, hasAudioEditSelection, redo, silenceSelection, trimToSelection, undo } from '@/ts/main-page/track-waveform/audio';
 import { clampScroll, scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
 import { Icon, type IconifyIcon } from '@iconify/react/offline';
@@ -90,11 +90,12 @@ export default function EditToolbar() {
     };
 
     const hasAudio = state.audioBuffer !== null;
-    const hasSelection = hasAudio && state.selectionStart !== state.selectionEnd;
+    const hasSelection = hasAudioEditSelection();
+    const hasFocusedSelection = hasAudio && state.selectionStart !== state.selectionEnd;
     const editToolbar = [
         [magnifyPlusIcon, 'Zoom In', !hasAudio || state.zoomLevel >= state.MAX_ZOOM],
         [magnifyMinusIcon, 'Zoom Out', !hasAudio || state.zoomLevel <= 1],
-        [magnifyScanIcon, 'Zoom to Selection', !hasSelection],
+        [magnifyScanIcon, 'Zoom to Selection', !hasFocusedSelection],
         [arrowExpandHorizontalIcon, 'Fit to Width', !hasAudio],
         [magnifyIcon, 'Zoom Toggle', !hasAudio],
         [trimAudioOutsideSelectionIcon, 'Trim Audio Outside Selection', !hasSelection],

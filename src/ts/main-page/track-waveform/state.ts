@@ -32,7 +32,12 @@ export interface TrackStructureHistoryEntry {
     refreshAfter?: () => void;
 }
 
-export type HistoryEntry = AudioBufferHistoryEntry | TrackStructureHistoryEntry;
+export interface AudioBufferGroupHistoryEntry {
+    kind: 'audio-buffer-group';
+    entries: AudioBufferHistoryEntry[];
+}
+
+export type HistoryEntry = AudioBufferHistoryEntry | AudioBufferGroupHistoryEntry | TrackStructureHistoryEntry;
 export let undoHistory: HistoryEntry[] = [];
 export let redoHistory: HistoryEntry[] = [];
 

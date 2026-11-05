@@ -32,6 +32,8 @@ export interface TrackModel {
     audioBuffer?: AudioBuffer | null;
 }
 
+export type PopulatedTrackModel = TrackModel & { audioBuffer: AudioBuffer };
+
 export const DEFAULT_TRACK_HEIGHT = 350;
 export const MIN_TRACK_HEIGHT = 220;
 export const MAX_TRACK_HEIGHT = 800;
@@ -242,6 +244,109 @@ export function getProject(): ProjectModel {
 
 export function getTracks(): TrackModel[] {
     return currentProject.tracks;
+}
+
+export function getAudioEditTargets(): PopulatedTrackModel[] {
+    return getTrackOperationTargets().filter((track): track is PopulatedTrackModel => track.audioBuffer !== null && track.audioBuffer !== undefined);
+}
+
+function getTrackOperationTargets(): TrackModel[] {
+    const selectedTracks = currentProject.tracks.filter((track) => track.isSelected);
+    return selectedTracks.length > 0 ? selectedTracks : [getFocusedTrack()].filter((track): track is TrackModel => Boolean(track));
+}
+
+export function canRemoveSelectedTracks(): boolean {
+    return currentProject.tracks.length > 1;
+}
+
+export function removeSelectedTracks(): void {
+    if (!canRemoveSelectedTracks()) return;
+    const targets = getTrackOperationTargets();
+    const targetIds = new Set(targets.map((track) => track.id));
+    if (targetIds.size >= currentProject.tracks.length) {
+        const keepId = currentProject.focusedTrackId ?? currentProject.tracks[0]!.id;
+        targetIds.delete(keepId);
+    }
+    if (targetIds.size === 0) return;
+
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
+    const firstRemovedIndex = currentProject.tracks.findIndex((track) => targetIds.has(track.id));
+    currentProject.tracks = currentProject.tracks.filter((track) => !targetIds.has(track.id));
+    if (currentProject.focusedTrackId && targetIds.has(currentProject.focusedTrackId)) {
+        const nextFocused = currentProject.tracks[Math.min(firstRemovedIndex, currentProject.tracks.length - 1)]!;
+        focusTrack(nextFocused.id);
+    }
+    if (!currentProject.tracks.some((track) => track.isSelected)) {
+        const focusedTrack = getFocusedTrack();
+        if (focusedTrack) focusedTrack.isSelected = true;
+    }
+    if (!currentProject.tracks.some((track) => track.id === trackSelectionAnchorId)) {
+        trackSelectionAnchorId = currentProject.tracks.find((track) => track.isSelected)?.id ?? currentProject.focusedTrackId;
+    }
+    recordTrackStructureChange(before);
+    notifyProjectChanged();
+}
+
+export function toggleSelectedTracksMute(): void {
+    const targets = getTrackOperationTargets();
+    if (targets.length === 0) return;
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
+    const nextMuted = !targets.every((track) => track.muted);
+    targets.forEach((track) => { track.muted = nextMuted; });
+    syncFocusedTrackAudioControls(getFocusedTrack());
+    recordTrackStructureChange(before);
+    notifyProjectChanged();
+}
+
+export function toggleSelectedTracksSolo(): void {
+    const targets = getTrackOperationTargets();
+    if (targets.length === 0) return;
+    stopPlaybackForTrackMutation();
+    const before = captureTrackStructureSnapshot();
+    const nextSoloed = !targets.every((track) => track.soloed);
+    targets.forEach((track) => { track.soloed = nextSoloed; });
+    syncFocusedTrackAudioControls(getFocusedTrack());
+    recordTrackStructureChange(before);
+    notifyProjectChanged();
+}
+
+export function canDuplicateSelectedTracks(): boolean {
+    const targets = getTrackOperationTargets();
+    return targets.length > 0 && currentProject.tracks.length + targets.length <= MAX_PROJECT_TRACKS;
+}
+
+export function duplicateSelectedTracks(): TrackModel[] {
+    const sources = getTrackOperationTargets();
+    if (sources.length === 0) return [];
+    if (currentProject.tracks.length + sources.length > MAX_PROJECT_TRACKS) {
+        state.setStatusRightText(`Cannot duplicate tracks: the project limit is ${MAX_PROJECT_TRACKS} tracks.`);
+        return [];
+    }
+
+    const before = captureTrackStructureSnapshot();
+    const sourceIds = new Set(sources.map((track) => track.id));
+    const insertionIndex = Math.max(...sources.map((track) => currentProject.tracks.indexOf(track))) + 1;
+    const duplicates = sources.map((source) => {
+        const id = createTrackId();
+        return {
+            ...source,
+            id,
+            name: `${source.name} copy`,
+            isSelected: true,
+            mediaId: source.audioBuffer ? `media-${id}` : undefined,
+        };
+    });
+    currentProject.tracks.forEach((track) => {
+        if (sourceIds.has(track.id)) track.isSelected = false;
+    });
+    currentProject.tracks.splice(insertionIndex, 0, ...duplicates);
+    trackSelectionAnchorId = duplicates[0]!.id;
+    focusTrack(duplicates[0]!.id);
+    recordTrackStructureChange(before);
+    notifyProjectChanged();
+    return duplicates;
 }
 
 export function getSelectedTrack(): TrackModel | undefined {

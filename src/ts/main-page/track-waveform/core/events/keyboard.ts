@@ -1,7 +1,7 @@
 import { copySelection, cutSelection, deleteSelection, paste, redo, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
-import { newProject, openProjectFile, saveProjectFile } from '@/ts/project';
+import { addTrack, duplicateSelectedTracks, exportMixdown, newProject, openProjectFile, removeSelectedTracks, saveProjectFile, toggleSelectedTracksMute, toggleSelectedTracksSolo } from '@/ts/project';
 import * as state from '@/ts/main-page/track-waveform/state';
 
 export function handleKeyDown(event: KeyboardEvent) {
@@ -81,6 +81,41 @@ export function handleKeyDown(event: KeyboardEvent) {
         event.preventDefault();
         paste();
         return;
+    }
+
+    if (ctrl && event.code === 'KeyD') {
+        event.preventDefault();
+        if (event.shiftKey) deleteSelection();
+        else duplicateSelectedTracks();
+        return;
+    }
+
+    if (event.altKey && !ctrl) {
+        if (event.code === 'KeyN') {
+            event.preventDefault();
+            addTrack();
+            return;
+        }
+        if (event.code === 'KeyM') {
+            event.preventDefault();
+            exportMixdown();
+            return;
+        }
+        if (event.code === 'KeyR') {
+            event.preventDefault();
+            removeSelectedTracks();
+            return;
+        }
+        if (event.code === 'KeyU') {
+            event.preventDefault();
+            toggleSelectedTracksMute();
+            return;
+        }
+        if (event.code === 'KeyS') {
+            event.preventDefault();
+            toggleSelectedTracksSolo();
+            return;
+        }
     }
 
     // Delete / Backspace: delete selected region

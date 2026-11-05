@@ -595,6 +595,7 @@ test('track structure and audio edits share ordered undo and redo history', asyn
         };
         editing.redo();
 
+        project.selectTrack(splitIds[0]);
         state.setSelectionStart(track.startOffset);
         state.setSelectionEnd(track.startOffset + 2 / state.audioBuffer.sampleRate);
         editing.silenceSelection();
@@ -744,6 +745,263 @@ test('create, duplicate, move, and delete track actions restore identity and ord
     expect(result.orderAfterUndoCreateSecond).toEqual([result.firstId]);
     expect(result.orderAfterRedoAll).toEqual([result.secondId, result.duplicateState.id, result.firstId]);
     expect(result.firstSamples).toEqual([0.25, -0.5, 0.75]);
+});
+
+test('cut, paste, undo, and redo operate on selected tracks without touching other tracks', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const original = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Selected Track Editing');
+        const firstBuffer = state.audioCtx.createBuffer(1, 800, 8000);
+        const firstSamples = firstBuffer.getChannelData(0);
+        for (let index = 0; index < firstSamples.length; index++) firstSamples[index] = index / 1000;
+        const first = project.addAudioTrack(firstBuffer, 'First Mono');
+
+        const second = project.addTrack('Second Stereo');
+        project.selectTrack(second.id);
+        const secondBuffer = state.audioCtx.createBuffer(2, 1600, 16000);
+        const secondLeft = secondBuffer.getChannelData(0);
+        const secondRight = secondBuffer.getChannelData(1);
+        for (let index = 0; index < secondLeft.length; index++) {
+            secondLeft[index] = -index / 2000;
+            secondRight[index] = index / 3000;
+        }
+        project.addAudioTrack(secondBuffer, 'Second Stereo');
+        project.updateTrackProperties(second.id, { startOffset: 0.0125 });
+
+        const untouched = project.addTrack('Unselected Stereo');
+        const untouchedBuffer = state.audioCtx.createBuffer(2, 8, 8000);
+        untouchedBuffer.getChannelData(0).set([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]);
+        untouchedBuffer.getChannelData(1).set([-0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8]);
+        untouched.audioBuffer = untouchedBuffer;
+        untouched.mediaId = `media-${untouched.id}`;
+
+        project.selectTrack(first.id);
+        project.toggleTrackSelection(second.id);
+        project.focusTrack(second.id);
+        state.setUndoHistory([]);
+        state.setRedoHistory([]);
+        state.setSelectionStart(0.025);
+        state.setSelectionEnd(0.075);
+        return {
+            firstId: first.id,
+            secondId: second.id,
+            untouchedId: untouched.id,
+            firstSamples: Array.from(firstBuffer.getChannelData(0)),
+            secondSamples: [Array.from(secondBuffer.getChannelData(0)), Array.from(secondBuffer.getChannelData(1))],
+            untouchedSamples: [Array.from(untouchedBuffer.getChannelData(0)), Array.from(untouchedBuffer.getChannelData(1))],
+        };
+    });
+
+    await page.getByRole('button', { name: 'Edit', exact: true }).hover();
+    await expect(page.getByRole('menuitem', { name: /Paste/ })).toBeDisabled();
+    await page.mouse.move(8, 8);
+
+    await expect(page.getByRole('button', { name: 'Cut' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Cut' }).click();
+    const cutState = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        return {
+            tracks: project.getTracks().map((track) => ({
+                id: track.id,
+                length: track.audioBuffer?.length,
+                channels: track.audioBuffer ? Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))) : [],
+            })),
+            historyKind: state.undoHistory.at(-1)?.kind,
+            undoCount: state.undoHistory.length,
+        };
+    });
+    expect(cutState.tracks.find(({ id }) => id === original.firstId)).toMatchObject({ length: 400 });
+    expect(cutState.tracks.find(({ id }) => id === original.secondId)).toMatchObject({ length: 800 });
+    expect(cutState.tracks.find(({ id }) => id === original.untouchedId)).toEqual({
+        id: original.untouchedId,
+        length: 8,
+        channels: original.untouchedSamples,
+    });
+    expect(cutState.historyKind).toBe('audio-buffer-group');
+    expect(cutState.undoCount).toBe(1);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    const undoLengths = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map((track) => track.audioBuffer?.length));
+    expect(undoLengths).toEqual([800, 1600, 8]);
+
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        project.selectTrack(project.getTracks()[0].id);
+    });
+    await page.getByRole('button', { name: 'Edit', exact: true }).hover();
+    await expect(page.getByRole('menuitem', { name: /Paste/ })).toBeDisabled();
+    await page.mouse.move(8, 8);
+    await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const [first, second] = project.getTracks();
+        project.selectTrack(first.id);
+        project.toggleTrackSelection(second.id);
+        project.focusTrack(second.id);
+    });
+    await page.getByRole('button', { name: 'Edit', exact: true }).hover();
+    await expect(page.getByRole('menuitem', { name: /Paste/ })).toBeEnabled();
+    await page.getByRole('menuitem', { name: /Paste/ }).click();
+    const pasted = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        return project.getTracks().map((track) => ({
+            length: track.audioBuffer?.length,
+            channels: track.audioBuffer ? Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))) : [],
+        }));
+    });
+    expect(pasted[0]).toEqual({ length: 800, channels: [original.firstSamples] });
+    expect(pasted[1]).toEqual({ length: 1600, channels: original.secondSamples });
+    expect(pasted[2]).toEqual({ length: 8, channels: original.untouchedSamples });
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        state.setSelectionStart(0.025);
+        state.setSelectionEnd(0.05);
+    });
+    await page.getByRole('button', { name: 'Silence Audio Selection' }).click();
+    const silenced = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map((track) => ({
+        id: track.id,
+        channels: track.audioBuffer ? Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))) : [],
+    })));
+    expect(silenced[0].channels[0].slice(200, 400)).toEqual(Array(200).fill(0));
+    expect(silenced[1].channels[0].slice(200, 600)).toEqual(Array(400).fill(0));
+    expect(silenced[1].channels[1].slice(200, 600)).toEqual(Array(400).fill(0));
+    expect(silenced[2].channels).toEqual(original.untouchedSamples);
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        state.setSelectionStart(0.025);
+        state.setSelectionEnd(0.075);
+    });
+    await page.getByRole('button', { name: 'Trim Audio Outside Selection' }).click();
+    const trimmed = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map((track) => ({
+        id: track.id,
+        length: track.audioBuffer?.length,
+        startOffset: track.startOffset,
+        channels: track.audioBuffer ? Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))) : [],
+    })));
+    expect(trimmed[0]).toEqual({ id: original.firstId, length: 400, startOffset: 0.025, channels: [original.firstSamples.slice(200, 600)] });
+    expect(trimmed[1]).toEqual({
+        id: original.secondId,
+        length: 800,
+        startOffset: 0.025,
+        channels: original.secondSamples.map((samples) => samples.slice(200, 1000)),
+    });
+    expect(trimmed[2].channels).toEqual(original.untouchedSamples);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    const restoredAfterTrim = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map((track) => ({
+        length: track.audioBuffer?.length,
+        startOffset: track.startOffset,
+    })));
+    expect(restoredAfterTrim).toEqual([
+        { length: 800, startOffset: 0 },
+        { length: 1600, startOffset: 0.0125 },
+        { length: 8, startOffset: 0 },
+    ]);
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).saveProjectFile());
+    const bytes = await readDownload(await downloadPromise);
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.evaluate(async () => (await import('/src/ts/project.ts')).openProjectFile());
+    const chooser = await chooserPromise;
+    await chooser.setFiles({ name: 'selected-track-edit.needle', mimeType: 'application/octet-stream', buffer: bytes });
+    await expect.poll(() => page.evaluate(async () => (await import('/src/ts/project.ts')).getProject().title)).toBe('Selected Track Editing');
+    const reopened = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map((track) => ({
+        id: track.id,
+        startOffset: track.startOffset,
+        sampleRate: track.audioBuffer?.sampleRate,
+        channels: track.audioBuffer ? Array.from({ length: track.audioBuffer.numberOfChannels }, (_, channel) => Array.from(track.audioBuffer.getChannelData(channel))) : [],
+    })));
+    expect(reopened).toEqual([
+        { id: original.firstId, startOffset: 0, sampleRate: 8000, channels: [original.firstSamples] },
+        { id: original.secondId, startOffset: 0.0125, sampleRate: 16000, channels: original.secondSamples },
+        { id: original.untouchedId, startOffset: 0, sampleRate: 8000, channels: original.untouchedSamples },
+    ]);
+});
+
+test('track menu commands act on selected tracks and disable unsupported actions', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Continue Session' }).click();
+    await page.locator('.track-waveform-loading-overlay').waitFor({ state: 'hidden' });
+
+    const ids = await page.evaluate(async () => {
+        const project = await import('/src/ts/project.ts');
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        project.newProject('Track Menu Actions');
+        const first = project.addAudioTrack(state.audioCtx.createBuffer(1, 8, 8000), 'First');
+        const second = project.addTrack('Second');
+        project.selectTrack(second.id);
+        project.addAudioTrack(state.audioCtx.createBuffer(2, 8, 8000), 'Second');
+        const third = project.addTrack('Third');
+        const thirdBuffer = state.audioCtx.createBuffer(1, 8, 8000);
+        thirdBuffer.getChannelData(0).set([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]);
+        third.audioBuffer = thirdBuffer;
+        third.mediaId = `media-${third.id}`;
+        project.selectTrack(first.id);
+        project.toggleTrackSelection(second.id);
+        state.setUndoHistory([]);
+        state.setRedoHistory([]);
+        return { firstId: first.id, secondId: second.id, thirdId: third.id };
+    });
+
+    await page.getByRole('button', { name: 'Tracks', exact: true }).hover();
+    await expect(page.getByRole('menuitem', { name: 'Pan (Alt + P)' })).toBeDisabled();
+    await expect(page.getByRole('menuitem', { name: 'Align (Alt + A)' })).toBeDisabled();
+    await page.getByRole('menuitem', { name: /Mute\/Unmute/ }).click();
+    let tracks = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map(({ muted, soloed, isSelected }) => ({ muted, soloed, isSelected })));
+    expect(tracks).toEqual([
+        { muted: true, soloed: false, isSelected: true },
+        { muted: true, soloed: false, isSelected: true },
+        { muted: false, soloed: false, isSelected: false },
+    ]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    await page.getByRole('button', { name: 'Edit', exact: true }).hover();
+    await expect(page.getByRole('menuitem', { name: /^Delete/ })).toBeDisabled();
+    await expect(page.getByRole('menuitem', { name: /^Copy/ })).toBeDisabled();
+    await page.getByRole('button', { name: 'Tracks', exact: true }).hover();
+    await page.evaluate(async () => {
+        const state = await import('/src/ts/main-page/track-waveform/state.ts');
+        state.setSelectionStart(0.00025);
+        state.setSelectionEnd(0.0005);
+    });
+    await page.getByRole('button', { name: 'Edit', exact: true }).hover();
+    await page.getByRole('menuitem', { name: /^Delete/ }).click();
+    let lengths = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map((track) => track.audioBuffer?.length));
+    expect(lengths).toEqual([6, 6, 8]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    await page.getByRole('button', { name: 'Tracks', exact: true }).hover();
+    await page.getByRole('menuitem', { name: /^Solo/ }).click();
+    tracks = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map(({ soloed }) => soloed));
+    expect(tracks).toEqual([true, true, false]);
+
+    await page.getByRole('button', { name: 'Edit', exact: true }).hover();
+    await page.getByRole('menuitem', { name: /Duplicate/ }).click();
+    tracks = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map(({ id, isSelected }) => ({ id, isSelected })));
+    expect(tracks.map(({ id }) => id)).toEqual([ids.firstId, ids.secondId, expect.any(String), expect.any(String), ids.thirdId]);
+    expect(tracks.map(({ isSelected }) => isSelected)).toEqual([false, false, true, true, false]);
+    await page.keyboard.press('Control+d');
+    tracks = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map(({ id }) => id));
+    expect(tracks).toHaveLength(7);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    await page.getByRole('button', { name: 'Tracks', exact: true }).hover();
+    await page.getByRole('menuitem', { name: /^Remove/ }).click();
+    tracks = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map(({ id }) => id));
+    expect(tracks).toEqual([ids.thirdId]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    tracks = await page.evaluate(async () => (await import('/src/ts/project.ts')).getTracks().map(({ id }) => id));
+    expect(tracks).toEqual([ids.firstId, ids.secondId, ids.thirdId]);
 });
 
 test('non-focused track controls do not overwrite focused state and property changes undo', async ({ page }) => {

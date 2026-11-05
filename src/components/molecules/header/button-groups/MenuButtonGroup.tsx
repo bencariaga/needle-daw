@@ -1,9 +1,21 @@
-import { copySelection, cutSelection, paste, redo, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
+import { canPasteToSelectedTracks, copySelection, cutSelection, deleteSelection, hasAudioEditSelection, paste, redo, startRecording, stopRecording, undo } from '@/ts/main-page/track-waveform/audio';
 import { importAudioFile } from '@/ts/main-page/track-waveform/audio/import';
 import { play, stop } from '@/ts/main-page/track-waveform/audio/playback';
 import { scheduleDrawWaveform } from '@/ts/main-page/track-waveform/renderer';
 import * as state from '@/ts/main-page/track-waveform/state';
-import { addTrack, exportMixdown, newProject, openProjectFile, saveProjectFile } from '@/ts/project';
+import {
+    addTrack,
+    canDuplicateSelectedTracks,
+    canRemoveSelectedTracks,
+    duplicateSelectedTracks,
+    exportMixdown,
+    newProject,
+    openProjectFile,
+    removeSelectedTracks,
+    saveProjectFile,
+    toggleSelectedTracksMute,
+    toggleSelectedTracksSolo,
+} from '@/ts/project';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export default function MenuButtonGroup() {
@@ -29,6 +41,7 @@ export default function MenuButtonGroup() {
     };
 
     const menuButtons = Object.keys(menuData);
+    const hasEditSelection = hasAudioEditSelection();
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -138,12 +151,20 @@ export default function MenuButtonGroup() {
             cutSelection();
             return;
         }
+        if (subItem.startsWith('Delete')) {
+            deleteSelection();
+            return;
+        }
         if (subItem.startsWith('Copy')) {
             copySelection();
             return;
         }
         if (subItem.startsWith('Paste')) {
             paste();
+            return;
+        }
+        if (subItem.startsWith('Duplicate')) {
+            duplicateSelectedTracks();
             return;
         }
 
@@ -185,6 +206,18 @@ export default function MenuButtonGroup() {
         // Tracks operations
         if (subItem.startsWith('Add New')) {
             addTrack();
+            return;
+        }
+        if (subItem.startsWith('Remove')) {
+            removeSelectedTracks();
+            return;
+        }
+        if (subItem.startsWith('Mute/Unmute')) {
+            toggleSelectedTracksMute();
+            return;
+        }
+        if (subItem.startsWith('Solo')) {
+            toggleSelectedTracksSolo();
             return;
         }
         if (subItem.startsWith('Mix')) {
@@ -300,7 +333,19 @@ export default function MenuButtonGroup() {
                             style={dropdownPosition ?? undefined}
                         >
                             {menuData[item].map((subItem, index) => (
-                                <button key={index} role="menuitem" className="menu-bar-dropdown-item" onClick={() => handleMenuItemClick(subItem)}>
+                                <button
+                                    key={index}
+                                    role="menuitem"
+                                    className="menu-bar-dropdown-item"
+                                    disabled={
+                                        (['Cut (Ctrl + X)', 'Delete (Ctrl + Shift + D)', 'Copy (Ctrl + C)'].includes(subItem) && !hasEditSelection) ||
+                                        (subItem.startsWith('Duplicate') && !canDuplicateSelectedTracks()) ||
+                                        (subItem.startsWith('Remove') && !canRemoveSelectedTracks()) ||
+                                        (subItem.startsWith('Paste') && !canPasteToSelectedTracks()) ||
+                                        ['Pan (Alt + P)', 'Align (Alt + A)', 'Sort (Alt + O)', 'Sync (Alt + Y)'].includes(subItem)
+                                    }
+                                    title={['Pan (Alt + P)', 'Align (Alt + A)', 'Sort (Alt + O)', 'Sync (Alt + Y)'].includes(subItem) ? 'This track command is not implemented yet.' : undefined}
+                                    onClick={() => handleMenuItemClick(subItem)}>
                                     {subItem}
                                 </button>
                             ))}
